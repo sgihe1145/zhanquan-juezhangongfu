@@ -30,6 +30,19 @@ void fragment(){
    float worn=smoothstep(.42,.75,stain*.48+dirt*.52);
    tint=mix(tint,vec3(.18,.163,.14),worn*.22);
    r+=weather*.44;
+ } else if(finish==7){
+   // Moulded floor tiles with filtered seams. Reduce the sub-pixel pattern at grazing angles.
+   vec2 tile_uv=UV*3.125;
+   vec2 fw=max(fwidth(tile_uv),vec2(.0001));
+   vec2 dist=abs(fract(tile_uv+.5)-.5);
+   vec2 seams=1.-smoothstep(.003-fw*.5,.003+fw*.5,dist);
+   float groove=max(seams.x,seams.y)*(1.-smoothstep(.02,.14,max(fw.x,fw.y)));
+   vec2 lattice=UV*69.;
+   float detail=1.-smoothstep(.08,.45,max(fwidth(lattice.x),fwidth(lattice.y)));
+   float perforation=(1.-smoothstep(.14,.285,length(fract(lattice)-.5)))*detail;
+   float fade=dot(texture(patina,UV*.041).rgb,vec3(.333));
+   diffuse*=1.-groove*.24-perforation*.44+(fade-.5)*.45;
+   r+=.1*groove+weather*.21;
  } else if(finish==2){
    float drip=texture(patina,UV*vec2(.118,.036)).x;
    float soil=(1.-smoothstep(.0,1.55+drip,h))*.45;
@@ -43,7 +56,12 @@ void fragment(){
    tint+=vec3(.06,.083,.105)*fresnel;
    spec=.62;
    r=finish==3 ? .19 : .30;
-   metal=.31;
+   metal=.62;
+   float wave=texture(patina,UV*vec2(.63,.14)).r;
+   float sky=clamp(dot(reflect(-VIEW,NORMAL),mat3(VIEW_MATRIX)*vec3(0.,1.,0.))+.17,0.,1.);
+   tint*=.46+wave*.66+sky*.4;
+   spec=.26;
+   r+=.07;
    weather*=.38;
  } else if(finish==5){
    metal=.32;

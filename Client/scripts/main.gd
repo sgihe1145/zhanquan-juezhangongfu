@@ -23,7 +23,7 @@ var closing = false
 const PORT = 29738
 const MAX_PLAYERS = 5
 const DURATION = 300.0
-const VERSION = 2
+const VERSION = 3
 enum { HOME, CONNECTING, LOBBY, PLAY }
 var mode = HOME
 var offline = false
@@ -41,6 +41,7 @@ var join_deadline := 0
 var cam = Camera3D.new()
 
 var menu = HUD.new()
+var viewpoint := 0
 var yaw: float = -.96
 var pitch: float = 0.
 var jump_id = 0
@@ -103,6 +104,8 @@ func _save():
 
 ## Keep the visual map and static collision when switching rooms or starting over.
 func _clear_bodies():
+	viewpoint = 0
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	for a in bodies.values():
 		remove_child(a)
 		a.queue_free()
@@ -534,6 +537,12 @@ func _beam(num: int, s: int, origin: Vector3, point: Vector3, hit: int):
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
+			KEY_1, KEY_2, KEY_3, KEY_0, KEY_W, KEY_A, KEY_S, KEY_D:
+				if mode == PLAY and exploring and not menu.overlay.visible:
+					viewpoint = {KEY_1: 1, KEY_2: 2, KEY_3: 3}.get(e.keycode, 0)
+					if viewpoint == 0:
+						cam.keep_aspect = Camera3D.KEEP_HEIGHT
+						cam.fov = 70.
 			KEY_F11:
 				var full = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 				DisplayServer.window_set_mode(
@@ -566,6 +575,8 @@ func _unhandled_input(e):
 				):
 					jump_id += 1
 	if mode != PLAY or menu.overlay.visible or rules.finished:
+		return
+	if exploring and viewpoint > 0:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k = (
@@ -761,6 +772,20 @@ func _physics_process(dt):
 
 
 func _follow(dt):
+	if exploring and viewpoint > 0:
+		cam.keep_aspect = Camera3D.KEEP_WIDTH
+		cam.position = Vector3(5.4, 3.98, -36.6)
+		cam.fov = 52.
+		match viewpoint:
+			1:
+				cam.look_at(Vector3(20.3, 3.5, 31.))
+			2:
+				cam.look_at(Vector3(36., 3.49, -5.04))
+			3:
+				cam.fov = 80.
+				cam.position = Vector3(-31., 1.69, -84.)
+				cam.look_at(Vector3(5., 4., -127.))
+		return
 	var a = bodies[mine]
 	var speed = Vector2(a.velocity.x, a.velocity.z).length()
 	walk = lerpf(

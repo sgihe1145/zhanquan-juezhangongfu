@@ -1,0 +1,27 @@
+"""Run with Python 3.9+ to check the source asset set without a game engine."""
+from pathlib import Path
+import json,struct
+root=Path(__file__).resolve().parent.parent
+src=root/'UE'/'Import'
+spec=json.loads((src/'manifest.json').read_text())
+project=json.loads((root/'UE'/'Northline.uproject').read_text())
+assert project['EngineAssociation']=='5.5'
+with (root/'Client'/'world'/'District.glb').open('rb') as f:
+    magic,version,size,length,chunk=struct.unpack('<4sIIII',f.read(20))
+    assert (magic,version,chunk)==(b'glTF',2,0x4e4f534a)
+    data=json.loads(f.read(length))
+    assert size==f.seek(0,2)
+assert len(data['meshes'])==len(spec['geometry'])==32
+for mesh,record in zip(data['meshes'],spec['geometry']):
+    path=src/'Meshes'/(record['name']+'.fbx')
+    with path.open('rb') as stream:
+        assert stream.read(18)==b'Kaydara FBX Binary'
+    assert record['slots']==[data['materials'][p['material']]['name'] for p in mesh['primitives']]
+    assert record['triangles']==sum(data['accessors'][p['indices']]['count']//3 for p in mesh['primitives'])
+    assert set(record['slots']) <= set(spec['finishes'])|{'Twig','Acrylic'}
+for row in spec['finishes'].values():
+    for suffix in ['_diff.jpg','_nor_gl.jpg']:
+        name=row[0]+suffix
+        assert (src/'Textures'/name).read_bytes()==(root/'Client'/'world'/name).read_bytes()
+assert len(json.loads((root/'Client'/'world'/'boxes.json').read_text()))==176
+print('Asset checks passed:',sum(x['triangles'] for x in spec['geometry']),'triangles')

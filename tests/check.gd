@@ -66,6 +66,18 @@ func run():
 	for i in 15:
 		await physics_frame
 	test(g.bodies[0].is_on_floor(), "ground")
+	await key(KEY_1)
+	await process_frame
+	test(g.viewpoint == 1 and is_equal_approx(g.cam.fov,52.), "track camera")
+	await key(KEY_2)
+	await process_frame
+	test(g.viewpoint == 2, "hall camera")
+	await key(KEY_3)
+	await process_frame
+	test(g.viewpoint == 3 and is_equal_approx(g.cam.fov,80.), "basketball camera")
+	await key(KEY_0)
+	await process_frame
+	test(g.viewpoint == 0 and g.cam.keep_aspect == Camera3D.KEEP_HEIGHT, "walk camera restored")
 	g.bodies[0].position += Vector3(3, 0, 0)
 	await key(KEY_ESCAPE)
 	await click("回到起点")

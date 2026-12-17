@@ -2,6 +2,9 @@ extends Node3D
 const SKY = preload("res://world/sky.hdr")
 const FINISH = preload("res://world/surface.gdshader")
 const SETS = {
+	"Sport": ["rubberized_track", 1.38, .282, 3.92, .55, .57, 7],
+	"Brick": ["painted_worn_brick", 1.47, .616, 2.12, .78, .67, 2],
+	"Curtain": ["rough_plaster_03", 1.25, .511, 1.75, .35, .11, 3],
 	"Track": ["rubberized_track", 1.94, .282, 5.6, .59, .78, 1],
 	"Asphalt": ["asphalt_02", 3.25, .352, 2.51, .76, .68, 0],
 	"Render": ["rough_plaster_03", 3.3, .511, 1.52, .79, .44, 2],
@@ -37,6 +40,12 @@ func _ready():
 				["tile", "midpoint", "variation", "roughness", "relief", "finish"][i], info[i + 1]
 			)
 		materials[key] = mat
+	var plexi = StandardMaterial3D.new()
+	plexi.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	plexi.albedo_color = Color(.64,.81,.83,.125)
+	plexi.roughness = .095
+	plexi.metallic = .18
+	materials["Acrylic"] = plexi
 	var branches = StandardMaterial3D.new()
 	branches.cull_mode = BaseMaterial3D.CULL_DISABLED
 	branches.vertex_color_use_as_albedo = true
@@ -54,38 +63,38 @@ func _ready():
 	var sky = Sky.new()
 	var panorama = PanoramaSkyMaterial.new()
 	panorama.panorama = SKY
-	panorama.energy_multiplier = 1.42
+	panorama.energy_multiplier = 1.04
 	sky.sky_material = panorama
 	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("b1cbed")
-	env.ambient_light_energy = .39
+	env.ambient_light_color = Color("d3ddea")
+	env.ambient_light_energy = .48
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled = true
-	env.fog_density = .0022
-	env.fog_light_color = Color("bdcddd")
-	env.fog_light_energy = .69
+	env.fog_density = .00215
+	env.fog_light_color = Color("cbd6df")
+	env.fog_light_energy = .60
 	env.fog_sky_affect = .13
 	env.fog_aerial_perspective = .25
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = .79
+	env.tonemap_exposure = .81
 	env.tonemap_white = 5.8
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.095
-	env.adjustment_saturation = .84
+	env.adjustment_contrast = 1.078
+	env.adjustment_saturation = .98
 	we.environment = env
 	add_child(we)
-	sun.rotation_degrees = Vector3(-24, -59, 0)
-	sun.light_color = Color("ffe5c8")
-	sun.light_energy = 1.34
+	sun.rotation_degrees = Vector3(-33, -26, 0)
+	sun.light_color = Color("ffe9cc")
+	sun.light_energy = 1.07
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 132.
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = .026
 	sun.shadow_normal_bias = .94
-	sun.shadow_blur = 1.3
+	sun.shadow_blur = 1.8
 	add_child(sun)
 	quality(true)
 

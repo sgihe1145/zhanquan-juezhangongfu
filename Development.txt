@@ -1,0 +1,21 @@
+NORTHLINE 0.3  /  工程说明
+
+用 Godot 4.7.2 标准版打开 Client/project.godot，等待首次导入，按 F5 启动 Main.tscn。引擎使用 Forward+。要导出，请安装对应版本的官方导出模板，在 Windows Desktop 或 Linux 预设中选择文件保存位置。请把 legal 目录随应用一起分发。
+工程内已有所有运行资产，生成模型和音效所需的工具只是用于再次编辑。
+
+场景
+Client/world/District.glb 为可导入 Blender 的场景网格和基础顶点色。最终的表面纹理和光照由 Client/CampusPalette.gd 与 world/surface.gdshader 在运行时设置，在外部查看 GLB 的效果会与游戏不同。模型含 32 组网格，共 771232 个三角面，外围远景也计入。本版场地的 176 个简化碰撞盒在 Campus.tscn。改变固定建筑体块时需一同校对碰撞体。人机在开局时从实际碰撞体生成寻路网格。
+Tools/BuildMap.py 由 Blender 4.3.2 运行，默认把 District.glb 写入工程根目录下的 Client/world，设置环境变量 SCHOOL_OUT 可以改变输出位置。生成前请保留自行编辑的模型。Tools/gauntlet.py 生成第一人称腕部模型。运行生成脚本并非打开工程的前提。
+Tools/sound.py 使用 Python、NumPy 和 SciPy 合成环境声、脚步和电子反馈音。在 Tools 中执行即可重新生成。场景和模型均未嵌入视频或从视频截取的贴图。
+
+代码
+scripts/main.gd  管理房间、单人漫游、第一人称、输入、主机回合和角色同步。游戏协议为版本 3。服务器和客户端采用同一个移动模型，物理模拟 60 Hz，输入传输 30 Hz，房主发送状态 20 Hz。客户端对本地角色进行移动预测和位置修正，对其他角色插值显示。
+scripts/flags.gd  由房主处理护盾、退场与重返、夺旗判定、掉落、自动归位、结算。LIMIT 是目标分数，main.gd 中的 DURATION 是每局时长。修改规则时同步更新界面提示，所有参与者都需换成新版本。
+scripts/bots.gd  使用 Godot AStarGrid2D、队员路径代价、分工和可见性检查。人机同样受到碰撞、护盾和持旗规则约束。人机偶尔可能在窄处停顿。
+scripts/runner.gd  共用运动模型和程序化运动员骨架外观。scripts/effects.gd 负责腕部视图、队旗动画、音效和标记反馈。scripts/interface.gd 负责菜单与大厅。scripts/readout.gd 负责局内目标、比分与护盾显示。
+
+自动检查
+关闭同端口的房间。安装 Python 3.9 或更高版本并确保命令 godot 可运行，或把环境变量 GODOT 设为可执行文件路径。解压后在包的根目录执行下行命令。
+python tests/verify.py
+
+检查包括首页和漫游按键、标记与入场、持旗条件、三分结算、人机自动对局以及一名房主和四个客户端的回环联机。联机测试在跑跳后用房主端直接设置角色位置来验证拾旗和得分状态复制。全人机测试单独验证实际移动和寻路。测试无法测量多台电脑之间的真实网络延迟。
