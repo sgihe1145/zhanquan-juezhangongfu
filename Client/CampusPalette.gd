@@ -1,0 +1,106 @@
+extends Node3D
+const SKY = preload("res://world/sky.hdr")
+const FINISH = preload("res://world/surface.gdshader")
+const SETS = {
+	"Track": ["rubberized_track", 1.94, .282, 5.6, .59, .78, 1],
+	"Asphalt": ["asphalt_02", 3.25, .352, 2.51, .76, .68, 0],
+	"Render": ["rough_plaster_03", 3.3, .511, 1.52, .79, .44, 2],
+	"Stone": ["dirty_concrete", 3.7, .515, 1.91, .74, .56, 0],
+	"Metal": ["painted_concrete_02", 1.8, .326, 2.8, .46, .14, 5],
+	"Timber": ["bark_brown_02", 2., .338, 3.2, .85, .74, 0],
+	"Winter": ["withered_grass", 3.4, .591, 3.4, .84, .82, 6],
+	"Pavers": ["concrete_pavement_02", 2.65, .488, 3.2, .77, .62, 0],
+	"Window": ["dirty_concrete", 3.6, .514, 1.2, .16, .025, 3],
+	"CityGlass": ["dirty_concrete", 4.2, .514, 1.04, .23, .07, 4],
+	"Plain": ["painted_concrete_02", 2.24, .325, 2., .57, .29, 0]
+}
+var sun = DirectionalLight3D.new()
+var env = Environment.new()
+
+
+func _ready():
+	if DisplayServer.get_name() == "headless":
+		$Exterior.visible = false
+		add_child(sun)
+		return
+	var materials = {}
+	for key in SETS:
+		var info = SETS[key]
+		var mat = ShaderMaterial.new()
+		mat.shader = FINISH
+		var base_path = "res://world/" + info[0]
+		mat.set_shader_parameter("base_tex", load(base_path + "_diff.jpg"))
+		mat.set_shader_parameter("micro", load(base_path + "_nor_gl.jpg"))
+		mat.set_shader_parameter("patina", preload("res://world/dirty_concrete_diff.jpg"))
+		for i in 6:
+			mat.set_shader_parameter(
+				["tile", "midpoint", "variation", "roughness", "relief", "finish"][i], info[i + 1]
+			)
+		materials[key] = mat
+	var branches = StandardMaterial3D.new()
+	branches.cull_mode = BaseMaterial3D.CULL_DISABLED
+	branches.vertex_color_use_as_albedo = true
+	branches.roughness = .92
+	materials["Twig"] = branches
+	for ob in $Exterior.find_children("*", "MeshInstance3D", true, false):
+		for i in ob.mesh.get_surface_count():
+			var key = ob.mesh.surface_get_material(i).resource_name
+			if not materials.has(key):
+				push_warning("Unknown finish " + key)
+			ob.set_surface_override_material(i, materials.get(key, materials.Plain))
+		if ob.name in ["City silhouette", "Apartment district", "Civic spire"]:
+			ob.cast_shadow = 0
+	var we = WorldEnvironment.new()
+	var sky = Sky.new()
+	var panorama = PanoramaSkyMaterial.new()
+	panorama.panorama = SKY
+	panorama.energy_multiplier = 1.42
+	sky.sky_material = panorama
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	env.sky = sky
+	env.background_mode = Environment.BG_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("b1cbed")
+	env.ambient_light_energy = .39
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.fog_enabled = true
+	env.fog_density = .0022
+	env.fog_light_color = Color("bdcddd")
+	env.fog_light_energy = .69
+	env.fog_sky_affect = .13
+	env.fog_aerial_perspective = .25
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = .79
+	env.tonemap_white = 5.8
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.095
+	env.adjustment_saturation = .84
+	we.environment = env
+	add_child(we)
+	sun.rotation_degrees = Vector3(-24, -59, 0)
+	sun.light_color = Color("ffe5c8")
+	sun.light_energy = 1.34
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 132.
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_bias = .026
+	sun.shadow_normal_bias = .94
+	sun.shadow_blur = 1.3
+	add_child(sun)
+	quality(true)
+
+
+func quality(high):
+	var full = RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.ssao_enabled = high and full
+	env.ssao_radius = 1.1
+	env.ssao_intensity = 2.7
+	env.ssao_power = 1.74
+	env.ssao_light_affect = .37
+	env.glow_enabled = high and full
+	env.glow_intensity = .28
+	env.glow_strength = .63
+	env.glow_hdr_threshold = 1.3
+	sun.directional_shadow_max_distance = 132 if high else 74
+	get_viewport().msaa_3d = Viewport.MSAA_4X if high else Viewport.MSAA_DISABLED
+	get_viewport().scaling_3d_scale = 1. if high else .8

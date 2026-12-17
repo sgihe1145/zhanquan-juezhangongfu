@@ -1,0 +1,361 @@
+extends CanvasLayer
+
+const CN = preload("res://art/Arena.otf")
+const BOLD = preload("res://art/Speed.ttf")
+const MARK = preload("res://art/mark.svg")
+const NAVY = Color("10191fe9")
+const CARD = Color("243038")
+const MUTE = Color("c4cdd1")
+const BRIGHT = Color("ffba5c")
+const TEAL = Color("7cdaff")
+const PAPER = Color("f6f9ff")
+const ALERT = Color("ffbd7c")
+const COLORS = [Color("64d3ff"), Color("ff994f"), Color("64d3ff"), Color("ff994f"), Color("64d3ff")]
+var hit_time = 0.
+var readout
+var game
+var ui: Control
+var panel: Control
+var message: Label
+var nick: LineEdit
+var ip: LineEdit
+var timer: Label
+var count: Label
+var members: Label
+var roster: Control
+var overlay: Control
+var note: Label
+var actions: Button
+var players: Control
+var stage: Label
+var toast_left = 0.
+var view_size: Vector2
+
+
+func build(owner_node):
+	game = owner_node
+	ui = Control.new()
+	add_child(ui)
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_size = get_viewport().get_visible_rect().size
+
+
+func reset():
+	for c in ui.get_children():
+		ui.remove_child(c)
+		c.queue_free()
+	message = null
+	overlay = null
+	toast_left = 0.
+	view_size = get_viewport().get_visible_rect().size
+
+
+func frame(c: Control, p: Control, x, y, w, h):
+	p.add_child(c)
+	c.position = Vector2(x, y)
+	c.size = Vector2(w, h)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+func style(col: Color, r := 14, edge := Color.TRANSPARENT) -> StyleBoxFlat:
+	var s = StyleBoxFlat.new()
+	s.bg_color = col
+	s.set_corner_radius_all(mini(4, r))
+	if edge.a > 0:
+		s.set_border_width_all(1)
+		s.border_color = edge
+	return s
+
+
+func card(p: Control, x, y, w, h, col := NAVY, r := 16, edge := Color.TRANSPARENT) -> Panel:
+	var el = Panel.new()
+	frame(el, p, x, y, w, h)
+	el.add_theme_stylebox_override("panel", style(col, r, edge))
+	return el
+
+
+func label(
+	p: Control, t: String, x, y, w, h, fs: int, col := PAPER, latin := false, align := 0
+) -> Label:
+	var el = Label.new()
+	frame(el, p, x, y, w, h)
+	el.add_theme_font_override("font", BOLD if latin else CN)
+	el.add_theme_font_size_override("font_size", fs)
+	el.add_theme_color_override("font_color", col)
+	el.text = t
+	el.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	el.horizontal_alignment = align
+	el.clip_text = true
+	return el
+
+
+func button(p: Control, t: String, x, y, w, h, fn: Callable, accent := false) -> Button:
+	var el = Button.new()
+	frame(el, p, x, y, w, h)
+	el.mouse_filter = Control.MOUSE_FILTER_STOP
+	el.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	el.text = t
+	el.add_theme_font_override("font", CN)
+	el.add_theme_font_size_override("font_size", 19)
+	var ink = NAVY if accent else PAPER
+	for k in [
+		"font_color",
+		"font_pressed_color",
+		"font_hover_color",
+		"font_focus_color",
+		"font_hover_pressed_color"
+	]:
+		el.add_theme_color_override(k, ink)
+	el.add_theme_stylebox_override("normal", style(BRIGHT if accent else Color("364650"), 11))
+	el.add_theme_stylebox_override(
+		"hover", style(Color("ffd291") if accent else Color("506069"), 11)
+	)
+	el.add_theme_stylebox_override("pressed", style(TEAL if accent else Color("142334"), 11))
+	el.add_theme_stylebox_override("disabled", style(CARD, 11))
+	el.add_theme_stylebox_override("focus", style(Color.TRANSPARENT, 11, TEAL))
+	el.add_theme_color_override("font_disabled_color", MUTE)
+	el.pressed.connect(fn)
+	return el
+
+
+func field(p: Control, x, y, w, t, placeholder, limit) -> LineEdit:
+	var el = LineEdit.new()
+	frame(el, p, x, y, w, 54)
+	el.mouse_filter = Control.MOUSE_FILTER_STOP
+	el.add_theme_font_override("font", CN)
+	el.add_theme_font_size_override("font_size", 18)
+	el.add_theme_color_override("font_color", PAPER)
+	el.add_theme_color_override("font_placeholder_color", MUTE)
+	for k in ["normal", "focus"]:
+		var f = style(Color("111c23d9"), 11, TEAL if k == "focus" else Color("3b506b"))
+		f.content_margin_left = 17
+		f.content_margin_right = 14
+		el.add_theme_stylebox_override(k, f)
+	el.placeholder_text = placeholder
+	el.max_length = limit
+	el.text = t
+	return el
+
+
+func mark(p, x, y):
+	for j in 3:
+		var line = card(p, x + 6 + j * 11, y + 10, 7, 24, BRIGHT if j == 2 else PAPER, 0)
+		line.rotation = .36
+	label(p, "N O R T H L I N E", x + 48, y, 286, 40, 18, PAPER, true)
+
+
+func footer():
+	var p = card(ui, view_size.x - 347, view_size.y - 92, 300, 53, Color("0a121bcf"), 1)
+	card(p, 0, 0, 4, 53, BRIGHT, 0)
+	label(p, "01   /   旧城校区     ·     冬日", 18, 0, 267, 53, 17, PAPER)
+
+
+func home(text := ""):
+	reset()
+	var grad = Gradient.new()
+	grad.offsets = PackedFloat32Array([0, .27, .62, 1])
+	grad.colors = PackedColorArray(
+		[Color("081016ff"), Color("0b141ded"), Color("0c182208"), Color("030a1100")]
+	)
+	var tex = GradientTexture2D.new()
+	tex.width = 512
+	tex.height = 2
+	tex.gradient = grad
+	var shade = TextureRect.new()
+	shade.texture = tex
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame(shade, ui, 0, 0, view_size.x, view_size.y)
+	footer()
+	panel = frame(Control.new(), ui, view_size.x * .066, (view_size.y - 740) / 2, 478, 740)
+	mark(panel, 0, 0)
+	label(panel, "逆风夺旗", 0, 54, 465, 114, 76)
+	label(panel, "第一人称    /    3 对 3    /    人机补位", 3, 170, 445, 42, 20, BRIGHT)
+	label(panel, "夺取对方队旗，带回己方基地。", 3, 229, 445, 33, 19)
+	label(panel, "己方旗须在基地。先得 3 分或在 5 分钟内领先。", 3, 264, 479, 30, 17, MUTE)
+	card(panel, 3, 321, 422, 1, Color("c9d8e567"), 0)
+	label(panel, "玩家昵称", 3, 340, 382, 35, 16, MUTE)
+	nick = field(panel, 3, 384, 422, game.nickname, "输入昵称", 10)
+	nick.text_changed.connect(func(t): game.nickname = t)
+	button(panel, "人机对战", 3, 453, 204, 61, game.practice, true)
+	button(panel, "创建房间", 221, 453, 204, 61, game.host)
+	label(panel, "加入局域网房间", 3, 532, 382, 35, 16, MUTE)
+	ip = field(panel, 3, 576, 290, game.address, "房主的 IPv4 地址", 32)
+	ip.text_changed.connect(func(t): game.address = t.strip_edges())
+	ip.text_submitted.connect(func(_t): game.join_room())
+	button(panel, "加入", 306, 576, 119, 54, game.join_room)
+	message = label(panel, "", 3, 633, 455, 46, 16, ALERT)
+	message.text = text
+	button(panel, "自由漫游", 3, 689, 125, 44, game.tour)
+	button(panel, "退出", 141, 689, 80, 44, game.shutdown)
+	label(panel, "F3  画质     F11  全屏", 221, 687, 205, 48, 16, MUTE, false, 2)
+
+
+func notice(t: String):
+	if is_instance_valid(message):
+		message.text = t
+
+
+func connecting():
+	reset()
+	panel = card(ui, view_size.x * .066, (view_size.y - 300) / 2, 466, 300, NAVY, 22)
+	mark(panel, 32, 25)
+	label(panel, "正在加入房间", 36, 80, 400, 60, 30)
+	label(panel, game.address, 36, 141, 396, 35, 19, TEAL)
+	button(panel, "取消连接", 36, 207, 394, 55, game.leave)
+
+
+func lobby():
+	reset()
+	footer()
+	panel = card(ui, view_size.x * .066, (view_size.y - 732) / 2, 510, 732, NAVY, 26)
+	mark(panel, 30, 23)
+	label(panel, "联机大厅", 34, 76, 349, 69, 41)
+	members = label(panel, "", 370, 87, 105, 53, 24, BRIGHT, true, 2)
+	label(panel, "房主地址    UDP " + str(game.PORT), 35, 152, 418, 26, 15, MUTE)
+	var addr = label(panel, game.lobby_address, 35, 181, 244, 43, 21, TEAL)
+	addr.tooltip_text = game.lobby_address
+	addr.mouse_filter = Control.MOUSE_FILTER_PASS
+	if game.is_host() and game.local_addresses.size() > 1:
+		button(panel, "切换", 287, 180, 85, 43, switch_ip)
+	button(panel, "复制", 385, 180, 90, 43, copy_ip)
+	players = frame(Control.new(), panel, 35, 244, 440, 340)
+	message = label(panel, "", 34, 583, 448, 45, 16, ALERT)
+	button(panel, "离开房间", 35, 642, 156, 58, game.leave)
+	actions = button(panel, "准备", 205, 642, 270, 58, game.room_action, true)
+	lobby_update()
+
+
+func switch_ip():
+	var ips = game.local_addresses
+	game.lobby_address = ips[(ips.find(game.lobby_address) + 1) % ips.size()]
+	lobby()
+	notice("请使用和朋友在同一局域网的地址")
+
+
+func copy_ip():
+	DisplayServer.clipboard_set(game.lobby_address)
+	notice("已复制房主地址")
+
+
+func lobby_update():
+	if not is_instance_valid(players):
+		return
+	for k in players.get_children():
+		players.remove_child(k)
+		k.queue_free()
+	members.text = "%d / 5" % game.people.size()
+	var host_mode = game.is_host()
+	var mine = game.local_id()
+	var labels = ["", "", "", "", ""]
+	for i in game.people:
+		var a = game.people[i]
+		var slot: int = a.slot
+		var row = card(players, 0, slot * 68, 440, 59, CARD, 11)
+		label(row, "蓝" if slot % 2 == 0 else "橙", 15, 0, 53, 59, 18, COLORS[slot], false)
+		label(row, a.nick + ("  (我)" if i == mine else ""), 77, 0, 245, 59, 18)
+		var status = "房主" if i == 1 else ("已准备" if a.ready else "等待中")
+		label(row, status, 324, 0, 96, 59, 16, BRIGHT if a.ready else MUTE, false, 2)
+		labels[slot] = a.nick
+	for i in 5:
+		if labels[i] == "":
+			var row = card(players, 0, i * 68, 440, 59, Color("182329"), 11)
+			label(row, "%02d" % (i + 1), 15, 0, 53, 59, 21, Color("52657b"), true)
+			label(row, "待加入  /  开局由人机补位", 77, 0, 270, 59, 17, Color("8092a5"))
+	if host_mode:
+		actions.text = "开始夺旗"
+		actions.disabled = not game.can_begin()
+		message.text = "至少 2 人，其他玩家准备后即可开始" if actions.disabled else "所有人已就绪"
+	else:
+		actions.text = "取消准备" if game.people.get(mine, {}).get("ready", false) else "准备"
+		message.text = "准备好后，等待房主开始"
+
+
+func hud():
+	reset()
+	readout = preload("res://scripts/readout.gd").new()
+	readout.game = game
+	frame(readout, ui, 0, 0, view_size.x, view_size.y)
+	note = label(ui, "", view_size.x * .5 - 386, 137, 772, 54, 22, PAPER, false, 1)
+	note.add_theme_constant_override("outline_size", 7)
+	note.add_theme_color_override("font_outline_color", NAVY)
+	roster = card(
+		ui, view_size.x * .5 - 335, view_size.y * .5 - 235, 670, 470, Color("0d161df6"), 3
+	)
+	roster.visible = false
+	if not game.exploring:
+		update_hud_roster()
+	else:
+		readout.visible = false
+	overlay = frame(Control.new(), ui, 0, 0, view_size.x, view_size.y)
+	card(overlay, 0, 0, view_size.x, view_size.y, Color("060d1796"), 0)
+	var pop = card(overlay, view_size.x * .5 - 304, view_size.y * .5 - 270, 608, 540, NAVY, 4)
+	label(pop, "自由漫游" if game.exploring else "对局菜单", 34, 24, 524, 61, 34)
+	label(pop, "WASD 移动    Shift 疾跑    空格跳跃    鼠标转向", 35, 100, 550, 33, 18)
+	label(
+		pop,
+		"右键聚焦     F3 画质     F11 全屏" if game.exploring else "左键标记对手    右键聚焦    Tab 记分板    F3 画质",
+		35,
+		139,
+		550,
+		33,
+		18
+	)
+	label(
+		pop,
+		"漫游时没有计时、对手和队旗。" if game.exploring else "靠近队旗自动拾取。夺旗得分需要己方旗在基地。",
+		35,
+		184,
+		545,
+		37,
+		18,
+		BRIGHT
+	)
+	button(pop, "继续", 34, 248, 540, 56, game.toggle_menu, true)
+	button(
+		pop, "回到起点" if game.exploring else "重新入场  /  4 秒后返回基地", 34, 318, 540, 56, game.request_reset
+	)
+	var msg = "返回首页" if game.offline else ("结束本局，回到大厅" if game.is_host() else "离开房间")
+	button(pop, msg, 34, 388, 540, 56, game.exit_run)
+	label(pop, "联机时菜单不会暂停对局" if not game.offline else "已暂停", 34, 466, 540, 46, 16, MUTE, false, 1)
+	overlay.visible = false
+
+
+var rows = []
+
+
+func update_hud_roster():
+	for n in roster.get_children():
+		roster.remove_child(n)
+		n.queue_free()
+	rows.clear()
+	label(roster, "队伍与战绩", 32, 18, 270, 58, 25)
+	label(roster, "标记          夺旗", 445, 20, 196, 56, 17, MUTE)
+	for s in 6:
+		var y = 91 + (s % 2) * 182 + (s >> 1) * 55
+		var r = card(roster, 25, y, 620, 49, CARD, 2)
+		label(r, "蓝队" if s % 2 == 0 else "橙队", 18, 0, 61, 49, 17, COLORS[s % 2])
+		label(r, game.player_name(s) + ("   /  我" if s == game.mine else ""), 103, 0, 284, 49, 18)
+		var tags = label(r, "", 405, 0, 62, 49, 18, PAPER, true, 1)
+		var points = label(r, "", 500, 0, 62, 49, 18, BRIGHT, true, 1)
+		rows.append([tags, points])
+
+
+func hud_tick(dt):
+	hit_time = maxf(hit_time - dt, 0.)
+	readout.queue_redraw()
+	roster.visible = not game.exploring and Input.is_key_pressed(KEY_TAB) and not overlay.visible
+	if roster.visible:
+		for s in 6:
+			rows[s][0].text = str(game.bodies[s].tags)
+			rows[s][1].text = str(game.bodies[s].captures)
+	toast_left -= dt
+	if toast_left <= 0:
+		note.text = ""
+
+
+func toast(s: String):
+	if is_instance_valid(note):
+		note.text = s
+		toast_left = 2.5
