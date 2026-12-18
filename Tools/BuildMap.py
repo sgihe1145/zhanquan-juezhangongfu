@@ -935,17 +935,333 @@ def seat(x,y,t):
  for j in range(3):s.b(0,-.19+.193*j,.54,2.48,.178,.081,'seat')
  for j in range(2):s.b(0,.26,.77+.21*j,2.48,.087,.18,'terra')
  colliders.append([name,x,y,.05,2.4,.63,1,t])
+# Gate garden. The aerial at 01:24–01:36 shows a chamfer, snow banks, two
+# table clearings and a separate low bed on the opposite side of the drive.
 group('05 Landscape','Garden')
-plane(-53.3,108,.027,21.95,91.56,'grass2')
+colors.update(turf='456945',loam='473d36',sod='68764e',reed='97865d',
+              kerb='a79891',kerb2='ab9d95',granite='c4b6aa',mortar='726862',
+              footing='534946',rimrock='827574',drift='e4e7e6')
+garden=random.Random(87926)
+deck=.49
+edge=-43.65
+entrances=(103.5,131.5)
+lawn=[(-64.48,77.6),(-51.8,77.6),(edge,86.9),(edge,146.8),(-64.48,146.8)]
+island=[(-64.42,54.6),(-57.3,54.6),(-57.3,61.55),(-64.42,61.55)]
+
+def lift(dz,build,*args):
+ # Move furniture, roots and their physics together, including table supports.
+ vertices=meshes[name][0]; first=len(vertices); start=len(colliders)
+ build(*args)
+ for i in range(first,len(vertices)):
+  x,y,z=vertices[i];vertices[i]=(x,y,z+dz)
+ for ob in colliders[start:]:ob[3]+=dz
+
+def raised(points,z):
+ poly([(x,y,z) for x,y in points],[tuple(range(len(points)))],'turf')
+ for (x,y),(u,v) in zip(points,points[1:]+points[:1]):
+  poly([(x,y,.0),(u,v,.0),(u,v,z),(x,y,z)],[(0,1,2,3)],'loam')
+
+def slab(x0,y0,x1,y1,z):
+ colliders.append([name,(x0+x1)/2,(y0+y1)/2,0,x1-x0,y1-y0,z,0])
+
+raised(lawn,deck)
+raised(island,.21)
+slab(*island[0],*island[2],.21)
+slab(lawn[0][0],lawn[2][1],*lawn[3],deck)
+slab(*lawn[0],lawn[1][0],lawn[2][1],deck)
+# One rectangle inset along the hypotenuse fills the remaining triangular
+# corner exactly. Its other edges overlap the two level slabs above.
+a,b=map(Vector,lawn[1:3])
+t=(b-a).normalized()
+c=(a+b)*.5+Vector((-t.y,t.x))*3.5
+colliders.append([name,c.x,c.y,0,(b-a).length,7,deck,atan2(t.y,t.x)])
+
+def border(p,q,z,drifts=True):
+ x,y=p;u,v=q
+ l=math.hypot(u-x,v-y); f=Face(x,y,atan2(v-y,u-x))
+ n=max(1,round(l/1.18));w=l/n
+ # Recessed plinth, sawn granite joints, drip groove and chamfered coping.
+ f.b(l/2,.105,.004,l,.262,z-.005,'mortar')
+ f.b(l/2,.110,.003,l,.312,.064,'footing')
+ f.b(l/2,.110,z-.093,l,.308,.027,'footing')
+ for j in range(n):
+  s=(j+.5)*w
+  f.b(s,.099,.064,w-.009,.277,z-.157,garden.choice(['kerb','kerb2','kerb']))
+  section=[(-.081,z-.066),(-.081,z+.019),(-.067,z+.033),(.307,z+.033),(.321,z+.019),(.321,z-.066)]
+  vs=[f.pt(s+side*(w-.009)/2,d,h) for side in (-1,1) for d,h in section]
+  poly(vs,[(k,6+k,7+k,k+1) for k in range(5)]+[tuple(range(6)),tuple(range(11,5,-1))],
+       garden.choice(['granite','granite','limestone']))
+ if not drifts:return
+ # Contoured strips taper into the ground at either end. Leave the cap visible.
+ count=math.ceil(l/.153)
+ vs=[];fs=[];ms=[]
+ for j in range(count+1):
+  s=j*l/count; k=max(.012,min(1.,s*.86,(l-s)*.86))
+  depth=.81+.22*sin(s*.65)+garden.uniform(-.18,.17)
+  h=(.136+.065*sin(s*.91)+garden.uniform(-.066,.052))*k
+  for i,(d,r) in enumerate([(.24,0),(.36,.78),(.53,1.),(.73,.74),(1.03,.27),(1.26,0)]):
+   vs.append(f.pt(s,.28+(d-.28)*depth*k,z-.008+h*r))
+   if i and j:
+    j0=len(vs)-1
+    shade='drift' if i in (1,5) else 'snow'
+    fs.extend([(j0-7,j0-1,j0),(j0-7,j0,j0-6)])
+    ms.extend([shade,shade])
+ poly(vs,fs,ms)
+ for j in range(int(9*l)):
+  s=garden.uniform(.23,l-.23); d=garden.uniform(.46,1.62)
+  X,Y,_=f.pt(s,d,z)
+  r=garden.uniform(.026,.128)
+  patch(X,Y,r,r*.59,f.a,garden.choice(['snow','iceblue','drift']),z+.009+garden.random()*.009,8)
+
+for j in (0,2,3):border(island[j],island[(j+1)%4],.21,False)
+border(island[1],(-57.3,55.071),.21,False)
+border((-57.3,56.809),island[2],.21,False)
+for j in (0,1,3,4):border(lawn[j],lawn[(j+1)%5],deck,j!=4)
+for y0,y1 in zip([86.9]+[y+1.48 for y in entrances],[y-1.48 for y in entrances]+[146.8]):
+ border((edge,y0),(edge,y1),deck)
+
+def stroll(points,w,h):
+ # Smooth, shallow S curves from chained cubic Bezier segments.
+ vs=[];faces=[]
+ for i in range(0,len(points)-1,3):
+  a,b,c,d=map(Vector,points[i:i+4])
+  for j in range(1 if i else 0,25):
+   t=j/24;u=1-t
+   p=u**3*a+3*u*u*t*b+3*u*t*t*c+t**3*d
+   tangent=(u*u*(b-a)+2*u*t*(c-b)+t*t*(d-c)).normalized()
+   right=Vector((tangent.y,-tangent.x))
+   for s in (1,-1):
+    q=p+right*(s*w*.5)
+    vs.append((q.x,q.y,h))
+   k=len(vs)
+   if k>2:faces.append((k-4,k-2,k-1,k-3))
+ poly(vs,faces,'sand')
+stroll([(-56,82),(-50,82),(-51,92),(-48.9,94),(-46,97),(-49,104),(-50,108),
+        (-52,115),(-47,117),(-48.9,123),(-51,131),(-49,134),(-50,138),
+        (-51,141),(-56,144),(-58,141)],1.24,deck+.009)
+stroll([(-56,82),(-63,82),(-59,91),(-60,97),(-62,109),(-58,115),(-60,123),
+        (-62,130),(-61,139),(-58,141)],1.06,deck+.011)
+for i,y in enumerate([94,108,123,138]):
+ x=-48.9 if i%2==0 else -50
+ stroll([(x,y),(-54,y-3.5),(-56,y+2),(-60,y)],1.06,deck+.013)
+ cyl(x,y,deck+.008,1.79,.011,'sand',36)
+ cyl(-60,y,deck+.007,1.24,.01,'sand',28)
+for x,y in [(-56,82),(-58,141)]:cyl(x,y,deck+.008,1.79,.011,'sand',36)
+for y in entrances:
+ # Three steps and a continuous grade for capsule movement, like the flag dais.
+ run=1.17
+ for j in range(3):
+  x=edge+run-(j+.5)*run/3
+  box(x,y,0,run/3,2.96,(j+1)*deck/3,'kerb')
+  for k in (-1,1):box(x+.013,y+k*.74,(j+1)*deck/3-.031,run/3+.026,1.471,.036,'granite')
+ pitch=atan2(deck,run)
+ colliders.append([name,edge+run/2-.05*sin(pitch),y,deck*.5-.05*cos(pitch)-.05,
+                   2.96,math.hypot(run,deck),.10,pi/2,pitch])
+ plane(edge-2.75,y,deck+.022,5.5,2.94,'sand')
+ plaza=y-4.2
+ box(-48.8,plaza,deck+.007,6.9,6.55,.019,'walk')
+ for k in (-1,1):
+  lift(deck-.029,table,-48.5,plaza+1.08*k,0)
+  lift(deck-.014,seat,-51.68,plaza+1.42*k,pi/2)
+  lift(deck-.014,seat,-48.6,plaza+3.01*k,pi if k<0 else 0)
+for x,y,t in [(-50,95.9,0),(-52,108.7,.65),(-50,121.3,pi),(-51.7,139,.94),(-56.6,80.35,pi)]:
+ lift(deck-.025,seat,x,y,t)
+
+# Keep the original random stream for trees elsewhere in the campus.
 for j in range(7):
- y=68+j*12.8
- plane(-53.5,y,.032,20.8,11.75,'grass')
- line(-52+(-1)**j*3.45,y-6.6,-52-(-1)**j*3.45,y+6.68,.046,1.55,'sand')
- for k in (-1,1):tree(-54+6*k+rng.random()*3,y+rng.uniform(-4,4),rng.uniform(7.2,11.6),452+2*j+k)
- cyl(-52-(-1)**j*3.45,y+6.53,.041,2.36,.035,'sand',16)
- seat(-44.25,y,pi/2)
- if j in [2,4]:table(-46.9,y+3.9,pi/2)
- if j in [0,3,5]:fir(-61.4,y+3.2,6.18)
+ for k in (-1,1):
+  x=-54+6*k+rng.random()*3
+  y=68+j*12.8+rng.uniform(-4,4)
+  H=rng.uniform(7.2,11.6)
+  if j==0: x,y=(-59.55,58.6) if k<0 else (-53.9,79.2)
+  elif j==1:x,y=(-62.65,80.48) if k<0 else (-46.9,85.65)
+  elif k>0:x,y=-45.48+.54*sin(j),[0,0,91.45,106.85,119.77,134.45,144.81][j]
+  else:x,y=x-.21,min(145.45,y)
+  lift((.21 if y<70 else deck)-.055,tree,x,y,H,452+2*j+k)
+ if j in (0,3,5):lift(deck-.055,fir,-62.8,86.65+j*8,6.18)
+for j,(x,y) in enumerate([(-56.7,86.8),(-52,90.6),(-54.8,101.6),(-62.5,111.7),
+                          (-55.8,113.5),(-53.3,124),(-62.8,134.5),(-55,136),(-51,145.2)]):
+ h=garden.uniform(7.2,11.)
+ if j%2==0:
+  colliders.append([name,x,y,deck,.55,.55,h*.32,0])
+  lift(deck-.055,winter,x,y,h,2210+j,False)
+ else:lift(deck-.055,tree,x,y,h,2210+j)
+lift(.21-.04,seat,-62.95,58.6,pi/2)
+
+# Broken edges of sod, seed heads and windblown leaves along the snow line.
+for a,b in [(lawn[0],lawn[1]),(lawn[1],lawn[2])]+[((edge,y0),(edge,y1)) for y0,y1 in
+                                                   [(87,101.9),(105.1,129.9),(133.1,146.6)]]+[(island[1],island[2])]:
+ z=.21 if a[1]<70 else deck
+ l=math.dist(a,b);f=Face(*a,atan2(b[1]-a[1],b[0]-a[0]))
+ for j in range(int(l*8)):
+  s=garden.uniform(.35,l-.35);v=garden.uniform(.46,1.46)
+  for _ in range(4):
+   x,y,_=f.pt(s+garden.uniform(-.11,.11),v+garden.uniform(-.13,.13),z)
+   t=garden.random()*pi*2
+   r=garden.uniform(.039,.145)
+   u=.013*cos(t);w=.013*sin(t)
+   poly([(x-u,y-w,z-.002),(x+u,y+w,z-.002),(x-3*w,y+3*u,z+r)],[(0,1,2)],
+        garden.choice(['turf','reed','sod','sod']))
+  x,y,_=f.pt(s,garden.uniform(-.74,-.095),.0)
+  r=garden.uniform(.024,.082)
+  patch(x,y,r,r*.52,garden.random()*pi,garden.choice(['twig','loam','wood','soil']),.008,7)
+# The 01:26 frontal and 01:35 oblique views show a narrower wicket beside
+# the two main leaves, urn-shaped finials and a blue plinth on the white lodge.
+group('05 Landscape','Garden entrance')
+colors.update(leaf='191d24',gilt='d3a45c',brass='a17d46',plaster='f5f4e9',
+              cobalt='225071',sapphire='32618a',sill='969691',bordeaux='832e43',
+              wine='6a2437',lip='492534',flute='953a4c',pedestal='857768',postgold='e5c476',postline='e4d8c1')
+def post(y):
+ x=-65
+ box(x,y,.0,1.06,1.06,.18,'pedestal')
+ box(x,y,.18,.991,.991,.16,'postline')
+ box(x,y,.34,.91,.91,3.45,'postgold',hit=True)
+ for i in range(4):
+  f=Face(x,y,i*pi/2)
+  for k in (-1,1):
+   f.b(.411*k,.451,.34,.109,.061,3.44,'postline')
+   f.b(.345*k,.461,.43,.026,.029,3.18,'postgold')
+  for z in [.41,3.61]:f.b(0,.457,z,.73,.038,.032,'honey')
+  f.b(0,.474,3.70,.94,.05,.069,'plaster')
+ for z,w,h,m in [(3.78,.99,.125,'plaster'),(3.905,1.105,.1,'postline'),(4.005,1.14,.062,'sill'),
+                 (4.067,.97,.09,'plaster'),(4.157,.76,.056,'postline'),(4.213,.54,.081,'plaster')]:
+  box(x,y,z,w,w,h,m)
+ # Turned stone vase, built as one continuous lathed profile.
+ profile=[(.20,0),(.2,.06),(.123,.09),(.1,.138),(.196,.221),(.216,.293),(.216,.36),
+          (.133,.401),(.094,.511),(.094,.59),(.16,.632),(.16,.671),(.085,.698),(.008,.716)]
+ vs=[];faces=[]
+ for j,(r,h) in enumerate(profile):
+  for k in range(16):
+   a=k*pi/8
+   vs.append((x+r*cos(a),y+r*sin(a),4.294+h))
+   if j:
+    m=16*(j-1)+k;n=16*(j-1)+(k+1)%16
+    faces.append((m,n,n+16,m+16))
+ poly(vs,faces,'plaster')
+
+for y in [69.,76.]:post(y)
+for side in (-1,1):
+ f=Face(-65,72.5+side*1.529,pi/2)
+ for z in [.105,.294,1.943,2.112]:f.b(0,0,z,3.027,.086,.069,'leaf')
+ for s in (-1,1):f.b(1.467*s,0,.086,.092,.118,2.12,'leaf')
+ for j in range(19):
+  u=(j-9)*.15
+  f.b(u,0,.154,.031,.036,2.097,'leaf')
+  cyl(*f.pt(u,0,2.212),.029,.052,'milled',6)
+  cyl(*f.pt(u,0,2.264),.046,.118,'leaf',5,.003)
+ for z in [.357,1.932]:f.b(0,-.045,z,2.89,.032,.017,'brass')
+ for j in range(4):
+  u=(j-1.5)*.683
+  # Forged scrolls and central leaf ornaments. Keep the distant pattern legible.
+  for s in (-1,1):
+   points=[f.pt(u,-.068,.934),f.pt(u+.128*s,-.068,.967),f.pt(u+.231*s,-.068,1.079)]
+   for i in range(18):
+    t=i/17
+    angle=-.51+t*2.45*pi
+    r=.195-.164*t
+    points.append(f.pt(u+s*(.144+r*cos(angle)),-.068,1.328+r*sin(angle)))
+   for p,q in zip(points,points[1:]):pipe(p,q,.018,'gilt',5,closed=False)
+   pipe(points[-2],points[-1],.021,'brass',6,.037)
+   pipe(f.pt(u,-.071,1.53),f.pt(u+.078*s,-.071,1.638),.035,'brass',6,.008)
+  pipe(f.pt(u,-.068,.861),f.pt(u,-.068,1.71),.025,'gilt',6)
+  cyl(*f.pt(u,-.068,1.635),.052,.148,'gilt',6,.002)
+  for z in (.91,1.163):pipe(f.pt(u,-.096,z),f.pt(u,-.122,z),.049,'gilt',8,.032)
+ for h in [.31,1.93]:
+  cyl(*f.pt(side*1.488,-.067,h),.059,.162,'milled',10)
+  f.b(side*1.361,-.075,h+.042,.33,.035,.076,'leaf')
+for y in [72.46,72.54]:
+ box(-65,y,.038,.136,.078,2.86,'leaf')
+ cyl(-65,y,2.89,.079,.16,'leaf',6,.014)
+# The side opening has its own white lintel and narrow iron leaf.
+box(-65,66.89,0,.39,.24,2.61,'plaster')
+box(-65,67.72,2.186,.56,1.91,.406,'plaster')
+box(-65,67.72,2.592,.68,1.93,.076,'chalk')
+for y in [67.061,68.463]:box(-65,y,.04,.09,.078,2.16,'leaf')
+for y in row(67.153,68.37,10):box(-65,y,.058,.031,.029,2.08,'leaf')
+for z in [.086,.37,1.904,2.101]:box(-65,67.76,z,.079,1.41,.061,'leaf')
+
+# The lodge walls stop at the reveals. Glazing is recessed, with a deep sill,
+# powder-coated rails, glazing beads, a transom and two partly drawn curtains.
+gx,gy=-61.88,64.77
+half=2.39
+colliders.append([name,gx,gy,0,half*2,half*2,3.61,0])
+for z,w,h,m in [(.0,4.89,.13,'footing'),(.13,4.83,.639,'cobalt'),(.769,4.87,.074,'sapphire'),
+                (.843,4.85,.067,'plaster'),(.91,4.83,.048,'cobalt'),(.958,4.78,.234,'plaster'),
+                (2.619,4.78,.717,'plaster'),(3.336,4.84,.079,'chalk'),(3.415,4.93,.09,'plaster'),
+                (3.505,5.,.074,'cream'),(3.579,5.16,.092,'plaster'),(3.671,5.23,.067,'lip')]:
+ box(gx,gy,z,w,w,h,m)
+for i in range(4):
+ f=Face(gx,gy,i*pi/2)
+ w=1.828 if i%2 else 1.94
+ d=half
+ for s in (-1,1):
+  f.b(s*(w/2+d-.104)/2,d-.104,1.192,d-w/2-.104,.208,1.427,'plaster')
+  f.b((d-.055)*s,d-.055,1.192,.11,.11,1.427,'plaster')
+  f.b((w/2-.042)*s,d-.09,1.192,.084,.117,1.427,'leaf')
+  f.b(s*w*.235,d-.203,1.235,w*.462,.03,1.34,'deep')
+  f.b(s*(w*.5-.127),d-.176,1.26,.114,.019,1.297,'shade')
+  for h in [1.315,2.277]:
+   f.b(s*w*.234,d-.13,h,w*.437,.073,.023,'milled')
+ for h in [1.192,2.294,2.54]:f.b(0,d-.086,h,w,.103,.079,'leaf')
+ f.b(0,d-.096,1.19,.065,.14,1.429,'leaf')
+ f.b(.051,d-.067,1.25,.024,.091,1.085,'milled')
+ for s in [-1,1]:
+  f.b(.078*s,d-.091,1.87,.151,.073,.023,'milled')
+  for h in [1.415,2.164]:f.b(s*(w*.5-.095),d-.031,h,.029,.034,.115,'milled')
+ f.b(.055,d+.008,1.679,.027,.037,.139,'sill')
+ f.b(0,d-.035,1.148,w+.13,.376,.068,'sill')
+ f.b(0,d+.131,1.151,w+.175,.054,.047,'milled')
+ f.b(0,d+.127,3.573,5.105,.111,.115,'plaster')
+ f.b(0,d+.183,3.615,5.19,.035,.045,'sill')
+ for u in row(-2.33,2.33,9):f.b(u,d+.125,3.483,.051,.14,.116,'cream')
+ if i==2:
+  f.b(-1.679,d+.023,.035,1.056,.156,2.673,'milled')
+  f.b(-1.679,d+.109,.113,.907,.036,.842,'cobalt')
+  f.b(-1.679,d+.112,1.038,.891,.041,1.537,'glass')
+  f.b(-1.33,d+.174,.924,.04,.061,.27,'limestone')
+  f.b(-1.679,d+.181,.018,1.246,.42,.083,'rimrock')
+ # Red folded metal roof, each rib ends at its own hip rather than in mid-air.
+ pitch=1.154/2.652
+ def roof_pt(u,v,h):return f.pt(u,v,3.74+(2.652-v)*pitch+h)
+ poly([roof_pt(0,0,0),roof_pt(-2.652,2.652,0),roof_pt(2.652,2.652,0)],[(0,2,1)],'bordeaux')
+ for j,u in enumerate(row(-2.526,2.526,35)):
+  k=abs(u)+.036
+  coords=[(-.032,.001),(-.017,.031),(.015,.031),(.032,.001)]
+  vs=[roof_pt(u+a,v,h) for v in (k,2.652) for a,h in coords]
+  poly(vs,[(0,1,5,4),(1,2,6,5),(2,3,7,6),(4,5,6,7)],['wine','flute','wine','lip'])
+ pipe(roof_pt(0,0,.016),roof_pt(2.652,2.652,.016),.052,'wine',8)
+ f.b(0,2.635,3.68,5.305,.074,.082,'wine')
+cyl(gx,gy,4.883,.134,.076,'wine',12,.067)
+# Rain leaders turn in under the eaves, with clips and short spouts at grade.
+for x,y,s in [(gx+2.483,gy-2.166,1),(gx-2.483,gy+2.166,-1)]:
+ pipe((x,y,.24),(x,y,3.364),.043,'slate',10)
+ pipe((x,y,3.362),(x+.11*s,y,3.606),.044,'sill',10)
+ pipe((x,y,.249),(x+.149*s,y,.111),.046,'slate',10)
+ for z in [.364,1.02,2.04,3.24]:
+  cyl(x,y,z,.057,.05,'sill',10)
+  box(x-.042*s,y,z,.147,.047,.038,'milled')
+# Small glazed shelter and its landing at the back of the low bed.
+sx,sy=-62.64,55.94
+box(sx,sy,.203,2.95,2.36,2.393,'cream',hit=True)
+for i in (-1,1):
+ for j in (-1,1):box(sx+1.45*i,sy+1.136*j,.21,.135,.149,2.427,'mill')
+box(sx,sy,2.59,3.37,2.81,.129,'milled')
+hip(sx,sy,3.36,2.79,2.71,.675,'slate',False)
+box(-59.26,sy,.208,3.86,1.691,.028,'walk')
+for j in range(2):
+ box(-56.8125-.325*j,sy,.001,.325,1.738,.109*(j+1),'rimrock')
+ box(-56.8-.325*j,sy,.081+.109*j,.35,1.738,.031,'granite')
+pitch=atan2(.21,.65)
+colliders.append([name,-56.975-.05*sin(pitch),sy,.105-.05*cos(pitch)-.05,
+                  1.738,math.hypot(.65,.21),.10,pi/2,pitch])
+# Two slender faded paint marks converge visually toward the gate.
+for s in (-1,1):
+ y=72.5+s*2.95
+ for k in range(12):
+  x=-62.45+k*1.46
+  plane(x,y,.006,1.46,.057,'pave' if k%5==2 else 'revealgrey')
+line(-46.01,69.55,-46.01,75.45,.006,.057,'pave')
+group('05 Landscape','Garden')
 for j in range(6):
  x=-29.5+j*3.63;y=147+2.75*math.sin(j*.8)
  tree(x,y,8.3+rng.random()*2,90+j,True)
@@ -966,15 +1282,17 @@ for j,(x,y,h) in enumerate([(39.91,-29.61,9.21),(8.54,-30.17,10.34),(13.23,-48,1
   cyl(x,y,.034,.229,1.24,'ivory',8,.182)
  else:winter(x,y,h,2001+j,True)
 group('05 Landscape','Path lighting')
-for x,y,k in [(-42.78,90,1),(-42.78,126,1),(-1.69,87,-1),(-1.69,126,-1),(-61,55,1),(-61,-24,1),(31,48,-1),(-41,-65,1)]:
- cyl(x,y,.03,.17,.81,'base')
- cyl(x,y,.84,.095,6.18,'steel',8,.063)
+for x,y,k in [(-44.74,88.15,1),(-44.74,128.15,1),(-1.69,87,-1),(-1.69,126,-1),(-49.81,81.28,1),(-61,-24,1),(31,48,-1),(-41,-65,1)]:
+ z=deck-.03 if x<-43 and y>77 else 0
+ cyl(x,y,z+.03,.17,.81,'base')
+ cyl(x,y,z+.84,.095,6.18,'steel',8,.063)
  for i in [-1,1]:
-  pipe((x,y,6.89),(x+i*1.14,y,7.39),.048,'steel')
-  box(x+i*1.11,y,7.36,.91,.35,.12,'ivory')
-  box(x+i*1.11,y,7.47,1,.41,.09,'steel')
+  pipe((x,y,z+6.89),(x+i*1.14,y,z+7.39),.048,'steel')
+  box(x+i*1.11,y,z+7.36,.91,.35,.12,'ivory')
+  box(x+i*1.11,y,z+7.47,1,.41,.09,'steel')
 group('05 Landscape','Boundary coping')
-for x0,y0,x1,y1 in [(-65,-67,-65,155),(-65,155,52,155),(52,155,52,-67),(52,-67,-65,-67)]:
+colliders.append([name,-65,71.44,0,.36,9.16,2.48,0])
+for x0,y0,x1,y1 in [(-65,-67,-65,66.89),(-65,76.,-65,155),(-65,155,52,155),(52,155,52,-67),(52,-67,-65,-67)]:
  beam(x0,y0,x1,y1,.025,.42,.42,'sand',True)
  beam(x0,y0,x1,y1,.44,.47,.12,'ivory')
  for zz in [.84,1.24]:beam(x0,y0,x1,y1,zz,.05,.054,'steel')
@@ -1181,14 +1499,16 @@ for i in range(6):
  x,y=.399+.232*cos(a),.232*sin(a)
  pipe((x,y,-.006),(x,y,-.026),.0045,'red',7)
  pipe((x-.009*sin(a),y+.009*cos(a),-.023),(x+.009*sin(a),y-.009*cos(a),-.023),.0045,'net',7)
+# Keep existing static-mesh identifiers stable in the matching FBX export.
+meshes['Garden entrance']=meshes.pop('Garden entrance')
 # Write packed glTF. One material per finish, planar UVs in metres. Normals are flat on the architectural surfaces.
 import struct
 from array import array
 from collections import defaultdict
 buckets={}
 for cat,names in {
- 'Powder':'iceblue snow',
- 'Gable':'milk',
+ 'Powder':'iceblue snow drift',
+ 'Gable':'milk plaster postgold postline',
  'Roof':'slateblue slateblue2 slateblue3 folded ridgeblue',
  'Sport':'green edge court key outer blue',
  'Track':'track track2 lines stripe',
@@ -1198,13 +1518,13 @@ for cat,names in {
  'Render':'honey darkgold buff perf cream chalk ivory pale rust mid grit con brickwall',
  'Asphalt':'road pave',
  'Pavers':'walk sand',
- 'Winter':'grass grass2 soil',
+ 'Winter':'grass grass2 soil turf sod loam reed',
  'Timber':'bark twig bark2 wood seat',
  'Twig':'twig2',
- 'Metal':'pole mill milled ironcap cast coveredge tooth coping iron hoopgreen tile tlight tdark seam skyroof black steel mint charcoal bronze teal cap turq navy',
+ 'Metal':'leaf gilt brass cobalt sapphire bordeaux wine lip flute pole mill milled ironcap cast coveredge tooth coping iron hoopgreen tile tlight tdark seam skyroof black steel mint charcoal bronze teal cap turq navy',
  'Window':'charcoalglass glass glint smoke deep',
  'CityGlass':'darkglass cityglass lightglass skyglass',
- 'Stone':'limestone plinth base slate'
+ 'Stone':'pedestal sill limestone plinth base slate kerb kerb2 rimrock mortar footing granite'
 }.items():
  for nm in names.split():buckets[nm]=cat
 G={'asset':{'version':'2.0','generator':'Northline geometry tools'},'scene':0,'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],'materials':[],'bufferViews':[],'accessors':[]}
@@ -1217,6 +1537,7 @@ def acc(data,N,kind,tp=5126,bounds=None):
  if bounds:a.update(bounds)
  G['accessors'].append(a)
  binbuf.extend(data.tobytes())
+ binbuf.extend(b'\0'*(-len(binbuf)%4))
  return idx
 nmats={}
 def material(mat):
@@ -1248,7 +1569,8 @@ for n,(vs,fs,ms) in meshes.items():
   bounds={f.__name__:[f(pos[i::3]) for i in range(3)] for f in [min,max]}
   vi=acc(pos,N,'VEC3',bounds=bounds)
   index={'POSITION':vi,'NORMAL':acc(normals,N,'VEC3'),'COLOR_0':acc(cols,N,'VEC3'),'TEXCOORD_0':acc(uvs,N,'VEC2')}
-  item['primitives'].append({'attributes':index,'indices':acc(indices,len(indices),'SCALAR',5125),'material':material(mat)})
+  if N<=65535:indices=array('H',indices)
+  item['primitives'].append({'attributes':index,'indices':acc(indices,len(indices),'SCALAR',5123 if N<=65535 else 5125),'material':material(mat)})
   tris+=len(indices)//3
  if n=='Competition board':
   assert len(mounts)==10

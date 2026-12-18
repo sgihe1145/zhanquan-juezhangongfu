@@ -267,16 +267,17 @@
       "name": "NL_23_Garden",
       "slots": [
         "Winter",
+        "Stone",
+        "Powder",
         "Pavers",
-        "Timber",
-        "Twig",
         "Metal",
-        "Plain",
         "Sport",
         "Render",
-        "Stone"
+        "Plain",
+        "Timber",
+        "Twig"
       ],
-      "triangles": 62022
+      "triangles": 121936
     },
     {
       "name": "NL_24_Courtyard_trees",
@@ -316,7 +317,7 @@
         "Metal",
         "Brick"
       ],
-      "triangles": 44472
+      "triangles": 43944
     },
     {
       "name": "NL_28_Roads",
@@ -476,6 +477,21 @@
         "Plain"
       ],
       "triangles": 20513
+    },
+    {
+      "name": "NL_43_Garden_entrance",
+      "slots": [
+        "Stone",
+        "Gable",
+        "Render",
+        "Metal",
+        "Window",
+        "Curtain",
+        "Pavers",
+        "Plain",
+        "Asphalt"
+      ],
+      "triangles": 13120
     }
   ],
   "finishes": {

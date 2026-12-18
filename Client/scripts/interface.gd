@@ -328,7 +328,7 @@ func hud():
 	)
 	label(
 		pop,
-		"1、2 操场　3 球场　4 篮架　5 蓝顶楼　0 漫游" if game.exploring else ("E 救援   X 装备   H 求援   Q 标记   M 地图   Tab 战绩" if game.battle else "靠近队旗自动拾取。夺旗得分需要己方旗在基地。"),
+		"1–2 操场　3 球场　4 篮架　5 蓝顶楼　6 校门　7 草坪　0 漫游" if game.exploring else ("E 救援   X 装备   H 求援   Q 标记   M 地图   Tab 战绩" if game.battle else "靠近队旗自动拾取。夺旗得分需要己方旗在基地。"),
 		35,
 		184,
 		545,

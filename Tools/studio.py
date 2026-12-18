@@ -141,11 +141,13 @@ cameras=[
  shot('03 Court level',(-31,84,1.69),(5,127,4),80),
  shot('04 Steps',(27.12,-21.04,1.68),(37,5,3.85),68),
  shot('05 Aerial',(-88,165,125),(-5,51,0),72),
- shot('06 Winter facade',(50.,87.3,1.72),(35.97249,94.9923,1.95999),89.91)]
+ shot('06 Winter facade',(50.,87.3,1.72),(35.97249,94.9923,1.95999),89.91),
+ shot('07 Gate and lodge',(-52.4,72.7,1.67),(-63.1,68.8,2.),81),
+ shot('08 Raised garden',(-5,82,26),(-51,86,1),76)]
 cameras[5].rotation_euler = (cameras[5].rotation_euler.to_matrix() @ Euler((0.,0.,-.115)).to_matrix()).to_euler()
 scene.camera=cameras[0]
 for j,cam in enumerate(cameras):scene.timeline_markers.new(cam.name,frame=1+50*j).camera=cam
-scene.frame_end=300
+scene.frame_end=50*len(cameras)
 for screen in bpy.data.screens:
  for area in screen.areas:
   if area.type=='VIEW_3D':area.spaces.active.region_3d.view_perspective='CAMERA'

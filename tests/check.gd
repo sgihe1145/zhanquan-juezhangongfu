@@ -88,6 +88,12 @@ func run():
 	for i in 4:
 		await process_frame
 	test(winter_basis.is_equal_approx(g.cam.basis) and winter_basis.x.y < -.1, "stable camera roll")
+	await key(KEY_6)
+	await process_frame
+	test(g.viewpoint == 6 and g.cam.position.is_equal_approx(Vector3(-52.4, 1.67, -72.7)), "gate and lodge")
+	await key(KEY_7)
+	await process_frame
+	test(g.viewpoint == 7 and g.cam.position.is_equal_approx(Vector3(-5., 26., -82.)), "garden overview")
 	await key(KEY_0)
 	await process_frame
 	test(abs(g.cam.basis.x.y)<.01,"reset camera roll")

@@ -23,7 +23,7 @@ var closing = false
 const PORT = 29738
 const MAX_PLAYERS = 5
 const DURATION = 300.0
-const VERSION = 7
+const VERSION = 8
 const Operations = preload("res://scripts/operations.gd")
 const MODES = ["双旗争夺", "据点征服", "分区突破"]
 var operation := 1
@@ -756,9 +756,9 @@ func _unhandled_input(e):
 			if battle_key(e.keycode) or (map_open and e.keycode in [KEY_G,KEY_F,KEY_R,KEY_SPACE]):
 				return
 		match e.keycode:
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_0, KEY_W, KEY_A, KEY_S, KEY_D:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_0, KEY_W, KEY_A, KEY_S, KEY_D:
 				if mode == PLAY and exploring and not menu.overlay.visible:
-					viewpoint = {KEY_1: 1, KEY_2: 2, KEY_3: 3, KEY_4: 4, KEY_5: 5}.get(e.keycode, 0)
+					viewpoint = {KEY_1: 1, KEY_2: 2, KEY_3: 3, KEY_4: 4, KEY_5: 5, KEY_6: 6, KEY_7: 7}.get(e.keycode, 0)
 					if viewpoint == 0:
 						cam.keep_aspect = Camera3D.KEEP_HEIGHT
 						cam.fov = 70.
@@ -1020,6 +1020,14 @@ func _follow(dt):
 				cam.look_at(Vector3(20.3, 3.5, 31.))
 			2:
 				cam.look_at(Vector3(36., 3.49, -5.04))
+			6:
+				cam.fov = 81.
+				cam.position = Vector3(-52.4, 1.67, -72.7)
+				cam.look_at(Vector3(-63.1, 2., -68.8))
+			7:
+				cam.fov = 76.
+				cam.position = Vector3(-5., 26., -82.)
+				cam.look_at(Vector3(-51., 1., -86.))
 			5:
 				cam.fov = 89.91
 				cam.position = Vector3(50.,1.72,-87.3)

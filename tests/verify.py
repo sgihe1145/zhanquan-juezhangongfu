@@ -48,6 +48,7 @@ if __name__ == "__main__":
         run(temp, "campus_modes", [""], "Campus checks passed", fixed=True)
         run(temp, "depot", [""], "Depot checks passed")
         run(temp, "terrace", [""], "Terrace checks passed", fixed=True)
+        run(temp, "garden", [""], "Garden checks passed", fixed=True)
         run(temp, "check", [""], "TEST DONE")
         run(temp, "standoff", [""], "Returners dispatched: true")
         run(temp, "sim", [""], "End [", fixed=True)
