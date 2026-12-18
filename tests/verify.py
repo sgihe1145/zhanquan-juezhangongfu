@@ -20,7 +20,7 @@ def run(temp, script, args, expected, *, fixed=False):
             env = dict(os.environ, XDG_DATA_HOME=str(user), APPDATA=str(user))
             cmd = [engine, "--headless", "--path", str(project), "--script", str(tests / (script + ".gd"))]
             if fixed:
-                cmd += ["--fixed-fps", "60", "--quit-after", "19500"]
+                cmd += ["--fixed-fps", "60", "--quit-after", "33300"]
             with output.open("wb") as log:
                 job = subprocess.Popen(cmd + ["--", arg], env=env, stdout=log, stderr=subprocess.STDOUT)
             jobs.append((job, output))
@@ -51,4 +51,9 @@ if __name__ == "__main__":
         run(temp, "standoff", [""], "Returners dispatched: true")
         run(temp, "sim", [""], "End [", fixed=True)
         run(temp, "lan", list("01234"), "status=true")
+        run(temp, "operations", [""], "Sector tests passed", fixed=True)
+        for op in ["1", "2"]:
+            run(temp, "campaign", [op], "Full round passed", fixed=True)
+        run(temp, "sector_lan", list("01234"), "status=true")
+        run(temp, "sector_lan", list("56789"), "status=true")
         print("All checks passed.")

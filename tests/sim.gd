@@ -8,6 +8,7 @@ var score = [0, 0]
 func _initialize():
 	g = load("res://Main.tscn").instantiate()
 	root.add_child(g)
+	g.operation = 0
 	current_scene = g
 	setup.call_deferred()
 

@@ -14,6 +14,7 @@ func check(ok, tag):
 func run():
 	var g = load("res://Main.tscn").instantiate()
 	root.add_child(g)
+	g.operation = 0
 	current_scene = g
 	await process_frame
 	g.industrial=true

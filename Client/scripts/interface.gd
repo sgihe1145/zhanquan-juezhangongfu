@@ -149,7 +149,7 @@ func mark(p, x, y):
 func footer():
 	var p = card(ui, view_size.x - 347, view_size.y - 92, 300, 53, Color("0a121bcf"), 1)
 	card(p, 0, 0, 4, 53, BRIGHT, 0)
-	label(p, "02   /   货运仓库     ·     可破坏" if game.industrial else "01   /   旧城校区     ·     冬日", 18, 0, 267, 53, 17, PAPER)
+	label(p, "货运仓库     /     "+game.MODES[game.operation] if game.industrial else "旧城校区     /     运动夺旗", 18, 0, 267, 53, 17, PAPER)
 
 
 func home(text := ""):
@@ -168,14 +168,37 @@ func home(text := ""):
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	frame(shade, ui, 0, 0, view_size.x, view_size.y)
 	footer()
-	panel = frame(Control.new(), ui, view_size.x * .066, (view_size.y - 740) / 2, 478, 740)
-	mark(panel, 0, 0)
-	label(panel, "逆风夺旗", 0, 54, 465, 114, 76)
-	label(panel, "第一人称    /    3 对 3    /    人机补位", 3, 170, 445, 42, 20, BRIGHT)
-	button(panel, "地图   " + ("货运仓库" if game.industrial else "旧城校区") + "   ›", 3, 216, 221, 45, game.cycle_map)
-	button(panel, "外观   " + ["运动服","先锋","冬装"][game.kit] + "   ›", 234, 216, 191, 45, game.cycle_kit)
-	label(panel, "HK416 A7   ·   F 检视    R 换弹    G 爆破测试" if game.industrial else "徒手夺旗，近身触碰对手。先得 3 分或限时领先。", 3, 264, 479, 30, 17, MUTE)
-	card(panel, 3, 321, 422, 1, Color("c9d8e567"), 0)
+	var war = game.industrial and game.operation!=0
+	panel = frame(Control.new(), ui, view_size.x * .064, (view_size.y - 740) / 2, 480, 740)
+	mark(panel,0,0)
+	label(panel,"逆风行动" if war else "逆风夺旗",0,38,475,104,70)
+	label(panel,"6 对 6    /    小队作战    /    人机补位" if war else "3 对 3    /    第一人称    /    人机补位",3,137,455,32,19,BRIGHT)
+	button(panel, "地图   " + ("货运仓库" if game.industrial else "旧城校区") + "   ›", 3, 183, 207, 47, game.cycle_map)
+	button(panel, "外观   " + ["运动服","先锋","冬装"][game.kit] + "   ›", 218, 183, 207, 47, game.cycle_kit)
+	if game.industrial:
+		button(panel,"模式   "+game.MODES[game.operation]+"   ›",3,238,207,47,game.cycle_mode)
+		if war:
+			button(panel,"兵种   "+game.Operations.CLASSES[game.preference]+"   ›",218,238,207,47,game.cycle_role)
+		else:
+			label(panel,"先得 3 分获胜",236,238,193,47,18,MUTE)
+		label(panel,["带回敌旗，同时保证己方旗在基地。","占领多数据点，消耗对方兵力。救援可保留增援。","蓝队逐区进攻，橙队坚守。最后一区可进入加时。"][game.operation],3,291,468,36,16,MUTE)
+	else:
+		label(panel,"运动夺旗   /   近身触碰    ·    先得 3 分获胜",3,250,466,54,18,MUTE)
+	card(panel,3,331,422,1,Color("c9d8e567"),0)
+	if war:
+		var detail=card(ui,view_size.x-399,52,352,173,Color("0b1822e0"))
+		card(detail,0,0,4,173,TEAL)
+		label(detail,"LV  %02d" % (1+int(game.total_xp/2000)),23,11,99,33,19,TEAL,true)
+		label(detail,"%d / 2000  XP" % (game.total_xp%2000),126,11,202,33,15,PAPER,true,2)
+		card(detail,23,50,304,3,CARD)
+		card(detail,23,50,304*(game.total_xp%2000)/2000.,3,TEAL)
+		label(detail,game.Operations.CLASSES[game.preference]+"   /   "+game.Operations.KITS[game.preference],23,61,315,43,23)
+		label(detail,["快速破墙，受伤后可包扎自己","快速救起队友，部署医疗箱","部署弹药箱，为附近队友补给","用观察镜标记视野中的敌人"][game.preference],23,103,312,28,16,MUTE)
+		label(detail,"X  使用装备     Q  标记     M  地图",23,133,310,25,15,BRIGHT)
+		var side_name = ["蓝队","橙队"][game.preferred_side]
+		if game.operation==2:
+			side_name += " · 进攻" if game.preferred_side==0 else " · 防守"
+		button(ui,"单人或房主    /    "+side_name+"   ›",view_size.x-399,236,352,48,game.switch_side)
 	label(panel, "玩家昵称", 3, 340, 382, 35, 16, MUTE)
 	nick = field(panel, 3, 384, 422, game.nickname, "输入昵称", 10)
 	nick.text_changed.connect(func(t): game.nickname = t)
@@ -212,7 +235,7 @@ func lobby():
 	footer()
 	panel = card(ui, view_size.x * .066, (view_size.y - 732) / 2, 510, 732, NAVY, 26)
 	mark(panel, 30, 23)
-	label(panel, "联机大厅", 34, 76, 349, 69, 41)
+	label(panel, "联机大厅  /  "+(game.MODES[game.operation] if game.industrial else "运动夺旗"), 34, 76, 349, 69, 29)
 	members = label(panel, "", 370, 87, 105, 53, 24, BRIGHT, true, 2)
 	label(panel, "房主地址    UDP " + str(game.PORT), 35, 152, 418, 26, 15, MUTE)
 	var addr = label(panel, game.lobby_address, 35, 181, 244, 43, 21, TEAL)
@@ -253,19 +276,20 @@ func lobby_update():
 	for i in game.people:
 		var a = game.people[i]
 		var slot: int = a.slot
-		var row = card(players, 0, slot * 68, 440, 59, CARD, 11)
-		label(row, "蓝" if slot % 2 == 0 else "橙", 15, 0, 53, 59, 18, COLORS[slot], false)
+		var seat = game.seats().find(slot)
+		var row = card(players, 0, seat * 68, 440, 59, CARD, 11)
+		label(row, "蓝" if slot % 2 == 0 else "橙", 15, 0, 53, 59, 18, COLORS[slot%2], false)
 		label(row, a.nick + ("  (我)" if i == mine else ""), 77, 0, 245, 59, 18)
 		var status = "房主" if i == 1 else ("已准备" if a.ready else "等待中")
 		label(row, status, 324, 0, 96, 59, 16, BRIGHT if a.ready else MUTE, false, 2)
-		labels[slot] = a.nick
+		labels[seat] = a.nick
 	for i in 5:
 		if labels[i] == "":
 			var row = card(players, 0, i * 68, 440, 59, Color("182329"), 11)
 			label(row, "%02d" % (i + 1), 15, 0, 53, 59, 21, Color("52657b"), true)
 			label(row, "待加入  /  开局由人机补位", 77, 0, 270, 59, 17, Color("8092a5"))
 	if host_mode:
-		actions.text = "开始夺旗"
+		actions.text = "开始"+(game.MODES[game.operation] if game.industrial else "夺旗")
 		actions.disabled = not game.can_begin()
 		message.text = "至少 2 人，其他玩家准备后即可开始" if actions.disabled else "所有人已就绪"
 	else:
@@ -275,7 +299,7 @@ func lobby_update():
 
 func hud():
 	reset()
-	readout = preload("res://scripts/readout.gd").new()
+	readout = preload("res://scripts/operations_hud.gd").new() if game.battle else preload("res://scripts/readout.gd").new()
 	readout.game = game
 	frame(readout, ui, 0, 0, view_size.x, view_size.y)
 	note = label(ui, "", view_size.x * .5 - 386, 137, 772, 54, 22, PAPER, false, 1)
@@ -285,7 +309,9 @@ func hud():
 		ui, view_size.x * .5 - 335, view_size.y * .5 - 235, 670, 470, Color("0d161df6"), 3
 	)
 	roster.visible = false
-	if not game.exploring:
+	if game.battle:
+		note.position.y=105
+	elif not game.exploring:
 		update_hud_roster()
 	else:
 		readout.visible = false
@@ -296,7 +322,7 @@ func hud():
 	label(pop, "WASD 移动    Shift 疾跑    空格跳跃    鼠标转向", 35, 100, 550, 33, 18)
 	label(
 		pop,
-		"右键聚焦     F3 画质     F11 全屏" if game.exploring else ("左键射击　右键瞄准　F 检视　R 换弹　G 爆破测试" if game.yard else "左键触碰对手    右键聚焦    Tab 记分板    F3 画质"),
+		"右键聚焦     F3 画质     F11 全屏" if game.exploring else ("左键射击　右键瞄准　F 检视　R 换弹　G 破墙" if game.yard else "左键触碰对手    右键聚焦    Tab 记分板    F3 画质"),
 		35,
 		139,
 		550,
@@ -305,7 +331,7 @@ func hud():
 	)
 	label(
 		pop,
-		"1、2 操场　3 球场　4 篮架　5 蓝顶楼　0 漫游" if game.exploring else "靠近队旗自动拾取。夺旗得分需要己方旗在基地。",
+		"1、2 操场　3 球场　4 篮架　5 蓝顶楼　0 漫游" if game.exploring else ("E 救援   X 装备   H 求援   Q 标记   M 地图   Tab 战绩" if game.battle else "靠近队旗自动拾取。夺旗得分需要己方旗在基地。"),
 		35,
 		184,
 		545,
@@ -315,7 +341,7 @@ func hud():
 	)
 	button(pop, "继续", 34, 248, 540, 56, game.toggle_menu, true)
 	button(
-		pop, "回到起点" if game.exploring else "重新入场  /  4 秒后返回基地", 34, 318, 540, 56, game.request_reset
+		pop, "回到起点" if game.exploring else ("重新部署  /  消耗本次增援" if game.battle else "重新入场  /  4 秒后返回基地"), 34, 318, 540, 56, game.request_reset
 	)
 	var msg = "返回首页" if game.offline else ("结束本局，回到大厅" if game.is_host() else "离开房间")
 	button(pop, msg, 34, 388, 540, 56, game.exit_run)
@@ -327,6 +353,8 @@ var rows = []
 
 
 func update_hud_roster():
+	if game.battle:
+		return
 	for n in roster.get_children():
 		roster.remove_child(n)
 		n.queue_free()
@@ -346,7 +374,9 @@ func update_hud_roster():
 func hud_tick(dt):
 	hit_time = maxf(hit_time - dt, 0.)
 	readout.queue_redraw()
-	roster.visible = not game.exploring and Input.is_key_pressed(KEY_TAB) and not overlay.visible
+	if game.battle:
+		note.visible = not (game.rules.finished or game.map_open or Input.is_key_pressed(KEY_TAB) or game.bodies[game.mine].down>0.)
+	roster.visible = not game.battle and not game.exploring and Input.is_key_pressed(KEY_TAB) and not overlay.visible
 	if roster.visible:
 		for s in 6:
 			rows[s][0].text = str(game.bodies[s].tags)

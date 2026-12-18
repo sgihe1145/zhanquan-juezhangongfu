@@ -4,7 +4,7 @@ const Runner = preload("res://scripts/runner.gd")
 const HUD = preload("res://scripts/interface.gd")
 const MatchRules = preload("res://scripts/flags.gd")
 const Visuals = preload("res://scripts/effects.gd")
-const NAMES = ["寒杉", "岩雀", "星河", "飞云", "回声", "远山"]
+const NAMES = ["寒杉", "岩雀", "星河", "飞云", "回声", "远山", "夜航", "海盐", "苍松", "白露", "飞鸟", "雪线"]
 var rules
 var fx = Visuals.new()
 var mine = 0
@@ -23,9 +23,21 @@ var closing = false
 const PORT = 29738
 const MAX_PLAYERS = 5
 const DURATION = 300.0
-const VERSION = 5
+const VERSION = 6
+const Operations = preload("res://scripts/operations.gd")
+const MODES = ["双旗争夺", "据点征服", "分区突破"]
+var operation := 1
+var battle := false
+var preference := 0
+var preferred_side := 0
+var map_open := false
+var preview_yard
+var feed := []
+var last_damage := Vector3.ZERO
+var total_xp := 0
+var last_round := -1
 var industrial := true
-var kit := 0
+var kit := 1
 var yard
 var burst_times := {}
 var snapshots := {}
@@ -64,8 +76,11 @@ func _ready():
 		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	Engine.max_fps = 90
 	profile.load("user://profile.cfg")
+	kit = 1 if ResourceLoader.exists("res://licensed/Vanguard.glb") else 2
 	nickname = profile.get_value("user", "nickname", "跑者%03d" % randi_range(1, 999))
 	address = profile.get_value("user", "address", "")
+	total_xp = profile.get_value("user","xp",0)
+	preference = clampi(profile.get_value("user","class",0),0,3)
 	high = profile.get_value("user", "quality", true)
 	$Campus.quality(high)
 	add_child(cam)
@@ -104,11 +119,17 @@ func _save():
 	profile.set_value("user", "nickname", nickname)
 	profile.set_value("user", "address", address)
 	profile.set_value("user", "quality", high)
+	profile.set_value("user","class",preference)
+	profile.set_value("user","xp",total_xp)
 	profile.save("user://profile.cfg")
 
 
 ## Keep the visual map and static collision when switching rooms or starting over.
 func _clear_bodies():
+	hide_depot()
+	battle = false
+	map_open = false
+	feed.clear()
 	snapshots.clear()
 	burst_times.clear()
 	if yard:
@@ -131,10 +152,35 @@ func _clear_bodies():
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
+func hide_depot():
+	if preview_yard:
+		remove_child(preview_yard)
+		preview_yard.queue_free()
+		preview_yard = null
+		$Campus.winter(true)
+		$Campus/Collision.collision_layer = 1
+		for ob in $Campus/Exterior.get_children():
+			ob.visible = true
+
+
 func _front():
+	hide_depot()
 	cam.fov = 52
-	cam.position = Vector3(20., 16., 14.)
-	cam.look_at(Vector3(-18., 7., -34.))
+	if industrial and DisplayServer.get_name() != "headless":
+		$Campus.winter(false)
+		$Campus/Collision.collision_layer = 0
+		for ob in $Campus/Exterior.get_children():
+			ob.visible = ob.name in ["City silhouette","Apartment district","Civic spire","Roads"]
+		preview_yard=preload("res://scripts/yard.gd").new()
+		add_child(preview_yard)
+		preview_yard.setup()
+		if operation!=0:
+			preview_yard.cargo()
+		cam.position=Vector3(24.,8.6,-8.)
+		cam.look_at(Vector3(-7.,4.,-57.))
+	else:
+		cam.position = Vector3(20., 16., 14.)
+		cam.look_at(Vector3(-18., 7., -34.))
 
 
 func home(message := ""):
@@ -158,6 +204,34 @@ func leave(message := ""):
 
 func cycle_map():
 	industrial = not industrial
+	kit = (1 if ResourceLoader.exists("res://licensed/Vanguard.glb") else 2) if industrial else 0
+	_front()
+	menu.home()
+
+
+func cycle_mode():
+	if industrial:
+		operation = (operation+1)%3
+		_front()
+		menu.home()
+
+
+func first_slot():
+	return preferred_side if industrial and operation!=0 and not exploring else 0
+
+
+func seats():
+	# Keep the two 3-player squads consecutive in the lobby regardless of host side.
+	return [1,0,3,2,5] if people.get(1,{}).get("slot",0)==1 else [0,1,2,3,4]
+
+
+func switch_side():
+	preferred_side=1-preferred_side
+	menu.home()
+
+
+func cycle_role():
+	preference = (preference+1)%4
 	menu.home()
 
 
@@ -179,9 +253,9 @@ func practice():
 		return
 	_save()
 	offline = true
-	people = {1: {"nick": nickname, "ready": true, "slot": 0}}
+	people = {1: {"nick": nickname, "ready": true, "slot": first_slot(), "role": preference}}
 	round_id += 1
-	_begin_run(round_id, people, industrial and not exploring)
+	_begin_run(round_id, people, industrial and not exploring, operation)
 
 
 func _local_ips() -> Array[String]:
@@ -214,7 +288,7 @@ func host():
 	mode = LOBBY
 	local_addresses = _local_ips()
 	lobby_address = local_addresses[0]
-	people = {1: {"nick": nickname, "ready": true, "slot": 0}}
+	people = {1: {"nick": nickname, "ready": true, "slot": first_slot(), "role": preference}}
 	menu.lobby()
 	print("HOST online ", PORT)
 
@@ -250,7 +324,7 @@ func _lost():
 
 func _connected():
 	if mode == CONNECTING:
-		_register.rpc_id(1, nickname, VERSION)
+		_register.rpc_id(1, nickname, VERSION, preference)
 
 
 func _arrived(id: int):
@@ -274,7 +348,7 @@ func _departed(id: int):
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _register(nick: String, version: int):
+func _register(nick: String, version: int, role: int):
 	if not is_host():
 		return
 	var id = multiplayer.get_remote_sender_id()
@@ -286,12 +360,16 @@ func _register(nick: String, version: int):
 	var slots = []
 	for item in people.values():
 		slots.append(item.slot)
-	var slot = 1
-	while slot in slots:
-		slot += 1
+	var slot = -1
+	for seat in seats():
+		if seat not in slots:
+			slot=seat
+			break
+	if slot<0:
+		return
 	var cleaned = _nickname(nick)
 	people[id] = {
-		"nick": cleaned if cleaned != "" else "跑者" + str(slot + 1), "slot": slot, "ready": false
+		"nick": cleaned if cleaned != "" else "跑者" + str(slot + 1), "slot": slot, "ready": false, "role": clampi(role,0,3)
 	}
 	_broadcast()
 
@@ -305,17 +383,19 @@ func _refused(msg: String):
 func _broadcast():
 	for uid in people:
 		if uid != 1:
-			_sync_room.rpc_id(uid, people, industrial)
-	_sync_room(people, industrial)
+			_sync_room.rpc_id(uid, people, industrial, operation)
+	_sync_room(people, industrial, operation)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _sync_room(data: Dictionary, depot: bool):
+func _sync_room(data: Dictionary, depot: bool, selected: int):
+	operation = selected
 	industrial = depot
 	var old = people
 	people = data
 	if mode == CONNECTING:
 		mode = LOBBY
+		_front()
 		menu.lobby()
 	elif mode == LOBBY:
 		menu.lobby_update()
@@ -343,8 +423,8 @@ func room_action():
 		if not can_begin():
 			return
 		round_id += 1
-		_begin_run.rpc(round_id, people, industrial)
-		_begin_run(round_id, people, industrial and not exploring)
+		_begin_run.rpc(round_id, people, industrial, operation)
+		_begin_run(round_id, people, industrial and not exploring, operation)
 	else:
 		_set_ready.rpc_id(1, not people[local_id()].ready)
 
@@ -375,27 +455,34 @@ func player_name(s):
 
 
 func start_point(s: int):
-	var offset = [Vector3(0, 0, 5), Vector3(-3, 0, 1), Vector3(3, 0, 1)][s >> 1]
+	if battle and rules:
+		return rules.field_start(s)
+	var offset = [Vector3(0, 0, 5), Vector3(-3, 0, 1), Vector3(3, 0, 1), Vector3(-6,0,3),Vector3(6,0,3),Vector3(0,0,1)][s >> 1]
 	if s % 2:
 		offset.z = -offset.z
 	return MatchRules.BASE[s % 2] + offset + Vector3.UP * .005
 
 
 func start_yaw(s: int):
+	if battle:
+		return 0. if s%2==0 else PI
 	return .44 if s % 2 == 0 else -2.74
 
 
 @rpc("authority", "call_remote", "reliable")
-func _begin_run(num: int, roster: Dictionary, depot := false):
+func _begin_run(num: int, roster: Dictionary, depot := false, selected := 0):
 	if not roster.has(local_id()):
 		return
 	_clear_bodies()
+	operation = selected
+	battle = depot and selected in [1,2] and not exploring
 	mode = PLAY
 	people = roster
+	last_round = -1
 	_slots()
 	mine = people[local_id()].slot
 	round_id = num
-	elapsed = 0. if exploring else -3.
+	elapsed = 0. if exploring else (-6. if battle else -3.)
 	tick = 0
 	jump_id = 0
 	trigger_buffer = 0.
@@ -414,7 +501,9 @@ func _begin_run(num: int, roster: Dictionary, depot := false):
 		yard = preload("res://scripts/yard.gd").new()
 		add_child(yard)
 		yard.setup()
-	for s in 1 if exploring else 6:
+		if battle:
+			yard.cargo()
+	for s in 1 if exploring else (12 if battle else 6):
 		snapshots[s] = preload("res://vendor/snapshots.gd").new()
 		var a = Runner.new()
 		a.name = "Slot" + str(s)
@@ -426,9 +515,13 @@ func _begin_run(num: int, roster: Dictionary, depot := false):
 		a.target_yaw = a.facing
 		a.target_pos = a.position
 		bodies[s] = a
-	rules = MatchRules.new()
+	rules = Operations.new() if battle else MatchRules.new()
 	if not exploring:
 		rules.init(self)
+		if battle:
+			for a in bodies.values():
+				a.position=rules.field_start(a.slot)
+				a.target_pos=a.position
 		fx.start()
 	menu.hud()
 	_follow(0.)
@@ -442,7 +535,7 @@ func _begin_run(num: int, roster: Dictionary, depot := false):
 		" slot=",
 		mine,
 		" bots=",
-		0 if exploring else 6 - people.size()
+		0 if exploring else bodies.size() - people.size()
 	)
 
 
@@ -507,6 +600,8 @@ func _manual_reset(s: int):
 	reset_time[s] = now
 	rules.lose(s)
 	bodies[s].down = 4.
+	if battle:
+		rules.withdraw(s)
 	bodies[s].health = 0.
 
 
@@ -569,6 +664,7 @@ func _action_event(num: int, s: int, origin: Vector3, point: Vector3, hit: int):
 			menu.hit_time = .21
 	if hit == mine:
 		flash = 1.
+		last_damage = origin
 	fx.action(s, origin, point, hit)
 
 
@@ -607,7 +703,7 @@ func _ask_burst(num: int):
 func _try_burst(s: int):
 	if not yard or elapsed<0. or rules.finished or bodies[s].down>0.:
 		return
-	if elapsed - burst_times.get(s,-3.) < 2.:
+	if elapsed - burst_times.get(s,-60.) < (rules.breach_delay(s) if battle else 2.):
 		return
 	if s == mine:
 		bodies[s].facing = yaw
@@ -636,6 +732,9 @@ func _breach(num: int, index: int, slot: int, when: float):
 
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
+		if battle and mode==PLAY and not menu.overlay.visible and not rules.finished:
+			if battle_key(e.keycode) or (map_open and e.keycode in [KEY_G,KEY_F,KEY_R,KEY_SPACE]):
+				return
 		match e.keycode:
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_0, KEY_W, KEY_A, KEY_S, KEY_D:
 				if mode == PLAY and exploring and not menu.overlay.visible:
@@ -684,7 +783,7 @@ func _unhandled_input(e):
 					jump_id += 1
 	if mode != PLAY or menu.overlay.visible or rules.finished:
 		return
-	if exploring and viewpoint > 0:
+	if (exploring and viewpoint > 0) or map_open:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k = (
@@ -723,7 +822,7 @@ func _notification(what):
 
 
 func local_wish():
-	if menu.overlay.visible or elapsed < 0 or rules.finished:
+	if menu.overlay.visible or map_open or elapsed < 0 or rules.finished:
 		return Vector3.ZERO
 	var v = Vector3(
 		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
@@ -738,7 +837,7 @@ func local_wish():
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _input_frame(num: int, wish: Vector3, jumps: int, orientation: Vector2, press: bool):
+func _input_frame(num: int, wish: Vector3, jumps: int, orientation: Vector2, press: bool, helping: bool):
 	if (
 		not is_host()
 		or mode != PLAY
@@ -756,6 +855,8 @@ func _input_frame(num: int, wish: Vector3, jumps: int, orientation: Vector2, pre
 	a.facing = wrapf(orientation.x, -PI, PI)
 	a.tilt = clampf(orientation.y, -1.39, 1.39)
 	a.pressing = press
+	if battle:
+		rules.units[a.slot].helping = helping
 	if jumps > a.last_jump:
 		a.trigger_jump = true
 		a.last_jump = jumps
@@ -767,7 +868,9 @@ func _state(num: int, clock: float, items: Array, status: Array):
 		return
 	elapsed = clock
 	rules.receive(status)
-	for s in 6:
+	if battle:
+		items = rules.unpack_actors(items[0])
+	for s in bodies.size():
 		var a = bodies[s]
 		var q = items[s]
 		a.target_pos = q[0]
@@ -810,16 +913,19 @@ func _physics_process(dt):
 		me.pressing = (
 			elapsed >= 0
 			and not menu.overlay.visible
-			and me.down <= 0
+			and me.down <= 0 and not map_open
 			and (trigger_buffer > 0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 		)
+		var helping = battle and not map_open and not menu.overlay.visible and Input.is_physical_key_pressed(KEY_E)
+		if battle:
+			rules.units[mine].helping = helping
 		trigger_buffer = maxf(0., trigger_buffer - dt)
 		if jump_id != me.last_jump:
 			me.last_jump = jump_id
 			me.trigger_jump = true
 		if not is_host() and tick % 2 == 0:
 			_input_frame.rpc_id(
-				1, round_id, me.active_input, jump_id, Vector2(yaw, pitch), me.pressing
+				1, round_id, me.active_input, jump_id, Vector2(yaw, pitch), me.pressing, helping
 			)
 	if exploring:
 		me.simulate(me.active_input, me.trigger_jump, dt, false)
@@ -827,7 +933,7 @@ func _physics_process(dt):
 		return
 	var authority = is_host()
 	if authority:
-		for s in 6:
+		for s in bodies.size():
 			if (
 				s != mine
 				and not is_bot(s)
@@ -835,13 +941,15 @@ func _physics_process(dt):
 			):
 				bodies[s].active_input = Vector3.ZERO
 				bodies[s].pressing = false
+				if battle:
+					rules.units[s].helping = false
 		if elapsed >= 0:
 			rules.advance(dt)
 		if rules.finished and rules.until_exit <= 0.:
-			end_round(rules.summary + "    %d  –  %d" % [rules.score[0], rules.score[1]])
+			end_round(rules.summary if battle else rules.summary + "    %d  –  %d" % [rules.score[0], rules.score[1]])
 			return
 	var items = []
-	for s in 6:
+	for s in bodies.size():
 		var a = bodies[s]
 		if authority or s == mine:
 			if not rules.finished and a.down <= 0:
@@ -879,7 +987,7 @@ func _physics_process(dt):
 		else:
 			snapshots[s].advance(a,dt)
 	if authority and not offline and tick % 3 == 0:
-		_state.rpc(round_id, elapsed, items, rules.contents())
+		_state.rpc(round_id, elapsed, [rules.pack_actors(items)] if battle else items, rules.contents())
 
 
 func _follow(dt):
@@ -938,9 +1046,24 @@ func _process(dt):
 		leave("连接超时，请检查地址、房间人数和局域网")
 	if mode != PLAY:
 		bgclock += dt
-		cam.position.x = 20. + sin(bgclock * .057) * 3.
-		cam.look_at(Vector3(-18., 7., -34.))
+		if preview_yard:
+			cam.position.x=24.+sin(bgclock*.08)*3.
+			cam.look_at(Vector3(-7.,4.,-57.))
+		else:
+			cam.position.x = 20. + sin(bgclock * .057) * 3.
+			cam.look_at(Vector3(-18., 7., -34.))
 	else:
+		if battle:
+			if bodies[mine].down>0.:
+				map_open=false
+			for row in feed:
+				row.life -= dt
+			while feed.size() and feed[0].life <= 0.:
+				feed.pop_front()
+			if rules.finished and last_round != round_id and not auto_play:
+				last_round = round_id
+				total_xp += rules.units[mine].points
+				_save()
 		for a in bodies.values():
 			a.animate(dt)
 		_follow(dt)
@@ -959,3 +1082,71 @@ func _process(dt):
 				var shown = menu.overlay.visible
 				menu.hud()
 				menu.overlay.visible = shown
+
+
+func battle_key(code: int) -> bool:
+	match code:
+		KEY_M:
+			if bodies[mine].down<=0.:
+				map_open = not map_open
+				trigger_buffer = 0.
+		KEY_1, KEY_2, KEY_3, KEY_4:
+			var index = code - KEY_1
+			if map_open and bodies[mine].down <= 0. and elapsed >= 0.:
+				if index < 3:
+					order("point", index)
+			else:
+				preference = index
+				order("role",index)
+				menu.toast(("出战兵种  " if elapsed<0. else "下次部署  ")+Operations.CLASSES[index])
+		KEY_Q:
+			order("mark")
+		KEY_X:
+			order("kit")
+		KEY_H:
+			order("help")
+		KEY_LEFT,KEY_RIGHT,KEY_Z,KEY_C:
+			if bodies[mine].down > 0.:
+				order("spawn",-1 if code in [KEY_LEFT,KEY_Z] else 1)
+		KEY_SPACE:
+			if bodies[mine].down<=0.:
+				return false
+			order("skip")
+		KEY_ESCAPE:
+			if not map_open:
+				return false
+			map_open = false
+		_:
+			return false
+	return true
+
+
+func order(action: String, value := 0):
+	if not battle or mode != PLAY or menu.overlay.visible or (map_open and action not in ["point","role"]):
+		return
+	if is_host():
+		rules.command(mine, action, value)
+	else:
+		_order.rpc_id(1, round_id, action, value)
+
+
+@rpc("any_peer","call_remote","reliable")
+func _order(num: int, action: String, value: int):
+	var who = multiplayer.get_remote_sender_id()
+	if is_host() and mode==PLAY and battle and round_id==num and people.has(who):
+		rules.command(people[who].slot,action,value)
+
+
+func dispatch(actor, message, side := -1):
+	if not offline:
+		_feed.rpc(round_id,actor,message,side)
+	_feed(round_id,actor,message,side)
+
+
+@rpc("authority","call_remote","reliable")
+func _feed(num: int, actor: int, message: String, side: int):
+	if mode!=PLAY or not battle or num!=round_id or (side!=-1 and mine%2!=side):
+		return
+	feed.append({"life":4.4,"actor":actor,"message":message})
+	if feed.size()>4:
+		feed.pop_front()

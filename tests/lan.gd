@@ -29,6 +29,7 @@ func _initialize():
 	slot = int(OS.get_cmdline_user_args()[0])
 	g = load("res://Main.tscn").instantiate()
 	root.add_child(g)
+	g.operation = 0
 	current_scene = g
 	initialize.call_deferred()
 

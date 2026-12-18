@@ -255,3 +255,59 @@ func _process(dt):
 				m.position.y = .116
 				m.rotation = Vector3(PI*.5, m.rotation.y, 0.)
 				a[1] = Vector3.ZERO
+
+
+# Shipping lanes and overhead lifting frames, exclusive to the two sector modes.
+const FREIGHT = [
+	Vector3(-16,0,-12),Vector3(6,0,-14),Vector3(15,0,-14),Vector3(-17,0,-33),
+	Vector3(20,0,-36),Vector3(8,0,-45),Vector3(-21,0,-53),Vector3(-10,0,-62),
+	Vector3(14,0,-68),Vector3(13,0,-86),Vector3(-7,0,-87),Vector3(26,0,-49),
+	Vector3(-35,0,-65),Vector3(-29,0,-81),Vector3(30,0,-26),Vector3(-27,0,-40)
+]
+
+
+func cargo():
+	if live:
+		for pair in [["indigo","335872"],["oxide","ad5436"],["moss","536651"]]:
+			material(pair[0],"surfaces/rusty_painted_metal",pair[1],.35)
+	for j in FREIGHT.size():
+		var shade=["oxide","indigo","moss","indigo"][j%4]
+		var count=2 if j in [2,4,11,12,13,14,15] else 1
+		var h=2.58*count
+		var cargo_box=solid(FREIGHT[j]+Vector3.UP*h*.5,Vector3(6.08,h,2.44),shade,PI*.5 if j%3==0 else 0.)
+		if not live:
+			continue
+		for k in count:
+			var y=(k+.5)*2.58-h*.5
+			for side in [-1,1]:
+				for i in 18:
+					piece(cargo_box,Vector3((i-8.5)*.324,y,1.226*side),Vector3(.156,2.36,.068),shade)
+				for d in [-1,1]:
+					piece(cargo_box,Vector3(0,y+d*1.23,side*1.21),Vector3(6.12,.12,.115),"steel")
+					piece(cargo_box,Vector3(d*3.,y,side*1.21),Vector3(.12,2.52,.13),"steel")
+					piece(cargo_box,Vector3(d*3.05,y,side*.62),Vector3(.06,2.32,1.16),shade)
+					piece(cargo_box,Vector3(d*3.115,y,side*.37),Vector3(.048,2.28,.063),"zinc")
+				var glyph=Label3D.new()
+				glyph.font=preload("res://art/Speed.ttf")
+				glyph.text="N L    ·    %04d" % (1841+j*7+k)
+				glyph.font_size=58
+				glyph.pixel_size=.005
+				glyph.outline_size=0
+				glyph.modulate=Color("eee7cd")
+				cargo_box.add_child(glyph)
+				glyph.position=Vector3(-1.51*side,y+.51,side*1.267)
+				glyph.rotation.y=0. if side==1 else PI
+	for z in [-33.,-65.]:
+		for x in [-36.,32.]:
+			solid(Vector3(x,8.,z),Vector3(1.2,16.,1.4),"paint")
+			piece(self,Vector3(x,1.,z),Vector3(1.36,2.,1.56),"steel")
+		piece(self,Vector3(-2,16.,z),Vector3(69.8,.58,1.67),"paint")
+		piece(self,Vector3(-2,18.1,z),Vector3(69.8,.27,1.6),"paint")
+		if live:
+			for i in 34:
+				piece(self,Vector3(-35+i*2,17.,z),Vector3(.17,2.87,.31),"paint").rotation.z=.8 if i%2 else -.8
+			var x=-24 if z==-33. else 20
+			piece(self,Vector3(x,15.,z),Vector3(4.2,1.66,2.44),"steel")
+			for d in [-1,1]:
+				piece(self,Vector3(x+d*1.24,12.,z),Vector3(.046,4.6,.046),"steel")
+			piece(self,Vector3(x,9.71,z),Vector3(3.6,.55,1.2),"paint")

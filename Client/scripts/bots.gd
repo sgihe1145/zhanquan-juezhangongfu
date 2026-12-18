@@ -34,7 +34,7 @@ func setup(game):
 				var delta = (Vector2(i, j) - c).rotated(ang).abs()
 				if delta.x < half.x and delta.y < half.y:
 					grid.set_point_solid(Vector2i(i, j))
-	for i in 6:
+	for i in g.bodies.size():
 		plans.append({})
 		reset(i)
 
@@ -68,6 +68,8 @@ func plan(from, to):
 
 
 func goal(a):
+	if g.battle:
+		return g.rules.bot_goal(a)
 	var f = g.rules
 	var s = a.side
 	var t = 1 - s
@@ -179,3 +181,5 @@ func think(a, dt):
 		)
 	a.facing = lerp_angle(a.facing, yaw, minf(1., dt * 11))
 	a.tilt = lerpf(a.tilt, pitch, minf(1., dt * 9))
+	if g.battle:
+		r.bot_action(a,p)

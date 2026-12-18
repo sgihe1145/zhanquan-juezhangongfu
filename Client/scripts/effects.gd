@@ -79,6 +79,7 @@ func reset():
 		if item != wind:
 			item.queue_free()
 	flags.clear()
+	stock.clear()
 
 
 
@@ -112,32 +113,45 @@ func tube(parent, loc, r, h, col, lumen = 0.):
 func start():
 	if not live:
 		return
-	for t in 2:
-		var p = g.rules.BASE[t]
+	for t in 3 if g.battle else 2:
+		var p = g.rules.NODES[t] if g.battle else g.rules.BASE[t]
+		var col = Color("ced5d7") if g.battle else TEAM[t]
 		tube(self, p + Vector3.UP * .087, .61, .132, SILVER)
-		tube(self, p + Vector3.UP * .157, .573, .042, TEAM[t], 1.5)
+		tube(self, p + Vector3.UP * .157, .573, .042, col, 1.5)
 		tube(self, p + Vector3.UP * .185, .528, .042, SILVER)
 		var ring = TorusMesh.new()
-		ring.inner_radius = 2.54
-		ring.outer_radius = 2.62
-		mesh(self, ring, p + Vector3.UP * .078, TEAM[t], 1.15)
+		ring.inner_radius = g.rules.RADIUS-.066 if g.battle else 2.54
+		ring.outer_radius = g.rules.RADIUS if g.battle else 2.62
+		mesh(self, ring, p + Vector3.UP * .054, col, .04 if g.battle else 1.15)
 		var mount = Node3D.new()
 		add_child(mount)
 		mount.position = p
 		mount.rotation.y = -.62
 		tube(mount, Vector3.UP * 1.87, .041, 3.69, SILVER)
-		tube(mount, Vector3.UP * 3.72, .049, .122, TEAM[t], 2.)
+		tube(mount, Vector3.UP * 3.72, .049, .122, col, 2.)
 		var plane = PlaneMesh.new()
 		plane.orientation = PlaneMesh.FACE_Z
 		plane.size = Vector2(1.86, 1.14)
 		plane.subdivide_width = 26
 		plane.subdivide_depth = 9
-		var cloth = mesh(mount, plane, Vector3(.939, 3.01, 0), TEAM[t])
+		var cloth = mesh(mount, plane, Vector3(.939, 3.01, 0), col)
 		var mat = ShaderMaterial.new()
 		mat.shader = CLOTH
-		mat.set_shader_parameter("tone", TEAM[t])
+		mat.set_shader_parameter("tone", col)
 		cloth.material_override = mat
 		flags.append(mount)
+		if g.battle:
+			var glyph=Label3D.new()
+			glyph.text=g.rules.LETTERS[t]
+			glyph.font=preload("res://art/Speed.ttf")
+			glyph.font_size=136
+			glyph.outline_size=0
+			glyph.pixel_size=.005
+			glyph.double_sided=true
+			mount.add_child(glyph)
+			glyph.position=Vector3(.96,3.,.083)
+			mount.set_meta("label",glyph)
+			mount.set_meta("cloth",cloth)
 	hand.reset()
 
 
@@ -146,6 +160,9 @@ func update(dt, focused):
 		return
 	var r = g.rules
 	hand.update(dt,focused)
+	if g.battle:
+		sector_art(r)
+		return
 	for t in 2:
 		var slot = r.holders[t]
 		var flag = flags[t]
@@ -179,3 +196,40 @@ func action(s, origin, point, hit):
 		var tw = chip.create_tween()
 		tw.tween_property(chip,"scale",Vector3.ONE*.002,.158)
 		tw.tween_callback(chip.queue_free)
+
+
+var stock={}
+func sector_art(r):
+	for j in 3:
+		var pole=flags[j]
+		var cloth=pole.get_meta("cloth")
+		var color=Color("929ca2") if r.owners[j]<0 else TEAM[r.owners[j]]
+		cloth.material_override.set_shader_parameter("tone",color)
+		cloth.position.y=1.26+absf(r.meter[j])*1.75
+		pole.get_meta("label").position.y=cloth.position.y
+	for s in stock.keys():
+		if not r.caches.has(s):
+			stock[s].queue_free()
+			stock.erase(s)
+	for s in r.caches:
+		var item=r.caches[s]
+		if stock.has(s):
+			stock[s].position=item.pos
+			continue
+		var crate=Node3D.new()
+		add_child(crate)
+		stock[s]=crate
+		crate.position=item.pos
+		var med=item.role==1
+		for k in 2:
+			var box=BoxMesh.new()
+			box.size=Vector3(.75+k*.024,.39 if k==0 else .066,.49+k*.024)
+			mesh(crate,box,Vector3.UP*(.206 if k==0 else .414),Color("405849") if med else Color("66533c"))
+		for sign_x in [-1,1]:
+			var strap=BoxMesh.new()
+			strap.size=Vector3(.045,.449,.528)
+			mesh(crate,strap,Vector3(sign_x*.26,.23,0.),Color("242929"))
+		for k in 2 if med else 3:
+			var symbol=BoxMesh.new()
+			symbol.size=Vector3(.242 if med and k==0 else .062,.009,.24 if k>0 or not med else .062)
+			mesh(crate,symbol,Vector3(0. if med else .11*(k-1),.456,0.),Color("e7ece8"))

@@ -46,6 +46,7 @@ func key(code):
 func run():
 	g = load("res://Main.tscn").instantiate()
 	root.add_child(g)
+	g.operation = 0
 	current_scene = g
 	for i in 4:
 		await process_frame

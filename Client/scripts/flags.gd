@@ -64,7 +64,7 @@ func lose(s):
 func reset_player(s):
 	var a = g.bodies[s]
 	lose(s)
-	a.position = g.start_point(s)
+	a.position = deployment(s)
 	a.target_pos = a.position
 	a.velocity = Vector3.ZERO
 	a.active_input = Vector3.ZERO
@@ -80,6 +80,10 @@ func reset_player(s):
 	a.tilt = 0.
 	bots.reset(s)
 	g.snap(s, a.position)
+
+
+func deployment(s):
+	return g.start_point(s)
 
 
 func finish():
@@ -137,6 +141,11 @@ func advance(dt):
 			if dropped[t] <= 0:
 				put_back(t)
 				g.report(TEAM[t] + "旗自动归位")
+	actors(dt)
+	interact()
+
+
+func actors(dt):
 	for a in g.bodies.values():
 		if a.down > 0:
 			a.down -= dt
@@ -159,7 +168,6 @@ func advance(dt):
 	for a in g.bodies.values():
 		if a.down <= 0 and a.pressing and a.cooldown <= 0:
 			attempt(a)
-	interact()
 
 
 func clear(p, q):
@@ -177,6 +185,14 @@ func begin_reload(a):
 		return
 	if a.rounds<a.CAPACITY and a.reserve>0:
 		a.reloading = a.RELOAD_TIME
+
+
+func credited(_source,_target):
+	pass
+
+
+func knock_time():
+	return 4.
 
 
 func attempt(a):
@@ -217,10 +233,11 @@ func attempt(a):
 	if target:
 		target.health = maxf(0, target.health - ((34 if automated else 50) if g.yard else 100))
 		target.since_hit = 0
+		credited(a,target)
 		if target.health <= 0:
 			a.tags += 1
 			lose(target.slot)
-			target.down = 4.
+			target.down = knock_time()
 			target.velocity = Vector3.ZERO
 			target.active_input = Vector3.ZERO
 			target.pressing = false
