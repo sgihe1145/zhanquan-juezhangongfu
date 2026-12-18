@@ -182,9 +182,10 @@
         "Stone",
         "Pavers",
         "Metal",
-        "Plain"
+        "Plain",
+        "Render"
       ],
-      "triangles": 432
+      "triangles": 4096
     },
     {
       "name": "NL_17_Practice_goals",
@@ -250,12 +251,17 @@
     {
       "name": "NL_22_Blue_roof_hall",
       "slots": [
-        "Render",
-        "Stone",
+        "Plain",
+        "Gable",
         "Window",
-        "Metal"
+        "Metal",
+        "Curtain",
+        "Stone",
+        "Render",
+        "Roof",
+        "Powder"
       ],
-      "triangles": 11098
+      "triangles": 40563
     },
     {
       "name": "NL_23_Garden",
@@ -270,7 +276,7 @@
         "Render",
         "Stone"
       ],
-      "triangles": 62062
+      "triangles": 62022
     },
     {
       "name": "NL_24_Courtyard_trees",
@@ -282,7 +288,7 @@
         "Metal",
         "Plain"
       ],
-      "triangles": 98564
+      "triangles": 137156
     },
     {
       "name": "NL_25_South_grove",
@@ -598,6 +604,33 @@
       0.57,
       0.29,
       0
+    ],
+    "Powder": [
+      "snow_02",
+      1.63,
+      0.65,
+      1.09,
+      0.87,
+      0.72,
+      8
+    ],
+    "Gable": [
+      "rough_plaster_03",
+      1.92,
+      0.511,
+      0.315,
+      0.8,
+      0.077,
+      9
+    ],
+    "Roof": [
+      "painted_concrete_02",
+      3.1,
+      0.326,
+      0.41,
+      0.36,
+      0.06,
+      10
     ]
   }
 }

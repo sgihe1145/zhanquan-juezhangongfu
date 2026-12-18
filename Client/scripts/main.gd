@@ -23,7 +23,7 @@ var closing = false
 const PORT = 29738
 const MAX_PLAYERS = 5
 const DURATION = 300.0
-const VERSION = 4
+const VERSION = 5
 var industrial := true
 var kit := 0
 var yard
@@ -115,6 +115,7 @@ func _clear_bodies():
 		remove_child(yard)
 		yard.queue_free()
 		yard = null
+		$Campus.winter(true)
 		$Campus/Collision.collision_layer = 1
 		for ob in $Campus/Exterior.get_children():
 			ob.visible = true
@@ -406,6 +407,7 @@ func _begin_run(num: int, roster: Dictionary, depot := false):
 	pitch = 0.
 	cam.fov = 70.
 	if depot:
+		$Campus.winter(false)
 		$Campus/Collision.collision_layer = 0
 		for ob in $Campus/Exterior.get_children():
 			ob.visible = ob.name in ["City silhouette","Apartment district","Civic spire","Roads"]
@@ -635,9 +637,9 @@ func _breach(num: int, index: int, slot: int, when: float):
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_0, KEY_W, KEY_A, KEY_S, KEY_D:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_0, KEY_W, KEY_A, KEY_S, KEY_D:
 				if mode == PLAY and exploring and not menu.overlay.visible:
-					viewpoint = {KEY_1: 1, KEY_2: 2, KEY_3: 3, KEY_4: 4}.get(e.keycode, 0)
+					viewpoint = {KEY_1: 1, KEY_2: 2, KEY_3: 3, KEY_4: 4, KEY_5: 5}.get(e.keycode, 0)
 					if viewpoint == 0:
 						cam.keep_aspect = Camera3D.KEEP_HEIGHT
 						cam.fov = 70.
@@ -890,6 +892,11 @@ func _follow(dt):
 				cam.look_at(Vector3(20.3, 3.5, 31.))
 			2:
 				cam.look_at(Vector3(36., 3.49, -5.04))
+			5:
+				cam.fov = 89.91
+				cam.position = Vector3(50.,1.72,-87.3)
+				cam.look_at(Vector3(35.97249,1.95999,-94.9923))
+				cam.rotate_object_local(Vector3.BACK,-.115)
 			4:
 				cam.fov = 53.
 				cam.position = Vector3(24.4,1.65,-29.36)

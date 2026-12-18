@@ -123,7 +123,8 @@ func _process(_dt):
 			reloading=true
 		if reloading and g.bodies[1].reserve==119 and g.bodies[1].rounds==30:
 			loaded=true
-		if not burst_sent and slot in [0,1] and g.elapsed>.03:
+		# Spawn points follow the server-assigned slot, regardless of process startup order.
+		if not burst_sent and g.mine in [0,1] and g.elapsed>.03:
 			burst_sent = true
 			g.request_burst()
 		if g.yard and g.yard.broken.has(7) and g.yard.broken.has(14):

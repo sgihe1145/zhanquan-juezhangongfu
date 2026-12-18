@@ -1,7 +1,12 @@
 extends Node3D
 const SKY = preload("res://world/sky.hdr")
 const FINISH = preload("res://world/surface.gdshader")
+const WINTER = preload("res://world/winter_light.hdr")
 const SETS = {
+	"Powder": ["snow_02", 1.63, 0.65, 1.09, 0.87, 0.72, 8],
+	"Gable": ["rough_plaster_03", 1.92, 0.511, 0.315, 0.8, 0.077, 9],
+	"Roof": ["painted_concrete_02", 3.1, 0.326, 0.41, 0.36, 0.06, 10],
+
 	"Sport": ["rubberized_track", 1.38, .282, 3.92, .55, .57, 7],
 	"Brick": ["painted_brick", 1.72, .594, 1.31, .75, .84, 2],
 	"Curtain": ["rough_plaster_03", 1.25, .511, 1.75, .35, .11, 3],
@@ -19,6 +24,7 @@ const SETS = {
 }
 var sun = DirectionalLight3D.new()
 var env = Environment.new()
+var panorama = PanoramaSkyMaterial.new()
 
 
 func _ready():
@@ -34,6 +40,10 @@ func _ready():
 		var base_path = "res://world/" + info[0]
 		if key == "Brick":
 			base_path = "res://surfaces/painted_brick"
+		if key=="Asphalt":
+			mat.set_shader_parameter("winter_tar",preload("res://world/asphalt_07_diff.jpg"))
+			mat.set_shader_parameter("winter_grain",preload("res://world/asphalt_07_nor_gl.jpg"))
+			mat.set_shader_parameter("melt",preload("res://surfaces/asphalt_snow_diff.jpg"))
 		mat.set_shader_parameter("layer", 1 if key == "Brick" else (2 if key == "Curtain" else 0))
 		mat.set_shader_parameter("defects",preload("res://surfaces/peeling_painted_wall_diff.jpg"))
 		mat.set_shader_parameter("damage",preload("res://surfaces/rusty_painted_metal_diff.jpg"))
@@ -70,7 +80,6 @@ func _ready():
 			ob.cast_shadow = 0
 	var we = WorldEnvironment.new()
 	var sky = Sky.new()
-	var panorama = PanoramaSkyMaterial.new()
 	panorama.panorama = SKY
 	panorama.energy_multiplier = 1.04
 	sky.sky_material = panorama
@@ -106,6 +115,21 @@ func _ready():
 	sun.shadow_blur = 1.8
 	add_child(sun)
 	quality(true)
+	winter(true)
+
+
+func winter(enabled: bool):
+	if DisplayServer.get_name()=="headless":
+		return
+	panorama.panorama = WINTER if enabled else SKY
+	panorama.energy_multiplier = 2.08 if enabled else 1.04
+	env.ambient_light_color = Color("c5d8f7" if enabled else "d9e2ed")
+	env.ambient_light_energy = .498 if enabled else .514
+	env.fog_density = .0019 if enabled else .00262
+	env.fog_sky_affect = .043 if enabled else .13
+	sun.rotation_degrees = Vector3(-19.,-156.,0.) if enabled else Vector3(-33.,-26.,0.)
+	sun.light_energy = 1.31 if enabled else 1.07
+	sun.light_color = Color("ffe2b8" if enabled else "ffe9cc")
 
 
 func quality(high):

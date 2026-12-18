@@ -437,8 +437,56 @@ def flag(x,y,H):
  poly([(a,b+.008,c) for a,b,c in vs],[tuple(reversed(face)) for face in fs],'flag')
 group('03 Athletics','Flag terraces')
 flag(-9,30.81,11.45)
-flag(1.45,97.4,11.2)
-for x in [-.07,2.97]:cyl(x,97.4,.65,.07,9.7,'ice')
+def winter_dais():
+ # The low stepped terrace sits in the space between the three courts and the near gable.
+ f=Face(26.21,98.53,1.06)
+ for j in range(5):
+  f.b(0,.191*j-.382,.007+j*.136,6.35,3.53-.382*j,.136,'slate')
+  for k in range(7):
+   f.b((k-3)*.901,-2.002+.382*j,.121+j*.136,.894,.421,.033,'limestone')
+ # The step treads remain individually modelled, but a capsule can walk up a single grade.
+ pitch=atan2(.706,1.803)
+ colliders.append([name,*f.pt(0,-1.47+.06*sin(pitch),.359-.06*cos(pitch)-.06),
+                   6.12,math.hypot(1.803,.706),.12,f.a,pitch])
+ colliders.append([name,*f.pt(0,.407,.0),6.35,1.956,.712,f.a])
+ for k in range(7):f.b((k-3)*.901,.515,.676,.893,1.74,.036,'walk')
+ for k in [-1,1]:
+  f.b(k*3.186,.015,.026,.19,2.86,.634,'brickwall')
+  f.b(k*3.186,.015,.655,.215,2.89,.042,'limestone')
+  for j in range(5):
+   f.b(k*3.186,-1.942+.372*j,.01,.208,.372,.105+j*.099,'brickwall')
+ for k in [-1,0,1]:
+  pos=f.pt(1.878*k,0,0)
+  colliders.append([name,*pos,.286,.286,2.85,f.a])
+  xx,yy=pos[:2]
+  top=10.02 if k==0 else 9.76
+  for z,r,h in [(.702,.224,.073),(.775,.148,.21),(.985,.124,.049)]:cyl(xx,yy,z,r,h,'pole',16)
+  cyl(xx,yy,1.034,.087,top-1.034,'pole',12,.038)
+  for z in [top*.45,top*.72,top-.054]:cyl(xx,yy,z,.074,.055,'milled',10)
+  cyl(xx,yy,top,.092,.097,'pole',16,.062)
+  cyl(xx,yy,top+.093,.066,.042,'pole',12,.026)
+  pipe((xx+.084,yy,1.56),(xx+.052,yy,top),.009,'halyard',5)
+ def cloth(u,v,offset=0.):
+  wave=.162*sin(5.1*u+1.71*v)+.05*sin(10*u-4*v)
+  return f.pt(.054+.787*u,-.012+wave*min(u*3.,1.)+offset,9.733-.916*v-.132*u*u+.146*sin(4.7*u+.55*v)*u)
+ nx,ny=36,24
+ vs=[cloth(1.92*i/nx,1.28*j/ny) for j in range(ny+1) for i in range(nx+1)]
+ fs=[]
+ for j in range(ny):
+  for i in range(nx):
+   a=j*(nx+1)+i
+   fs.append((a,a+1,a+nx+2,a+nx+1))
+ poly(vs,fs,'china')
+ for i,(u,v,r) in enumerate([(.32,.32,.192),(.64,.128,.064),(.768,.256,.064),(.768,.448,.064),(.64,.576,.064)]):
+  phi=-pi/2 if i==0 else atan2(.32-v,.32-u)
+  for side in [-1,1]:
+   verts=[cloth(u,v,.012*side)]
+   for j in range(10):
+    t=phi+j*pi/5
+    s=r*(.382 if j%2 else 1)
+    verts.append(cloth(u+s*cos(t),v+s*sin(t),.017*side))
+   poly(verts,[(0,1+k,1+(k+1)%10) for k in range(10)],'star')
+winter_dais()
 # Glazed competition boards. The side courts share a central upright.
 mounts=[]
 def rack(x,y,angles,portable=False):
@@ -636,29 +684,199 @@ cyl(29.63,-30.024,.064,.14,.37,'chalk',12,.066)
 cyl(29.63,-30.024,.434,.058,2.58,'chalk')
 box(29.63,-30.024,2.991,.28,.22,.134,'chalk')
 group('04 Ancillary buildings','Blue roof hall')
-# The final game layout keeps the original diagonal orientation near the far edge.
+# Preserve the slanted footprint. Dimensions describe the visual proxy in metres.
 w,d=15.0,54.0
 x,y=33.5,123.5
 theta=.345
-box(x,y,.035,w,d,5.215,'ivory',theta,True)
-box(x,y,.054,w+.18,d+.18,.38,'base',theta)
-for j in [-1,1]:
- F=Face(x+j*w/2*cos(theta),y+j*w/2*sin(theta),theta-j*pi/2)
- for k in row(-24.6,24.6,15):
-  if abs(k)<.01:F.entrance(k,'plain')
-  else:F.window(k,.96,1.54,3.02,True,1)
-  F.b(k-1.69,.04,.4,.30,.18,4.76,'cream')
- G=Face(x-j*d/2*sin(theta),y+j*d/2*cos(theta),theta+(0 if j>0 else pi))
- for k in [-4.5,-1.5,1.5,4.5]:G.window(k,1,1.46,2.76,False)
-n=len(meshes[name][0])
-hip(0,0,w+.71,d+.72,5.25,2.50,'skyroof')
-V=meshes[name][0]
-for j in range(n,len(V)):
- u,v,h=V[j];V[j]=(x+u*cos(theta)-v*sin(theta),y+u*sin(theta)+v*cos(theta),h)
+colors.update(dict(china='e1261f', star='ffda36', halyard='b8ad99', pole='b1b6be',
+ milk='d7dadb', biscuit='ffda8e', ochretrim='d5a660', darklip='584d40',
+ mill='151c25', milled='2a3037', slateblue='4f72aa', slateblue2='6189bd',
+ slateblue3='5478ae', folded='193358', ridgeblue='294369', revealgrey='a7acaf',
+ shut='192229', drape='5c646c', drape2='50565c', glowbar='dbdcce', ironcap='453732',
+ tar='292b32', coveredge='615757', cast='463932', tooth='867568', iceblue='bbccde', snow='f1f2ed'))
+# A single simple collision shell. Recesses are cut into the actual surface.
+colliders.append([name,x,y,.035,w,d,5.215,theta])
+box(x,y,.001,w-.65,d-.65,5.16,'shut',theta)
+box(x,y,.006,w+.02,d+.02,.082,'revealgrey',theta)
+def school_light(f,u,idx):
+ z=1.21;h=2.70;a=1.405
+ # Reveal, inner timber and black aluminium profile. The glass is 17 cm behind the plaster.
+ f.b(u,-.221,z-.01,a+.012,.064,h+.02,'shut')
+ f.b(u,-.181,z+.031,a-.069,.018,h-.06,'deep')
+ for k in [-1,1]:
+  f.b(u+k*(a/2-.018),-.116,z,.034,.231,h,'revealgrey')
+  f.b(u+k*(a/2-.067),-.149,z+.014,.072,.055,h-.02,'mill')
+  f.b(u+k*(a/2-.097),-.125,z+.049,.014,.012,h-.098,'milled')
+  f.b(u,-.136,z+.019+(h-.076)*(1+k)/2,a-.091,.053,.057,'mill')
+ f.b(u,-.08,z-.037,a+.063,.259,.044,'revealgrey')
+ f.b(u,.043,z-.048,a+.072,.021,.036,'coping')
+ f.b(u,-.07,z+h-.024,a,.137,.022,'darklip')
+ f.b(u,-.155,z+1.235,a-.06,.063,.105,'mill')
+ f.b(u,-.152,z+1.313,a-.12,.048,.021,'milled')
+ f.b(u-.019,-.143,z+.031,.061,.055,h-.054,'mill')
+ f.b(u-.015,-.14,z+.822,a-.172,.029,.046,'mill')
+ for k in (-1,1):
+  f.b(u+.305*k,-.167,z+.053,.562,.012,.737,['deep','glass','shut','charcoalglass'][(idx+int(k))%4])
+  f.b(u+.305*k,-.167,z+.854,.562,.012,.351,'shut')
+  f.b(u+.305*k,-.171,z+1.335,.562,.014,1.286,['smoke','glass','deep'][(idx+k)%3])
+  # Tight pleats, varied widths and a dull edge in the window reflection.
+  length=[5,8,2,6,1,3][(idx+int(k))%6]
+  for j in range(length):
+   u0=u+k*(.592-j*.047)
+   f.b(u0,-.156,z+1.35+.013*sin(j*1.41),.047,.013,1.272,'drape' if j%2 else 'drape2')
+  if (idx+k)%5==0:
+   for dz in [1.647,1.823]:
+    f.b(u+k*.26,-.143,z+dz,.285,.005,.021,'glowbar')
+ for j in [0,1]:
+  f.b(u-.105,-.102,z+1.015+j*.068,.023,.052,.023,'coping')
+ f.b(u-.105,-.074,z+1.013,.021,.02,.087,'iron')
+def hall_face(f,half,stations,doors,side):
+ h=5.18
+ foot=1.21
+ f.b(0,-.154,.059,half*2,.308,.339,'biscuit')
+ f.b(0,.009,.379,half*2,.042,.045,'biscuit')
+ f.b(0,-.162,3.91,half*2,.324,h-3.91,'milk')
+ left=-half
+ for idx,u in enumerate(stations):
+  door=doors and abs(u)<.001
+  radius=1.21 if door else .7025
+  gap=(u-radius)-left
+  f.b(left+gap/2,-.161,.404,gap,.322,3.506,'milk')
+  if door:
+   f.entrance(u,'plain')
+   f.b(u,-.155,.405,2.42,.31,3.505,'milk')
+  else:
+   f.b(u,-.161,.404,1.405,.322,foot-.404,'milk')
+   school_light(f,u,idx+side)
+  left=u+radius
+ f.b((left+half)*.5,-.161,.404,half-left,.322,3.506,'milk')
+ for sign in [-1,1]:
+  f.b(sign*(half-.169),.014,.064,.353,.054,5.058,'biscuit')
+  f.b(sign*(half-.355),.013,.451,.022,.041,4.47,'ochretrim')
+  f.b(sign*(half-.173),.022,.029,.378,.069,.154,'ochretrim')
+ # Dentils hang below a stepped crown. A dark reglet keeps the edge distinct.
+ f.b(0,.051,5.105,half*2+.24,.183,.095,'biscuit')
+ f.b(0,.095,5.158,half*2+.42,.232,.048,'ochretrim')
+ f.b(0,.145,5.195,half*2+.54,.318,.061,'folded')
+ f.b(0,.018,5.064,half*2+.072,.069,.042,'biscuit')
+ for k in row(-half+.518,half-.518,round((2*half-1.)/.356)+1):
+  f.b(k,.045,4.876,.177,.123,.21,'biscuit')
+  f.b(k,.042,4.866,.172,.108,.014,'ochretrim')
+ for u in ([-half+.44,half-.44] if doors else [-half+.59,0,half-.59]):
+  f.b(u,.027,4.519,.082,.072,.27,'revealgrey')
+  f.b(u,.069,4.571,.07,.027,.07,'mill')
+  f.b(u,.064,4.734,.095,.078,.029,'coping')
+  if doors:drain(f,u,5.207)
+for s in [-1,1]:
+ face_long=Face(x+s*w/2*cos(theta),y+s*w/2*sin(theta),theta-s*pi/2)
+ hall_face(face_long,d/2,row(-24.49,24.49,15),True,s)
+ face_end=Face(x-s*d/2*sin(theta),y+s*d/2*cos(theta),theta+(0 if s>0 else pi))
+ if s<0:face_south=face_end
+ hall_face(face_end,w/2,[-5.87,-2.16,1.56,4.97],False,2*s)
+# Standing-seam steel hips. Every pan is trimmed to the hip, including both short slopes.
+def sheet_roof():
+ scratch=random.Random(507)
+ def at(a,b,h):
+  return (x+a*cos(theta)-b*sin(theta),y+a*sin(theta)+b*cos(theta),h)
+ W=w*.5+.315;D=d*.5+.314;L=D-W*.945;H=4.015;bottom=5.244
+ for j in [-1,1]:
+  for end in [True,False]:
+   B=W if end else D
+   def p(u,t,h=0.):
+    return at(u,j*(D-(D-L)*t),bottom+H*t+h) if end else at(j*W*(1-t),u,bottom+H*t+h)
+   def depth(u):
+    return (1.-abs(u)/W) if end else min(1.,(D-abs(u))/(D-L))
+   ranges=[(-W,0,15),(0,W,15)] if end else [(-D,-L,15),(-L,L,75),(L,D,15)]
+   for lo,hi,n in ranges:
+    for i in range(n):
+     a,b=lo+(hi-lo)*i/n,lo+(hi-lo)*(i+1)/n
+     aa,bb=depth(a),depth(b)
+     verts=[p(a,0),p(b,0),p(b,bb),p(a,aa)]
+     if aa<.0001:verts.pop()
+     if bb<.0001:verts.pop(2)
+     if (j>0)==end:verts.reverse()
+     poly(verts,[tuple(range(len(verts)))],scratch.choice(['slateblue','slateblue2','slateblue3','slateblue3','slateblue3']))
+     if aa>.01:
+      verts=[p(a,0),p(a,aa),p(a,aa,.046),p(a,0,.046),p(a+.018,0,.046),p(a+.018,aa,.046)]
+      poly(verts,[(0,1,2,3),(3,2,5,4)],['folded','ridgeblue'])
+     if scratch.random()<.29 and aa>.09 and bb>.09:
+      t=min(aa,bb)*scratch.uniform(.12,.84)
+      poly([p(a+.03,t-.01,.005),p(a+.039,t+.02,.005),p(a+.021,t+.034,.005)],[(0,1,2)],'ridgeblue')
+   pipe(p(-B,0),p(B,0),.048,'folded',8)
+  for k in [-1,1]:
+   pipe(at(k*W,j*D,bottom+.026),at(0,j*L,bottom+H+.027),.083,'folded',8)
+   pipe(at(k*W,j*D,bottom+.077),at(0,j*L,bottom+H+.08),.043,'ridgeblue',6)
+ pipe(at(0,-L,bottom+H),at(0,L,bottom+H),.108,'slateblue2',10)
+sheet_roof()
+# Thin patches with ragged boundaries. No raised collision above the asphalt.
+forecourt=random.Random(19130)
+def patch(X,Y,R,T,a,shade='snow',height=.012,sides=17):
+ vs=[(X,Y,height)]
+ for i in range(sides):
+  t=2*pi*i/sides
+  j=forecourt.uniform(.49,1.26)
+  dx,dy=R*j*cos(t),T*j*sin(t)
+  vs.append((X+cos(a)*dx-sin(a)*dy,Y+sin(a)*dx+cos(a)*dy,height+forecourt.uniform(-.002,.003)))
+ poly(vs,[(0,i+1,(i+1)%sides+1) for i in range(sides)],shade)
+def remnant(xx,yy,r,h,a):
+ patch(xx,yy,r*1.17,h*1.38,a,'iceblue',.009)
+ patch(xx,yy,r,h,a,'snow',.015)
+ for k in range(7):
+  dx,dy=forecourt.uniform(-r,r)*1.3,forecourt.uniform(-h,h)*1.6
+  patch(xx+dx*cos(a)-dy*sin(a),yy+dx*sin(a)+dy*cos(a),r*.21,h*.24,a,'snow',.011,7)
+def manhole(xx,yy,phase):
+ R=.35
+ cyl(xx,yy,.001,.404,.007,'tar',48)
+ for rr,zz,m in [(.379,.013,'coveredge'),(.366,.015,'cast'),(.348,.016,'tar'),(.331,.019,'ironcap')]:
+  cyl(xx,yy,.005,rr,zz-.005,m,48)
+ arc(xx,yy,R+.02,.016,.006,'tooth',0,2*pi,60)
+ arc(xx,yy,R-.037,.021,.007,'coveredge',0,2*pi,60)
+ # Diamond embossing, two recessed sockets and dark keyways.
+ for a in [phase,phase+pi*.5]:
+  for i in range(-8,9):
+   u=.035*i;v=sqrt(.304**2-u*u)
+   plane(xx+u*cos(a),yy+u*sin(a),.0217,.006,2*v,'coveredge',a)
+   plane(xx+(u+.004)*cos(a),yy+(u+.004)*sin(a),.022,.002,2*v,'tooth',a)
+ for k in [-1,1]:
+  xx2=xx+.265*k*cos(phase);yy2=yy+.265*k*sin(phase)
+  cyl(xx2,yy2,.019,.027,.006,'coveredge',14)
+  cyl(xx2,yy2,.025,.015,.001,'tar',10)
+ for j in range(32):
+  a=forecourt.choice([.32,3.81,2.13])+forecourt.uniform(-.52,.52)
+  rr=.389+forecourt.uniform(-.02,.058)
+  patch(xx+rr*cos(a),yy+rr*sin(a),.048,.012,a+1.57,forecourt.choice(['snow','iceblue','revealgrey']),.012,8)
+manhole(47.69,90.58,.32)
+manhole(48.17,92.56,.57)
+manhole(34.11,91.2,.72)
+remnant(47.38,90.68,.216,.065,.93)
+for i in range(43):
+ xx=forecourt.uniform(32.,50.)
+ yy=forecourt.uniform(89.,94.8)
+ r=forecourt.uniform(.015,.159)
+ remnant(xx,yy,r,r*.315,forecourt.uniform(.6,1.6))
+# Thin strips of snow remaining just below the drip line.
+for j in range(85):
+ u=forecourt.uniform(-7.41,7.41)
+ xx,yy,zz=face_south.pt(u,forecourt.uniform(.09,.32),0)
+ patch(xx,yy,forecourt.uniform(.08,.63),forecourt.uniform(.06,.15),theta,'snow' if j%3 else 'iceblue',.017+.00008*j,17)
+def fracture_line(X,Y,a,count,width,fork=True):
+ for n in range(count):
+  a+=forecourt.uniform(-.38,.38)
+  l=forecourt.uniform(.072,.295)
+  x2,y2=X+l*cos(a),Y+l*sin(a)
+  w=width*forecourt.uniform(.58,1.07)
+  line(X,Y,x2,y2,.005,w*2.7,'coveredge')
+  line(X,Y,x2,y2,.006,w,'tar')
+  if fork and n%7==2:fracture_line(X,Y,a+forecourt.choice([1.,-1.]),forecourt.randint(2,7),.47*width,False)
+  X,Y=x2,y2
+fracture_line(49.254,88.12,2.,24,.0092)
+fracture_line(47.73,91.01,1.32,17,.0078)
+fracture_line(34.74,92.53,-.19,41,.014)
 # Landscape. Seasonal bare crowns and patches of evergreen.
 # Winter canopy. Tapered branch segments follow a biased random walk towards the light.
 def winter(x,y,H,seed,full):
  g=random.Random(seed)
+ poplar=1055<=seed<=1060
  def limb(p,q,r,w,m):
   if r>.025:pipe(p,q,r,m,6 if r>.085 else 4,w,False)
   else:
@@ -674,9 +892,11 @@ def winter(x,y,H,seed,full):
   az+=g.uniform(-.32,.32)
   tilt=min(1.51,pitch+g.uniform(-.12,.28))
   end=mid+l*.49*Vector((cos(az)*cos(tilt),sin(az)*cos(tilt),sin(tilt)))
+  if poplar:
+   mid+=Vector((g.uniform(-.08,.08),g.uniform(-.08,.08),g.uniform(-.05,.11)))
   limb(p,mid,r,r*.83,m)
   limb(mid,end,r*.83,r*.54,m)
-  if dep==0 and full and seed>2000:
+  if dep==0 and full and (seed>2000 or poplar):
    for k in [-1,1]:
     v=end+Vector((cos(az+k)*.375,sin(az+k)*.381,g.uniform(.1,.58)))
     limb(end,v,.013,.004,'twig')
@@ -688,7 +908,10 @@ def winter(x,y,H,seed,full):
  start=Vector((x,y,.04))
  for j in range(4):
   top=start+Vector((g.uniform(-.13,.13),g.uniform(-.12,.12),H*(.23 if j==0 else .13)))
-  limb(start,top,H*(.022-j*.004),H*(.017-j*.004),'bark2')
+  if poplar:
+   top+=Vector((g.uniform(-.41,.41),g.uniform(-.4,.4),g.uniform(-.22,.12)))
+   limb(start,top,H*(.017-j*.003),H*(.014-j*.003),'bark2')
+  else:limb(start,top,H*(.022-j*.004),H*(.017-j*.004),'bark2')
   for i in range(2):
    fork(top,j*2.1+i*3+g.random(),.71+j*.132+g.uniform(-.34,.18),H*(.30-.03*j),H*(.009-.0014*j),3 if full else 2)
   start=top
@@ -729,6 +952,9 @@ for j in range(6):
 group('05 Landscape','Courtyard trees')
 for j,(x,y) in enumerate([(-36,25),(-36,-10.55),(-36,4.4),(10,39),(14,39),(21,37),(25,39),(31,41),(-10,62),(-22,64),(-36,62),(-47,60),(-14,73.5),(-25,73),(-35,73.5),(-59,-12),(-59,8),(-59,27),(-59,-35),(-59,-49),(-39,-49),(-30,-49),(-25,-47),(-9,-51),(-52,-63),(-12,-64),(39,-22)]):
  tree(x,y,rng.uniform(7.1,11.13),44+j,True)
+# Winter poplars along the existing light strip, off the red playing surface.
+for j,(ty,h) in enumerate([(92.11,11.45),(97.38,13.16),(103.67,11.21),(110.31,12.78),(115.74,13.56),(121.72,11.98)]):
+ tree(-1.27+.258*sin(ty),ty,h,1055+j)
 for j in range(7):seat(-61.4,-41+j*14,pi/2)
 seat(17,38,0);seat(27,38,0);seat(-30,64,pi)
 for j in range(10):fir(51,-54+12*j,4.66+rng.random()*3)
@@ -961,18 +1187,21 @@ from array import array
 from collections import defaultdict
 buckets={}
 for cat,names in {
+ 'Powder':'iceblue snow',
+ 'Gable':'milk',
+ 'Roof':'slateblue slateblue2 slateblue3 folded ridgeblue',
  'Sport':'green edge court key outer blue',
  'Track':'track track2 lines stripe',
  'Brick':'goldbrick butter ochre sunny amber peach',
  'Acrylic':'clear',
- 'Curtain':'shade linen curtain',
+ 'Curtain':'drape drape2 shade linen curtain',
  'Render':'honey darkgold buff perf cream chalk ivory pale rust mid grit con brickwall',
  'Asphalt':'road pave',
  'Pavers':'walk sand',
  'Winter':'grass grass2 soil',
  'Timber':'bark twig bark2 wood seat',
  'Twig':'twig2',
- 'Metal':'coping iron hoopgreen tile tlight tdark seam skyroof black steel mint charcoal bronze teal cap turq navy',
+ 'Metal':'pole mill milled ironcap cast coveredge tooth coping iron hoopgreen tile tlight tdark seam skyroof black steel mint charcoal bronze teal cap turq navy',
  'Window':'charcoalglass glass glint smoke deep',
  'CityGlass':'darkglass cityglass lightglass skyglass',
  'Stone':'limestone plinth base slate'
@@ -1043,9 +1272,9 @@ boxes=[[round(e,5) for e in b[1:]] for b in colliders]
 (OUT/'boxes.json').write_text(json.dumps(boxes,separators=(',',':')))
 def xyz(x,y,z):return 'Vector3(%g, %g, %g)'%(x,y,z)
 content=['[gd_scene load_steps=%s format=3]'%(len(boxes)+3),'[ext_resource type="PackedScene" path="res://world/District.glb" id="1_map"]\n[ext_resource type="Script" path="res://CampusPalette.gd" id="2_palette"]']
-for i,(_,_,_,w,d,h,_) in enumerate(boxes):
+for i,(_,_,_,w,d,h,_,*_) in enumerate(boxes):
  content.append(f'[sub_resource type="BoxShape3D" id="BoxShape3D_{i}"]\nsize = {xyz(w,h,d)}')
 content.extend(['[node name="Campus" type="Node3D"]\nscript = ExtResource("2_palette")','[node name="Exterior" parent="." instance=ExtResource("1_map")]','[node name="Collision" type="StaticBody3D" parent="."]'])
-for i,(x,y,z,w,d,h,a) in enumerate(boxes):
- content.append(f'[node name="Box_{i:03d}" type="CollisionShape3D" parent="Collision"]\nposition = {xyz(x,z+h/2,-y)}\nrotation = {xyz(0,a,0)}\nshape = SubResource("BoxShape3D_{i}")')
+for i,(x,y,z,w,d,h,a,*pitch) in enumerate(boxes):
+ content.append(f'[node name="Box_{i:03d}" type="CollisionShape3D" parent="Collision"]\nposition = {xyz(x,z+h/2,-y)}\nrotation = {xyz(pitch[0] if pitch else 0,a,0)}\nshape = SubResource("BoxShape3D_{i}")')
 (OUT.parent/'Campus.tscn').write_text('\n\n'.join(content)+'\n')

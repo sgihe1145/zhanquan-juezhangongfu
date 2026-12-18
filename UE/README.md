@@ -2,11 +2,13 @@
 
 这是一个面向 Windows 桌面的内容工程，使用 UE 5.5 的编辑器 Python 接口在首次打开时生成关卡。随包提供源网格和材质输入。尚未在 Unreal Editor 里实际运行，压缩包中没有预编译的 .umap、.uasset 或 UE 版游戏程序。夺旗、人机、联机及自由漫游的可玩实现位于同一版本的 Godot 工程。
 
+0.5 更新了蓝顶楼、旗台、树木和积雪网格。若打开过 0.4，请解压到新目录，以免旧 WinterCourt 关卡遮盖本次改动。Godot 的冬季路面混合与玻璃反射使用单独的着色器，UE 版采用简化材质。
+
 ## 第一次打开
 
 1. 解压到可写目录，例如 D:\Projects\NorthlineUE。保留 Import、Content 和 Config 的相对位置。需要 UE 5.5.x 编辑器。可使用本机或远程工作站。Epic 启动器可取消示例内容、模板、调试符号和无关目标平台。默认使用 DX12、SM6、Lumen 和虚拟阴影贴图。
 2. 打开 Northline.uproject。启用工程声明的 Python Editor Script Plugin 和 Editor Scripting Utilities。工程没有 C++ 模块。脚本文件可直接在 Content/Python 下审阅。
-3. 编辑器启动后等待首次着色器编译和资产导入。脚本会从 Import 读取 43 份 FBX、18 张 JPG 和 manifest.json，在 /Game/Generated 下建立网格、材质与 WinterCourt 关卡。已有同名关卡时直接打开。进度与报错见 Output Log，搜索 Northline。
+3. 编辑器启动后等待首次着色器编译和资产导入。脚本会从 Import 读取 43 份 FBX、20 张 JPG 和 manifest.json，在 /Game/Generated 下建立网格、材质与 WinterCourt 关卡。已有同名关卡时直接打开。进度与报错见 Output Log，搜索 Northline。
 4. 编辑器视口内，按住鼠标右键配合 WASD、Q、E 自由移动。起点为室外。要查看不同天气，可调节 Winter 分组命名的太阳、天光、大气与高度雾。UE 天空使用实时大气模拟。Blender 与 Godot 的参照图采用全景天空，三端的曝光与着色会有差异。
 
 ## 排查和后续编辑

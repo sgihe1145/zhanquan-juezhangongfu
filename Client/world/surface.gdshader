@@ -8,6 +8,9 @@ uniform sampler2D reflected_north:source_color,filter_linear_mipmap, repeat_enab
 uniform sampler2D defects:filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D damage:filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rough_tex:filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D winter_tar:filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D winter_grain:hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D melt:filter_linear_mipmap_anisotropic,repeat_enable;
 uniform int layer;
 uniform float tile;
 uniform float midpoint;
@@ -97,7 +100,23 @@ void fragment(){
  } else if(finish==6){
    tint*=mix(vec3(.69,.74,.78),vec3(1.06,1.01,.85),d.g);
  }
- if(h<.255 && layer==0){
+ if(finish==8){
+   tint=COLOR.rgb*vec3(.91,.96,1.);
+   weather*=.16;
+   spec=.27;
+ } else if(finish==9){
+   float dust=1.-smoothstep(.3,1.3,h);
+   float shade=1.-smoothstep(.0,.51,5.14-h);
+   diffuse*=1.-dust*.16-shade*.146-.095*(1.-smoothstep(.0,.05,abs(h-.415)));
+   weather*=.16;
+ } else if(finish==10){
+   float patina_roof=texture(damage,UV*vec2(.72,.16)).g;
+   diffuse*=.98+.25*(patina_roof-.48);
+   metal=.33;
+   spec=.42;
+   r=.39+.14*weather+.093*patina_roof;
+   weather*=.14;
+ } else if(h<.255 && layer==0){
    float scuff=smoothstep(.56,.74,.42*stain+.58*flaky);
    tint=mix(tint,vec3(.155,.148,.12),scuff*.42);
    diffuse*=1.+(stain-.51)*.47;
@@ -108,4 +127,17 @@ void fragment(){
  SPECULAR=spec;
  NORMAL_MAP=texture(micro,p).rgb;
  NORMAL_MAP_DEPTH=relief;
+ if(finish==0 && h<.004 && pos.x>4. && pos.z< -78. && pos.z> -156.){
+   float amount=smoothstep(4.,19.,pos.x)*smoothstep(78.,83.,-pos.z)*(1.-smoothstep(150.,155.,-pos.z));
+   vec2 uv=pos.xz*.294;
+   float grit=texture(winter_tar,uv).g;
+   float fine=texture(winter_tar,uv.yx*2.05).b;
+   float frost=texture(melt,uv*.58).r;
+   float wet=smoothstep(.39,.69,stain*.43+dirt*.57);
+   vec3 ground=vec3(.099,.109,.122)*clamp(1.+(grit-.29)*1.457+(fine-.245)*.835+.86*weather+(frost-.46)*.34,.5,1.65);
+   ALBEDO=mix(ALBEDO,ground*(1.-.32*wet),amount);
+   ROUGHNESS=mix(ROUGHNESS,.89-.25*wet,amount);
+   NORMAL_MAP=mix(NORMAL_MAP,texture(winter_grain,uv).rgb,amount);
+   NORMAL_MAP_DEPTH=mix(relief,.61,amount);
+ }
 }

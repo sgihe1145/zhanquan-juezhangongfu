@@ -78,8 +78,17 @@ func run():
 	await key(KEY_4)
 	await process_frame
 	test(g.viewpoint == 4 and is_equal_approx(g.cam.fov,53.), "close hoop camera")
+	await key(KEY_5)
+	await process_frame
+	test(g.viewpoint == 5 and is_equal_approx(g.cam.fov,89.91), "winter photo")
+	test(g.cam.position.is_equal_approx(Vector3(50.,1.72,-87.3)), "winter photo position")
+	var winter_basis = g.cam.basis
+	for i in 4:
+		await process_frame
+	test(winter_basis.is_equal_approx(g.cam.basis) and winter_basis.x.y < -.1, "stable camera roll")
 	await key(KEY_0)
 	await process_frame
+	test(abs(g.cam.basis.x.y)<.01,"reset camera roll")
 	test(g.viewpoint == 0 and g.cam.keep_aspect == Camera3D.KEEP_HEIGHT, "walk camera restored")
 	g.bodies[0].position += Vector3(3, 0, 0)
 	await key(KEY_ESCAPE)

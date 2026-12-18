@@ -65,3 +65,9 @@ model and skeletal animation. Modified in Godot with timed action segments,
 first-person camera fitting, hand tint, interactive transitions, third-person
 attachment and an alternate hand pose. Sound effects are original synthesised audio.
 No endorsement by either artist or any manufacturer is implied.
+
+Winter court | CC0 1.0 | https://polyhaven.com/license
+https://polyhaven.com/a/kloofendal_43d_clear_puresky    Greg Zaal
+https://polyhaven.com/a/asphalt_07    Charlotte Baglioni
+https://polyhaven.com/a/asphalt_snow    eye-candy.xyz
+https://polyhaven.com/a/snow_02    Rob Tuytel

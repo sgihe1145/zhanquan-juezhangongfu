@@ -1,15 +1,15 @@
-NORTHLINE 0.4  /  工程说明
+NORTHLINE 0.5  /  工程说明
 
 用 Godot 4.7.2 标准版打开 Client/project.godot，等待首次导入，按 F5 启动 Main.tscn。引擎使用 Forward+。要导出，请安装对应版本的官方导出模板，在 Windows Desktop 或 Linux 预设中选择文件保存位置。请把 legal 目录随应用一起分发。
 工程内已有默认运行资产，生成模型和音效所需的工具只是用于再次编辑。
 
 场景
-Client/world/District.glb 为可导入 Blender 的场景网格和基础顶点色。最终的表面纹理和光照由 Client/CampusPalette.gd 与 world/surface.gdshader 在运行时设置，在外部查看 GLB 的效果会与游戏不同。模型含 34 组唯一网格、43 个实例，含重复实例共 1025208 个三角面，外围远景也计入。本版场地的 176 个简化碰撞盒在 Campus.tscn。改变固定建筑体块时需一同校对碰撞体。人机在开局时从实际碰撞体生成寻路网格。
+Client/world/District.glb 为可导入 Blender 的场景网格和基础顶点色。最终的表面纹理和光照由 Client/CampusPalette.gd 与 world/surface.gdshader 在运行时设置，在外部查看 GLB 的效果会与游戏不同。模型含 34 组唯一网格、43 个实例，含重复实例共 1096889 个三角面，外围远景也计入。本版场地的 184 个简化碰撞盒在 Campus.tscn。改变固定建筑体块时需一同校对碰撞体。人机在开局时从实际碰撞体生成寻路网格。
 Tools/BuildMap.py 由 Blender 4.3.2 运行，默认把 District.glb 写入工程根目录下的 Client/world，设置环境变量 SCHOOL_OUT 可以改变输出位置。生成前请保留自行编辑的模型。旧版手部模型保存在 Legacy/Relay。运行生成脚本并非打开工程的前提。
 Tools/sound.py 使用 Python、NumPy 和 SciPy 合成环境声、脚步和电子反馈音。在 Tools 中执行即可重新生成。场景和模型均未嵌入视频或从视频截取的贴图。
 
 代码
-scripts/main.gd  管理房间、单人漫游、第一人称、输入、主机回合和角色同步。游戏协议为版本 4。服务器和客户端采用同一个移动模型，物理模拟 60 Hz，输入传输 30 Hz，房主发送状态 20 Hz。客户端对本地角色进行移动预测和位置修正，对其他角色插值显示。
+scripts/main.gd  管理房间、单人漫游、第一人称、输入、主机回合和角色同步。游戏协议为版本 5。服务器和客户端采用同一个移动模型，物理模拟 60 Hz，输入传输 30 Hz，房主发送状态 20 Hz。客户端对本地角色进行移动预测和位置修正，对其他角色插值显示。
 scripts/flags.gd  由房主处理生命值、退场与重返、夺旗判定、掉落、自动归位、结算。LIMIT 是目标分数，main.gd 中的 DURATION 是每局时长。修改规则时同步更新界面提示，所有参与者都需换成新版本。
 scripts/bots.gd  使用 Godot AStarGrid2D、队员路径代价、分工和可见性检查。人机同样受到碰撞、生命值和持旗规则约束。人机偶尔可能在窄处停顿。
 scripts/runner.gd  共用运动模型和三种外观。scripts/effects.gd 负责第一人称装备、队旗动画、音效和操作反馈。scripts/interface.gd 负责菜单与大厅。scripts/readout.gd 负责局内目标、比分与生命值显示。
@@ -19,6 +19,11 @@ scripts/runner.gd  共用运动模型和三种外观。scripts/effects.gd 负责
 python tests/verify.py
 
 检查包括首页和漫游按键、弹药与入场、持旗条件、三分结算、人机自动对局以及一名房主和四个客户端的回环联机。联机测试在跑跳后用房主端直接设置角色位置来验证拾旗和得分状态复制。全人机测试单独验证实际移动和寻路。测试无法测量多台电脑之间的真实网络延迟。
+
+0.5 蓝顶配楼
+保留上一版斜向楼体基底。短边窗洞、屋面起坡和旗台都按第三张实拍的视觉比例估算。旗杆和球场外沿树木带会参与碰撞，台阶由一块斜面衔接到平台。boxes.json 保持原有七列，斜面额外附一列局部 X 旋转弧度。Godot 脚本只读取 Campus.tscn。因碰撞布局发生变化，联机需要全员升级。
+按 5 的参考机位采用固定水平视场角，画幅 4∶3 时最接近实拍。Blender 的第 6 个镜头在 251 帧，另保留原来五个镜头。Godot 的院落地面使用两层沥青纹理和积雪遮罩，玻璃根据视角和区域采样周边反射。Blender 和 UE 各自使用简化的表面材质，不能直接复现 Godot 的屏幕空间效果。
+tests/terrace.gd 直接使用角色胶囊体检查沿台阶上行、从两杆之间穿过、落地和正面碰撞。tests/check.gd 检查机位 5 位置、倾斜是否累积及回到步行后的姿态。联机脚本按实际分配席位测试，进程启动顺序可以不同。
 
 0.4 补充
 Tools/Library 中三个 CC BY 4.0 模型的原作者和修改内容见 Credits.txt。Tools/board.py 在 Blender 中从 25201.glb 提取轻量篮板组件，Tools/BuildMap.py 将同一网格放置十次。Tools/student.py 将运动员和夹克组合到一副新骨架，生成游戏用 Varsity.glb、可编辑 .blend 和 FBX。Tools/runner.py 生成冬装。可选先锋外观只随可玩程序分发。希望本地导入时先查看 Client/legal/Library.txt，再使用 python Tools/get_character.py。缺少先锋时会跳过该选项。

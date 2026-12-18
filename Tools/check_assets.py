@@ -28,5 +28,13 @@ for row in spec['finishes'].values():
         name=row[0]+suffix
         folder='surfaces' if name.startswith('painted_brick_') else 'world'
         assert (src/'Textures'/name).read_bytes()==(root/'Client'/folder/name).read_bytes()
-assert len(json.loads((root/'Client'/'world'/'boxes.json').read_text()))==176
+hall=next(m for m in data['meshes'] if m['name']=='Blue roof hall')
+assert {'Roof','Gable','Powder'} <= {data['materials'][p['material']]['name'] for p in hall['primitives']}
+boxes=json.loads((root/'Client'/'world'/'boxes.json').read_text())
+assert len(boxes)==184
+assert [33.5,123.5,.035,15,54,5.215,.345] in boxes
+slopes=[b for b in boxes if len(b)==8]
+assert len(slopes)==1 and .37 < slopes[0][7] < .38
+assert sum(1 for b in boxes if b[3:6]==[.286,.286,2.85])==3
+assert any(b[3:6]==[6.35,1.956,.712] for b in boxes)
 print('Asset checks passed:',sum(x['triangles'] for x in spec['geometry']),'triangles')

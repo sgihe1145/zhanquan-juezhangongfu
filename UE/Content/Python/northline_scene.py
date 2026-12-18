@@ -62,7 +62,7 @@ def make_material(key, specs, textures):
     def scalar(parameter, value, y):
         return node('ScalarParameter',-340,y,parameter_name=parameter,default_value=float(value))
     vertex = node('VertexColor',-865,-460)
-    set_props(mat,two_sided=key in ('Twig', 'Acrylic', 'Metal', 'Timber', 'Plain'))
+    set_props(mat,two_sided=key in ('Twig', 'Acrylic', 'Metal', 'Timber', 'Plain', 'Roof', 'Powder'))
     if key == 'Acrylic':
         set_props(mat,blend_mode=ue.BlendMode.BLEND_TRANSLUCENT)
         finish(scalar('Opacity',0.195,630),PROP.MP_OPACITY)
@@ -88,7 +88,7 @@ def make_material(key, specs, textures):
         wire(bias,shade,'B')
         finish(shade, PROP.MP_BASE_COLOR)
         finish(scalar('Roughness',roughness,65),PROP.MP_ROUGHNESS)
-        metal = .46 if kind in (3,4) else .28 if kind==5 else .0
+        metal = .46 if kind in (3,4) else .28 if kind in (5,10) else .0
         finish(scalar('Metallic',metal,240),PROP.MP_METALLIC)
         flat=node('Constant3Vector',-1250,700,constant=ue.LinearColor(0.,0.,1.,1.))
         lerp=node('LinearInterpolate',-758,460,const_alpha=float(relief))

@@ -1,7 +1,7 @@
 """Build the portable Blender Cycles scene from the game's metre-scale GLB."""
 import bpy,json,os,math
 from pathlib import Path
-from mathutils import Vector
+from mathutils import Vector, Euler
 base=Path(__file__).resolve().parent.parent
 out=Path(os.getenv('ART_OUT',base/'World'))
 out.mkdir(exist_ok=True,parents=True)
@@ -31,17 +31,17 @@ def node(k,x,y):
  n=tree.nodes.new('ShaderNode'+k);n.location=(x,y);return n
 tree=scene.world.node_tree
 env=node('TexEnvironment',-510,205)
-env.image=bpy.data.images.load(str(assets/'sky.hdr'))
+env.image=bpy.data.images.load(str(assets/'winter_light.hdr'))
 bg=tree.nodes.get('Background')
 link(env.outputs[0],bg.inputs[0])
-bg.inputs[1].default_value=.865
+bg.inputs[1].default_value=2.08
 data=bpy.data.lights.new('Late winter',type='SUN')
 data.energy=2.13
 data.color=(1.,.868,.695)
 data.angle=math.radians(10)
 sun=bpy.data.objects.new('Late winter',data)
 scene.collection.objects.link(sun)
-sun.rotation_euler=Vector((.54,-.83,-.67)).to_track_quat('-Z','Y').to_euler()
+sun.rotation_euler=Vector((.385,-.864,-.326)).to_track_quat('-Z','Y').to_euler()
 def vec(op,x,y,a,b):
  v=node('VectorMath',x,y);v.operation=op
  link(a,v.inputs[0])
@@ -86,8 +86,8 @@ for m in list(bpy.data.materials):
   nm.inputs['Strength'].default_value=dep
   link(nm.outputs[0],bs.inputs['Normal'])
   bs.inputs['Roughness'].default_value=rough
-  if finish in (3,4,5):
-   bs.inputs['Metallic'].default_value=.30 if finish==5 else .49
+  if finish in (3,4,5,10):
+   bs.inputs['Metallic'].default_value=.30 if finish in (5,10) else .49
    if finish in (3,4):
     bs.inputs['Coat Weight'].default_value=.21
     bs.inputs['Coat Roughness'].default_value=.135
@@ -140,10 +140,12 @@ cameras=[
  shot('02 Assembly hall',(5.4,36.6,3.98),(36,5.04,3.49),52),
  shot('03 Court level',(-31,84,1.69),(5,127,4),80),
  shot('04 Steps',(27.12,-21.04,1.68),(37,5,3.85),68),
- shot('05 Aerial',(-88,165,125),(-5,51,0),72)]
+ shot('05 Aerial',(-88,165,125),(-5,51,0),72),
+ shot('06 Winter facade',(50.,87.3,1.72),(35.97249,94.9923,1.95999),89.91)]
+cameras[5].rotation_euler = (cameras[5].rotation_euler.to_matrix() @ Euler((0.,0.,-.115)).to_matrix()).to_euler()
 scene.camera=cameras[0]
 for j,cam in enumerate(cameras):scene.timeline_markers.new(cam.name,frame=1+50*j).camera=cam
-scene.frame_end=250
+scene.frame_end=300
 for screen in bpy.data.screens:
  for area in screen.areas:
   if area.type=='VIEW_3D':area.spaces.active.region_3d.view_perspective='CAMERA'
