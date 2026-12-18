@@ -40,3 +40,30 @@ model and skeletal animation. Modified in Godot with timed action segments,
 first-person camera fitting, hand tint, interactive transitions, third-person
 attachment and an alternate hand pose. Sound effects are original synthesised audio.
 No endorsement by either artist or any manufacturer is implied.
+
+Northline 0.9 • Additional game models licensed under CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Retrieved via the Objaverse archive. Camera fitting, timing, hand visibility, materials
+and procedural motion were adapted in Godot. No endorsement by any artist is implied.
+
+FPS pistol animations — Cransh
+https://sketchfab.com/3d-models/0d7a343dcb6f401197a73c91aee93f6d
+fps smg9 animated — DJMaesen
+https://sketchfab.com/3d-models/e77e2cd81dc048b998fd4652da644eb0
+sniper animated — DJMaesen
+https://sketchfab.com/3d-models/b48999a250b2433da59f705c371a49b2
+M67 Fragmentation Grenade — Vextin
+https://sketchfab.com/3d-models/05e2a29118c3408eaa574bcec6997aba
+
+Design reference only, no code or art included from this project
+Jeh3no, Godot simple FPS weapon system (weapon resources, recoil and separate effect layers)
+https://github.com/Jeh3no/Godot-simple-FPS-weapon-system/tree/a53a1ab9ee1d298319f4f50fa61c6055a036a27d
+
+Indoor tour, CC BY 4.0 assets retrieved via Objaverse. Scaled and arranged in Godot.
+Japanese Korean Chinese High School Desk Chair — olliez3d / Renderedbyzhai
+https://sketchfab.com/3d-models/fedd5874a0a049b9b8a3b8fb44701362
+Palm Plant — SomeKevin
+https://sketchfab.com/3d-models/fc5680053bb54ff6bacae64be12200ad
+
+Terrazzo Tiles — Poly Haven, CC0
+https://polyhaven.com/a/terrazzo_tiles

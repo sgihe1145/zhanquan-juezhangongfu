@@ -9,6 +9,10 @@ var rules
 var fx = Visuals.new()
 var mine = 0
 var exploring = false
+const TourSpaces = preload("res://scripts/tour_spaces.gd")
+var interior
+var previous_eye = Vector3.ZERO
+var previous_aim = Vector2.ZERO
 var high = true
 var human_slots = {}
 var time_in_motion = 0.
@@ -23,7 +27,8 @@ var closing = false
 const PORT = 29738
 const MAX_PLAYERS = 5
 const DURATION = 300.0
-const VERSION = 8
+const VERSION = 9
+var shot_number = 0
 const Operations = preload("res://scripts/operations.gd")
 const MODES = ["双旗争夺", "据点征服", "分区突破"]
 var operation := 1
@@ -127,6 +132,7 @@ func _save():
 
 ## Keep the visual map and static collision when switching rooms or starting over.
 func _clear_bodies():
+	close_exhibit()
 	hide_depot()
 	battle = false
 	equipped = false
@@ -253,6 +259,65 @@ func cycle_kit():
 	if kit == 1 and not ResourceLoader.exists("res://licensed/Vanguard.glb"):
 		kit = 2
 	menu.home()
+
+
+func close_exhibit():
+	if not interior:
+		return
+	remove_child(interior)
+	interior.queue_free()
+	interior = null
+	if bodies.has(mine):
+		bodies[mine].position = previous_eye
+		bodies[mine].velocity = Vector3.ZERO
+	yaw=previous_aim.x
+	pitch=previous_aim.y
+	if fx.live:
+		$Campus.winter(true)
+		$Campus.env.ssr_enabled = false
+		$Campus.env.fog_enabled = true
+		$Campus.env.tonemap_exposure = .81
+
+
+func exhibit(index):
+	if not exploring or mode!=PLAY or yard or battle:
+		return
+	if interior:
+		close_exhibit()
+	var me=bodies[mine]
+	previous_eye=me.position
+	previous_aim=Vector2(yaw,pitch)
+	interior=TourSpaces.new()
+	add_child(interior)
+	interior.position=Vector3(0,22.,0)
+	interior.build(index)
+	me.position=interior.position+interior.eye
+	me.velocity=Vector3.ZERO
+	me.active_input=Vector3.ZERO
+	pitch=-.041
+	yaw=.064
+	viewpoint=0
+	cam.keep_aspect=Camera3D.KEEP_HEIGHT
+	cam.fov=68.
+	if fx.live:
+		$Campus.sun.rotation_degrees=Vector3(-31.,67.,0.)
+		$Campus.sun.light_energy=2.09
+		$Campus.env.fog_enabled=false
+		$Campus.env.ssr_enabled=high and RenderingServer.get_current_rendering_method()=="forward_plus"
+		$Campus.env.tonemap_exposure=1.09
+	menu.toast("%02d / %02d    %s   ·   %s      9 下一处     0 室外" % [interior.room+1,TourSpaces.NAMES.size(),TourSpaces.NAMES[interior.room],TourSpaces.TYPES[interior.theme]])
+
+
+func nearest_exhibit():
+	var best=INF
+	var choice=0
+	var me=bodies[mine].position
+	for n in TourSpaces.CENTRES.size():
+		var distance=TourSpaces.CENTRES[n].distance_to(Vector2(me.x,me.z))
+		if distance<best:
+			best=distance
+			choice=n
+	return choice
 
 
 func tour():
@@ -534,6 +599,9 @@ func _begin_run(num: int, roster: Dictionary, depot := false, selected := 0):
 	rules = Operations.new() if battle else MatchRules.new()
 	if not exploring:
 		rules.init(self)
+		if yard:
+			for a in bodies.values():
+				a.deploy_gear(rules.units[a.slot].role if battle else 0)
 		if battle:
 			for a in bodies.values():
 				a.position = rules.field_start(a.slot)
@@ -544,6 +612,8 @@ func _begin_run(num: int, roster: Dictionary, depot := false, selected := 0):
 			yaw = start_yaw(mine)
 		fx.start()
 	menu.hud()
+	if exploring:
+		menu.toast("8 室内漫游     9 下一处     E 就近参观     0 回到室外")
 	_follow(0.)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -605,6 +675,7 @@ func request_reset():
 	if menu.overlay.visible:
 		toggle_menu()
 	if exploring:
+		close_exhibit()
 		_snap(round_id, mine, start_point(mine))
 		return
 	if is_host():
@@ -685,7 +756,8 @@ func _action_event(num: int, s: int, origin: Vector3, point: Vector3, hit: int):
 	if hit == mine:
 		flash = 1.
 		last_damage = origin
-	fx.action(s, origin, point, hit)
+	if s>=0:
+		fx.action(s, origin, point, hit)
 
 
 func request_reload():
@@ -720,34 +792,98 @@ func _ask_burst(num: int):
 		_try_burst(people[id].slot)
 
 
+func request_swap():
+	if not yard or mode!=PLAY or menu.overlay.visible or map_open or elapsed<0 or rules.finished:
+		return
+	if is_host():
+		bodies[mine].swap_weapon()
+	else:
+		_swap_slot.rpc_id(1,round_id)
+
+
+@rpc("any_peer","call_remote","reliable")
+func _swap_slot(num: int):
+	var id = multiplayer.get_remote_sender_id()
+	if is_host() and mode==PLAY and yard and round_id==num and people.has(id) and elapsed>=0 and not rules.finished:
+		bodies[people[id].slot].swap_weapon()
+
+
 func _try_burst(s: int):
 	if not yard or elapsed<0. or rules.finished or bodies[s].down>0.:
 		return
-	if elapsed - burst_times.get(s,-60.) < (rules.breach_delay(s) if battle else 2.):
+	var a = bodies[s]
+	if a.grenades<=0 or a.change>0. or a.toss>0. or elapsed-burst_times.get(s,-5.)<1.15:
 		return
 	if s == mine:
-		bodies[s].facing = yaw
-		bodies[s].tilt = pitch
-	var index = yard.target(bodies[s])
-	if index < 0:
-		if s == mine:
-			menu.toast("对准带编号的墙面，距离需在 32 米内")
+		a.facing = yaw
+		a.tilt = pitch
+	var dir = -Basis.from_euler(Vector3(a.tilt,a.facing,0),EULER_ORDER_YXZ).z
+	var p = a.position + Vector3.UP*1.52
+	var v = dir*15.2+Vector3.UP*4.8
+	shot_number += 1
+	a.grenades -= 1
+	a.reloading = 0.
+	burst_times[s] = elapsed
+	if not offline:
+		_throw_fx.rpc(round_id,shot_number,s,p,v)
+	_throw_fx(round_id,shot_number,s,p,v)
+
+
+@rpc("authority","call_remote","reliable")
+func _throw_fx(num:int, uid:int, slot:int, p:Vector3, v:Vector3):
+	if not yard or mode!=PLAY or num!=round_id:
+		return
+	bodies[slot].toss = .61
+	yard.launch(uid,slot,p,v)
+	if slot==mine:
+		fx.cue("cloth",-6.)
+		fx.cue("latch",-9.,1.25)
+
+
+func explode(uid,slot,p):
+	if not is_host() or not yard or rules.finished:
+		return
+	var hits = yard.affected(p)
+	if not offline:
+		_blast.rpc(round_id,uid,p,hits)
+	_blast(round_id,uid,p,hits)
+	for a in bodies.values():
+		if a.side==bodies[slot].side or a.down>0. or a.protect>0.:
+			continue
+		var centre = a.position+Vector3.UP
+		var factor = clampf(1.-p.distance_to(centre)/6.,0.,1.)
+		if factor>0. and rules.clear(p,centre):
+			rules.apply_hit(bodies[slot],a,126.*factor)
+			action_event(-1,p,centre,a.slot)
+
+
+@rpc("authority","call_remote","reliable")
+func _blast(num:int,uid:int,p:Vector3,hits:PackedInt32Array):
+	if not yard or mode!=PLAY or num!=round_id or not yard.finish_throw(uid,p):
+		return
+	for id in hits:
+		if id >= 1000:
+			yard.destroy_prop(id-1000)
+		else:
+			yard.fracture(id)
+	if is_host() and hits.size()>0:
+		rules.bots.setup(self)
+	fx.cue("burst",-1.,randf_range(.86,1.03),p)
+	viewkick = maxf(viewkick,clampf(1.-p.distance_to(cam.position)/22.,0.,1.)*3.)
+
+
+func break_prop(index):
+	if not is_host() or not yard:
 		return
 	if not offline:
-		_breach.rpc(round_id,index,s,elapsed)
-	_breach(round_id,index,s,elapsed)
+		_break_fx.rpc(round_id,index)
+	_break_fx(round_id,index)
 
 
-@rpc("authority", "call_remote", "reliable")
-func _breach(num: int, index: int, slot: int, when: float):
-	if not yard or mode!=PLAY or num!=round_id or not yard.fracture(index):
-		return
-	burst_times[slot] = when
-	if is_host():
+@rpc("authority","call_remote","reliable")
+func _break_fx(num:int,id:int):
+	if yard and mode==PLAY and num==round_id and yard.destroy_prop(id) and is_host() and yard.props[id].kind!="glass":
 		rules.bots.setup(self)
-	var p = yard.panels[index].body.position
-	fx.cue("burst",-3.,randf_range(.91,1.05),p)
-	viewkick = maxf(viewkick,clampf(1.-p.distance_to(cam.position)/28.,0.,1.))
 
 
 func _unhandled_input(e):
@@ -758,10 +894,22 @@ func _unhandled_input(e):
 		match e.keycode:
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_0, KEY_W, KEY_A, KEY_S, KEY_D:
 				if mode == PLAY and exploring and not menu.overlay.visible:
+					if e.keycode not in [KEY_A,KEY_D,KEY_W,KEY_S]:
+						close_exhibit()
 					viewpoint = {KEY_1: 1, KEY_2: 2, KEY_3: 3, KEY_4: 4, KEY_5: 5, KEY_6: 6, KEY_7: 7}.get(e.keycode, 0)
 					if viewpoint == 0:
 						cam.keep_aspect = Camera3D.KEEP_HEIGHT
 						cam.fov = 70.
+			KEY_8, KEY_9, KEY_E:
+				if mode == PLAY and exploring and not menu.overlay.visible:
+					if e.keycode==KEY_E and interior:
+						close_exhibit()
+					elif e.keycode==KEY_E:
+						exhibit(nearest_exhibit())
+					else:
+						exhibit(0 if e.keycode==KEY_8 else (interior.room+1 if interior else 1))
+			KEY_V:
+				request_swap()
 			KEY_G:
 				request_burst()
 			KEY_F:
@@ -809,8 +957,12 @@ func _unhandled_input(e):
 		var k = (
 			look_sensitivity * (.61 if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) else 1.)
 		)
+		if yard and bodies[mine].weapon==2 and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+			k *= .43
 		yaw -= e.screen_relative.x * k
 		pitch = clampf(pitch - e.screen_relative.y * k, -1.39, 1.39)
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		request_swap()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		trigger_buffer = .105
@@ -857,7 +1009,7 @@ func local_wish():
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _input_frame(num: int, wish: Vector3, jumps: int, orientation: Vector2, press: bool, helping: bool):
+func _input_frame(num: int, wish: Vector3, jumps: int, orientation: Vector2, press: bool, helping: bool, focus: bool):
 	if (
 		not is_host()
 		or mode != PLAY
@@ -875,6 +1027,7 @@ func _input_frame(num: int, wish: Vector3, jumps: int, orientation: Vector2, pre
 	a.facing = wrapf(orientation.x, -PI, PI)
 	a.tilt = clampf(orientation.y, -1.39, 1.39)
 	a.pressing = press
+	a.focus = focus
 	if battle:
 		rules.units[a.slot].helping = helping
 	if jumps > a.last_jump:
@@ -907,6 +1060,12 @@ func _state(num: int, clock: float, items: Array, status: Array):
 		a.rounds = q[11]
 		a.reserve = q[12]
 		a.reloading = q[13]
+		if yard:
+			a.select_model(int(q[14]) & 3)
+			a.grenades = int(q[14]) >> 2
+			a.stowed = q[15]
+			a.spare = q[16]
+			a.primary = a.Gear.ROLE[rules.units[s].role] if battle else 0
 		if s == mine:
 			a.correction = a.target_pos - a.position
 		else:
@@ -930,6 +1089,7 @@ func _physics_process(dt):
 		me.active_input = local_wish()
 		me.facing = yaw
 		me.tilt = pitch
+		me.focus = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not map_open and not menu.overlay.visible
 		me.pressing = (
 			elapsed >= 0
 			and not menu.overlay.visible
@@ -945,13 +1105,18 @@ func _physics_process(dt):
 			me.trigger_jump = true
 		if not is_host() and tick % 2 == 0:
 			_input_frame.rpc_id(
-				1, round_id, me.active_input, jump_id, Vector2(yaw, pitch), me.pressing, helping
+				1, round_id, me.active_input, jump_id, Vector2(yaw, pitch), me.pressing, helping, me.focus
 			)
 	if exploring:
 		me.simulate(me.active_input, me.trigger_jump, dt, false)
 		me.trigger_jump = false
 		return
 	var authority = is_host()
+	if yard and not rules.finished:
+		yard.update_throws(self,dt)
+		if not authority:
+			for a in bodies.values():
+				a.toss = maxf(0.,a.toss-dt)
 	if authority:
 		for s in bodies.size():
 			if (
@@ -996,7 +1161,8 @@ func _physics_process(dt):
 							a.cooldown,
 							a.tags,
 							a.captures,
-							a.protect, a.rounds, a.reserve, a.reloading
+							a.protect, a.rounds, a.reserve, a.reloading,
+							a.weapon | (a.grenades << 2), a.stowed, a.spare
 						]
 					)
 			else:
@@ -1060,11 +1226,16 @@ func _follow(dt):
 		and a.down <= 0
 		and a.reloading <= 0.
 	)
-	cam.fov = lerpf(cam.fov, (54. if equipped else 48.) if focused else 70. + sprint * 4., minf(1., dt * 14.))
+	focused = focused and a.toss<=0. and a.change<=0. and not map_open
+	var zoom = a.Gear.ZOOM[a.weapon] if yard else (54. if equipped else 48.)
+	cam.fov = lerpf(cam.fov, zoom if focused else 70. + sprint * 4., minf(1., dt * 14.))
 	cam.position = a.position + Vector3.UP * (1.63 + sin(time_in_motion * 2.) * .014 * walk)
 	cam.rotation = Vector3(pitch + .009 * viewkick, yaw, .006 * walk * sin(time_in_motion))
 	if not exploring:
 		fx.update(dt, focused)
+		if yard and fx.live:
+			cam.rotation.x += fx.hand.recoil.x
+			cam.rotation.y += fx.hand.recoil.y
 	viewkick = maxf(viewkick - dt * 5.1, 0.)
 	flash = maxf(flash - dt * 2.3, 0.)
 

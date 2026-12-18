@@ -27,9 +27,22 @@ var pressing = false
 var cooldown = 0.
 var down = 0.
 var protect = 0.
-const CAPACITY = 30
-const RELOAD_TIME = 2.42
-var rounds := CAPACITY
+const Gear = preload("res://scripts/loadout.gd")
+var depot_kit = false
+var primary = 0
+var weapon = 0
+var stowed = 15
+var spare = 60
+var grenades = 0
+var change = 0.
+var toss = 0.
+var heat = 0.
+var trigger_held = false
+var focus = false
+var held_id = 0
+var CAPACITY = 30
+var RELOAD_TIME = 2.42
+var rounds: int = CAPACITY
 var reserve := 120
 var reloading := 0.
 var health = 100.
@@ -39,6 +52,46 @@ var captures = 0
 var tags = 0
 var scoped = false
 var phase = 0.
+
+
+func select_model(id):
+	weapon = id
+	CAPACITY = Gear.MAGS[id]
+	RELOAD_TIME = Gear.LOAD[id]
+
+
+func deploy_gear(role):
+	depot_kit = true
+	primary = Gear.ROLE[role]
+	select_model(primary)
+	rounds = CAPACITY
+	reserve = Gear.POOL[weapon]
+	stowed = Gear.MAGS[Gear.SIDE]
+	spare = Gear.POOL[Gear.SIDE]
+	grenades = 2
+	change = 0.
+	heat = 0.
+	toss = 0.
+	cooldown = 0.
+	reloading = 0.
+	trigger_held = false
+
+
+func swap_weapon():
+	if not depot_kit or down > 0 or change > 0. or toss > 0. or cooldown > .13:
+		return
+	var old_rounds = rounds
+	var old_reserve = reserve
+	select_model(primary if weapon == Gear.SIDE else Gear.SIDE)
+	rounds = stowed
+	reserve = spare
+	stowed = old_rounds
+	spare = old_reserve
+	reloading = 0.
+	heat = 0.
+	change = .34
+	cooldown = maxf(cooldown, change)
+	pressing = false
 
 
 func use_vanguard():
@@ -129,17 +182,10 @@ func build(s: int, mine: bool, kit := 0, armed := false):
 		model.visible = false
 		return
 	if armed:
-		held = preload("res://equipment/HK416.glb").instantiate()
+		held = Gear.make(0,true)
 		add_child(held)
 		held.rotation.y = PI
 		held.scale = Vector3.ONE*.411
-		var table = held.get_node("AnimationPlayer")
-		table.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		table.play("Scene")
-		table.seek(2.04,true)
-		for part in held.find_children("*","MeshInstance3D",true,false):
-			if part.name=="Object_51":
-				part.hide()
 	if kit == 0:
 		use_varsity()
 		return
@@ -217,13 +263,25 @@ func animate(dt):
 	player.advance(dt)
 	pose = move_toward(pose, 1.0 if cooldown > .04 or pressing else 0., dt * 7.)
 	if held:
-		held.visible = model.visible
+		if held_id != weapon:
+			held.queue_free()
+			held = Gear.make(weapon,true)
+			add_child(held)
+			held_id = weapon
+			held.scale = Vector3.ONE * [.411, .01, .01, 1.][weapon]
+		held.visible = model.visible and toss < .26
 		var dip = sin(PI*reloading/RELOAD_TIME)
 		held.position = Vector3(.019,1.361-.074*dip,-.125)
+		held.position += [Vector3.ZERO,Vector3(.1,-.14,-.22),Vector3(.1,-.13,-.28),Vector3(.071,-.063,-.008)][weapon]
 		held.rotation = Vector3(.135+dip*.42-clampf(tilt,-.57,.52),PI,.11*dip)
-		if not stock:
+		if not stock and weapon == 0:
 			align_arm("L",Vector3(.241,-.247,-.298),1.)
 			align_arm("R",Vector3(.155,-.088,-.86),-1.)
+		elif not stock:
+			for side_key in ["L","R"]:
+				var target = Vector3(.119,1.216,-.408) if side_key=="R" else Vector3(.071,1.216,-.606 if weapon!=3 else -.434)
+				var local = held.transform.affine_inverse()*target
+				align_arm(side_key,Vector3(-local.x,local.y,-local.z),1. if side_key=="L" else -1.)
 	if stock:
 		var neck = bones.find_bone("mixamorig_Head")
 		var gaze_stock = Quaternion(Vector3.RIGHT, clampf(tilt,-.55,.55))

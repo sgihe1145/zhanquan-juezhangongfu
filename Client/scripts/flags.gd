@@ -71,6 +71,8 @@ func reset_player(s):
 	a.health = 100.
 	a.rounds = a.CAPACITY
 	a.reserve = 120
+	if g.yard:
+		a.deploy_gear(units_role(s))
 	a.reloading = 0.
 	a.down = 0.
 	a.protect = 2.
@@ -80,6 +82,10 @@ func reset_player(s):
 	a.tilt = 0.
 	bots.reset(s)
 	g.snap(s, a.position)
+
+
+func units_role(s):
+	return g.rules.units[s].role if g.battle else 0
 
 
 func deployment(s):
@@ -154,6 +160,12 @@ func actors(dt):
 			continue
 		a.cooldown = maxf(a.cooldown - dt, 0.)
 		a.since_hit += dt
+		if g.yard:
+			a.change = maxf(0.,a.change-dt)
+			a.toss = maxf(0.,a.toss-dt)
+			a.heat = maxf(0.,a.heat-dt*2.2)
+			if not a.pressing:
+				a.trigger_held = false
 		a.protect = maxf(a.protect - dt, 0.)
 		if a.reloading>0.:
 			a.reloading = maxf(0.,a.reloading-dt)
@@ -183,7 +195,7 @@ func clear(p, q):
 func begin_reload(a):
 	if not g.equipped or finished or g.elapsed<0. or a.down>0. or a.reloading>0.:
 		return
-	if a.rounds<a.CAPACITY and a.reserve>0:
+	if a.rounds<a.CAPACITY and a.reserve>0 and a.change<=0. and a.toss<=0.:
 		a.reloading = a.RELOAD_TIME
 
 
@@ -196,7 +208,9 @@ func knock_time():
 
 
 func attempt(a):
-	if a.reloading>0. or a.down>0.:
+	if a.reloading>0. or a.down>0. or a.change>0. or a.toss>0.:
+		return
+	if g.yard and a.weapon >= 2 and a.trigger_held and not g.is_bot(a.slot):
 		return
 	if g.equipped:
 		if a.rounds<=0:
@@ -208,7 +222,18 @@ func attempt(a):
 	a.protect = 0.
 	var dir = -Basis.from_euler(Vector3(a.tilt, a.facing, 0), EULER_ORDER_YXZ).z
 	var source = a.position + Vector3.UP * 1.63
-	var end = source + dir * (RANGE if g.equipped else 1.85)
+	var limit = RANGE if g.equipped else 1.85
+	if g.yard:
+		limit = a.Gear.LIMIT[a.weapon]
+		a.trigger_held = true
+		if not automated:
+			a.cooldown = a.Gear.BEAT[a.weapon]
+			var spread = (.003 + a.heat*.018 + .0016*a.velocity.length()) * (.18 if a.focus else 1.)
+			dir = (dir + Vector3(randf_range(-spread,spread),randf_range(-spread,spread),randf_range(-spread,spread))).normalized()
+			a.heat = minf(1., a.heat + .34)
+		else:
+			a.cooldown = maxf(a.cooldown,a.Gear.BEAT[a.weapon])
+	var end = source + dir * limit
 	var hit = g.get_world_3d().direct_space_state.intersect_ray(
 		PhysicsRayQueryParameters3D.create(source, end, 1)
 	)
@@ -231,16 +256,27 @@ func attempt(a):
 		end = point
 		range_left = along
 	if target:
-		target.health = maxf(0, target.health - ((34 if automated else 50) if g.equipped else 100))
-		target.since_hit = 0
-		credited(a,target)
-		if target.health <= 0:
-			a.tags += 1
-			lose(target.slot)
-			target.down = knock_time()
-			target.velocity = Vector3.ZERO
-			target.active_input = Vector3.ZERO
-			target.pressing = false
+		var amount = (34 if automated else 50) if g.equipped else 100
+		if g.yard:
+			amount = a.Gear.POWER[a.weapon] * (.72 if automated else 1.)
+		apply_hit(a,target,amount)
+	elif g.yard and hit and hit.collider.has_meta("fragile"):
+		g.break_prop(hit.collider.get_meta("fragile"))
 	if g.equipped and a.rounds==0:
 		begin_reload(a)
 	g.action_event(a.slot, source, end, target.slot if target else -1)
+
+
+func apply_hit(a,target,amount):
+	if target.down > 0 or target.protect > 0 or a.side == target.side:
+		return
+	target.health = maxf(0, target.health - amount)
+	target.since_hit = 0
+	credited(a,target)
+	if target.health <= 0:
+		a.tags += 1
+		lose(target.slot)
+		target.down = knock_time()
+		target.velocity = Vector3.ZERO
+		target.active_input = Vector3.ZERO
+		target.pressing = false

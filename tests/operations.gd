@@ -80,7 +80,7 @@ func run():
 	a.reserve = 50
 	r.use_kit(ally)
 	r.supply()
-	check(a.reserve == 80 and r.units[2].supplies == 1, "ammo station")
+	check(a.reserve == 86 and r.units[2].supplies == 1, "ammo station")
 	r.units[2].kit = 0.
 	g.order("help")
 	check(
@@ -89,7 +89,7 @@ func run():
 	)
 	r.bot_action(ally, {"seek": -1, "stuck": 0})
 	check(r.units[2].kit > 0., "bot places its crate")
-	a.reserve = 120
+	a.reserve = 144
 	r.requests()
 	check(r.units[0].request == 0 and r.units[2].respond == -1, "fulfilled request expires")
 	g.elapsed += 10.

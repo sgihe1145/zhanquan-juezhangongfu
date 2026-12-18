@@ -13,6 +13,16 @@ func fractureDelaunayRectangle(size: Vector2, fracture_number : int, min_discard
 	var rectangle_polygon := PackedVector2Array([-half, Vector2(half.x,-half.y), half, Vector2(-half.x, half.y)])
 	var source_global_trans := Transform2D.IDENTITY
 	var points = getRandomPointsInRectangle(Rect2(-half, size), fracture_number)
+	# Sample the edges too. Otherwise the Delaunay hull has full-panel slivers.
+	for axis in [0,1]:
+		var other = 1 - axis
+		var cuts = maxi(2,ceili(size[axis]/.63))
+		for limb in [-1.,1.]:
+			for k in range(1,cuts):
+				var pt = Vector2.ZERO
+				pt[axis] = size[axis]*((k+_rng.randf_range(-.24,.24))/cuts-.5)
+				pt[other] = limb*half[other]
+				points.append(pt)
 	var triangulation : Dictionary = triangulatePolygonDelaunay(points + rectangle_polygon, true, true)
 
 	var fracture_info : Array = []

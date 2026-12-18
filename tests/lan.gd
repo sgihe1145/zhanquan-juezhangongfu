@@ -19,6 +19,8 @@ var saw_pickup = false
 var saw_point = false
 var saw_bot = false
 var saw_breach = false
+var saw_swap = false
+var swap_sent = false
 var burst_sent = false
 var loaded = false
 var reloading = false
@@ -60,7 +62,7 @@ func check():
 		max_people == 5
 		and saw_pickup
 		and saw_point
-		and saw_breach and loaded and reloading
+		and saw_breach and loaded and reloading and saw_swap
 		and (saw_bot or slot == 4)
 		and moved > 2.
 		and max_alt > .65
@@ -82,7 +84,7 @@ func check():
 		others_height,
 		" dropped=",
 		dropped,
-		" breaches=",saw_breach," reload=",loaded,
+		" swap=",saw_swap," breaches=",saw_breach," reload=",loaded,
 		" status=",
 		ok
 	)
@@ -114,7 +116,7 @@ func _process(_dt):
 			g.room_action()
 	if g.mode == g.PLAY:
 		var player = g.bodies[g.mine]
-		if slot==0 and not requested and g.elapsed>.09:
+		if slot==0 and not requested and g.elapsed>.79:
 			requested=true
 			g.rules.attempt(g.bodies[1])
 		if slot!=0 and g.mine==1 and player.rounds==29 and not requested:
@@ -128,6 +130,10 @@ func _process(_dt):
 		if not burst_sent and g.mine in [0,1] and g.elapsed>.03:
 			burst_sent = true
 			g.request_burst()
+		if g.mine==2 and not swap_sent and g.elapsed>.32:
+			swap_sent=true
+			g.request_swap()
+		saw_swap=saw_swap or (g.bodies[2].weapon==3 and g.bodies[2].rounds==15)
 		if g.yard and g.yard.broken.has(7) and g.yard.broken.has(14):
 			saw_breach = true
 		if not began:
@@ -162,7 +168,7 @@ func _process(_dt):
 			saw_point = true
 		if g.human_slots.size() == 4 and g.bodies.size() == 6 and g.is_bot(5):
 			saw_bot = true
-		if slot == 4 and g.elapsed > 3.4:
+		if slot == 4 and g.elapsed > 3.8:
 			check()
 		elif slot == 0 and g.elapsed > 4.6 and saw_bot:
 			dropped = true

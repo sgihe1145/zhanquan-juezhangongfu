@@ -128,7 +128,9 @@ func run():
 	a.tilt = 0.
 	b.position = Vector3(0, 0, -2)
 	r.attempt(a)
-	test(b.health == 50 and b.down == 0, "initial hit")
+	test(b.health == 66 and b.down == 0, "initial hit")
+	r.attempt(a)
+	test(b.health == 32 and b.down == 0, "second rifle hit")
 	r.attempt(a)
 	test(b.health == 0 and b.down == 4 and a.tags == 1, "tag")
 	r.reset_player(1)

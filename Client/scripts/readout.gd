@@ -55,6 +55,8 @@ func _draw():
 		return
 	var r = game.rules
 	var m = game.bodies[game.mine]
+	if game.yard:
+		m.Gear.optics(self,game,m)
 	var show_controls = not game.yard or not game.fx.live or (game.fx.hand.inspect_left<=0. and game.fx.hand.ads<.1 and m.reloading<=0.)
 	var t = m.side
 	var c = size * .5
@@ -136,9 +138,9 @@ func _draw():
 		block(60 + 23 * j, h - 63, 20, 7, cool if j * 10 < m.health else Color("48545e"))
 	block(w - 280, h - 118, 243, 82, INK)
 	if game.yard:
-		text_at("HK416 A7",Vector2(w-214,h-92),17,WHITE,true)
+		text_at(m.Gear.LABEL[m.weapon],Vector2(w-214,h-92),17,WHITE,true)
 		text_at("%02d / %03d" % [m.rounds,m.reserve],Vector2(w-99,h-92),20,cool,true)
-		var hint = "F  检视       R  换弹"
+		var hint = "V 切枪     G 手榴弹 ×%d" % m.grenades
 		if m.reloading>0.:
 			hint = "换弹中      %.1f 秒" % m.reloading
 		elif m.rounds==0:
@@ -146,7 +148,7 @@ func _draw():
 		text_at(hint,Vector2(w-159,h-60),16)
 		if game.elapsed < 12. and show_controls:
 			block(x-121,h-136,242,36,INK)
-			text_at("G   测试编号墙面爆破",Vector2(x,h-118),16,AMBER)
+			text_at("V   切换主副武器   G   投掷",Vector2(x,h-118),16,AMBER)
 	else:
 		text_at("近身触碰",Vector2(w-202,h-90),19)
 		text_at("左键",Vector2(w-80,h-90),15,cool)

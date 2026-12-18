@@ -57,18 +57,196 @@ func solid(pos, size, finish, angle := 0.):
 	return wall
 
 
-func panel(i, pos, angle):
+const Blast = preload("res://scripts/blast.gd")
+const BALL = preload("res://equipment/Frag.glb")
+var props = []
+var falling = []
+var soot = []
+var throws = {}
+var frame = []
+var gates = {}
+
+
+func register(body,kind,half,extra=null):
+	var id = props.size()
+	props.append({"body":body, "kind":kind, "half":half,"extra":extra, "gone":false})
+	body.set_meta("fragile",id)
+	return id
+
+
+func launch(uid,slot,p,v):
+	var model = null
+	if live:
+		model = BALL.instantiate()
+		add_child(model)
+		model.position = p
+		model.scale = Vector3.ONE*.012
+	throws[uid] = {"slot":slot,"p":p,"v":v,"life":1.72,"model":model}
+
+
+func update_throws(g,dt):
+	var space = get_world_3d().direct_space_state
+	for uid in throws.keys():
+		var a = throws[uid]
+		a.life -= dt
+		if a.life<=0. and g.is_host():
+			g.explode(uid,a.slot,a.p)
+			continue
+		a.v.y -= 16.*dt
+		var b = a.p+a.v*dt
+		var hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(a.p,b,1))
+		if hit:
+			b = hit.position+hit.normal*.054
+			if hit.collider.has_meta("fragile") and props[hit.collider.get_meta("fragile")].kind=="glass":
+				if g.is_host():
+					g.break_prop(hit.collider.get_meta("fragile"))
+				b = hit.position-hit.normal*.14
+				a.v *= .77
+			else:
+				if live and a.v.length()>2.2:
+					g.fx.cue("latch",-8.,1.4,b)
+				a.v = a.v.bounce(hit.normal)*.41
+				if a.v.length()<.65:
+					a.v = Vector3.ZERO
+		a.p = b
+		if live:
+			a.model.position = b
+			a.model.rotate_x(dt*minf(14.,a.v.length()))
+
+
+func finish_throw(uid,p):
+	if not throws.has(uid):
+		return false
+	if live:
+		throws[uid].model.queue_free()
+		var burst = Blast.new()
+		add_child(burst)
+		burst.position = p
+		burst.ignite()
+		# Short-lived visual residue on the yard floor, without changing its collision.
+		if p.y < 1.6:
+			var stain=MeshInstance3D.new()
+			stain.mesh=PlaneMesh.new()
+			stain.mesh.size=Vector2(6.4,5.57)
+			var mat=ShaderMaterial.new()
+			mat.shader=preload("res://surfaces/scorch.gdshader")
+			mat.set_shader_parameter("grain",Blast.texture())
+			stain.material_override=mat
+			stain.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(stain)
+			stain.position=Vector3(p.x,.007,p.z)
+			stain.rotation.y=randf_range(0.,TAU)
+			soot.append(stain)
+			if soot.size()>16:
+				soot.pop_front().queue_free()
+	throws.erase(uid)
+	return true
+
+
+func affected(p):
+	var ids = PackedInt32Array()
+	for k in panels.size():
+		if broken.has(k):
+			continue
+		var q = panels[k].body.to_local(p).abs()
+		if (q-Vector3(1.5,1.8,.12)).max(Vector3.ZERO).length()<3.42:
+			ids.append(k)
+	for k in props.size():
+		var obj = props[k]
+		if obj.gone:
+			continue
+		var q = obj.body.to_local(p).abs()
+		var reach = 5.8 if obj.kind=="glass" else 3.54
+		if (q-obj.half).max(Vector3.ZERO).length()<reach:
+			ids.append(1000+k)
+	return ids
+
+
+func destroy_prop(id):
+	if id<0 or id>=props.size() or props[id].gone:
+		return false
+	var o = props[id]
+	o.gone = true
+	var body = o.body
+	if o.kind=="hoop":
+		body.collision_layer = 0
+		falling.append({"hinge":body,"rate":.29,"angle":.0,"bounces":0})
+		return true
+	disable(body)
+	if live:
+		var thin = o.kind=="glass"
+		scatter(body.global_transform,Vector2(o.half.x,o.half.y)*2.,"window" if thin else "wood",id+530)
+		if thin:
+			get_parent().fx.cue("glass",-4.,randf_range(.86,1.14),body.position)
+		else:
+			dust(body.position)
+	return true
+
+
+func fixture(p,dir):
+	# The upright pivots as one unit. Only its foot stays anchored.
+	var root = StaticBody3D.new()
+	add_child(root)
+	root.position = p
+	root.rotation.y = dir
+	solid(p+Vector3.UP*.055,Vector3(.84,.11,.77),"stone")
+	var cs = CollisionShape3D.new()
+	cs.shape = BoxShape3D.new()
+	cs.shape.size = Vector3(.27,3.41,.25)
+	cs.position.y=1.75
+	root.add_child(cs)
+	var head = CollisionShape3D.new()
+	head.shape = BoxShape3D.new()
+	head.shape.size = Vector3(.125,1.14,1.8)
+	head.position=Vector3(1.35,3.44,0)
+	root.add_child(head)
+	register(root,"hoop",Vector3(.32,1.75,.35))
+	piece(root,Vector3(0,1.79,0),Vector3(.18,3.48,.18),"hoop")
+	piece(root,Vector3(.64,3.37,0),Vector3(1.34,.15,.14),"hoop")
+	if live:
+		for t in [-1,1]:
+			var brace = piece(root,Vector3(.655,3.05,.31*t),Vector3(.05,.05,1.7),"hoop")
+			brace.look_at(root.to_global(Vector3(1.35,3.45,.64*t)))
+		var board = get_parent().get_node("Campus/Exterior").find_child("Competition board 01",true,false)
+		if board:
+			var copy = board.duplicate()
+			root.add_child(copy)
+			copy.visible = true
+			copy.position = Vector3(1.35,3.05,0)
+		else:
+			piece(root,head.position,head.shape.size,"window")
+
+
+func swing(dt):
+	for b in falling.duplicate():
+		b.rate += dt*6.5*sin(b.angle+.12)
+		b.angle += dt*b.rate
+		if b.angle>1.54:
+			b.angle=1.54
+			b.rate *= -.216
+			if b.bounces==0 and live:
+				dust(b.hinge.position+b.hinge.basis.x*3.)
+				get_parent().fx.cue("latch",-1.,.49,b.hinge.position)
+			b.bounces+=1
+			if b.bounces>=3:
+				falling.erase(b)
+		b.hinge.rotation.z = b.angle
+
+
+func panel(i,pos,angle):
 	var finish = "brick" if i%2==0 else "chalk"
-	var wall = solid(pos+Vector3.UP*1.8,Vector3(3.,3.6,.24),finish,angle)
+	var wall = solid(pos+Vector3.UP*1.12,Vector3(3.,2.24,.24),finish,angle)
 	wall.set_meta("panel",panels.size())
-	panels.append({"body":wall,"building":i,"finish":finish})
-	piece(wall,Vector3(0,-1.6,0),Vector3(3.,.4,.31),"stone")
-	piece(wall,Vector3(0,-.88,0),Vector3(3.,.12,.258),"paint")
-	piece(wall,Vector3(-1.46,0,0),Vector3(.083,3.6,.29),"steel")
-	piece(wall,Vector3(0,1.15,.138),Vector3(2.52,.76,.07),"steel")
-	for k in 4:
-		piece(wall,Vector3((k-1.5)*.61,1.15,.18),Vector3(.568,.654,.03),"window")
-	piece(wall,Vector3(0,.746,.19),Vector3(2.61,.066,.18),"zinc")
+	var pane = solid(pos+Vector3.UP*2.852,Vector3(2.72,1.18,.043),"window",angle)
+	var id = register(pane,"glass",Vector3(1.36,.59,.022))
+	panels.append({"body":wall,"building":i,"finish":finish,"pane":id,"extent":Vector2(3,2.24)})
+	piece(wall,Vector3(0,-.92,0),Vector3(3.,.4,.31),"stone")
+	piece(wall,Vector3(0,-.23,0),Vector3(3.,.12,.258),"paint")
+	piece(wall,Vector3(0,2.4,0),Vector3(3.,.16,.26),"steel")
+	for j in [-1,1]:
+		piece(wall,Vector3(j*1.425,1.72,0),Vector3(.15,1.23,.26),"steel")
+		piece(wall,Vector3(j*.454,1.72,0),Vector3(.055,1.23,.08),"zinc")
+	piece(wall,Vector3(0,1.12,0),Vector3(2.95,.067,.35),"zinc")
 	if live:
 		var glyph = Label3D.new()
 		wall.add_child(glyph)
@@ -78,7 +256,31 @@ func panel(i, pos, angle):
 		glyph.pixel_size = .0048
 		glyph.modulate = Color("e7ddbc")
 		glyph.outline_size = 0
-		glyph.position = Vector3(0,-.135,.126)
+		glyph.position = Vector3(0,.47,.126)
+
+
+func fitout(centre,i):
+	for sign_x in [-1.,1.]:
+		for sign_z in [-1.,1.]:
+			var post = solid(centre+Vector3(sign_x*7.42,1.81,sign_z*4.46),Vector3(.32,3.62,.32),"steel")
+			frame.append(post)
+			piece(post,Vector3(0,-1.48,0),Vector3(.39,.66,.39),"paint")
+		piece(self,centre+Vector3(0,3.435,sign_x*4.28),Vector3(15.,.28,.16),"steel")
+	for j in [-1.,0.,1.]:
+		piece(self,centre+Vector3(j*5.1,3.47,0),Vector3(.155,.26,9.),"steel")
+		piece(self,centre+Vector3(j*5.1,3.31,0),Vector3(.37,.06,9.),"zinc")
+		piece(self,centre+Vector3(j*5.1,3.24,0),Vector3(.24,.082,2.3),"lamp")
+	var flip = 1. if i%2 else -1.
+	for k in [-1.,1.]:
+		var partition = solid(centre+Vector3(3.9*flip,1.49,k*2.79),Vector3(3.16,2.98,.13),"chalk",PI*.5)
+		register(partition,"partition",Vector3(1.58,1.49,.065))
+		piece(partition,Vector3(0,-1.41,0),Vector3(3.16,.16,.15),"steel")
+		var desk = solid(centre+Vector3(5.89*flip,.8,2.73*k),Vector3(2.03,.089,.88),"wood")
+		register(desk,"desk",Vector3(1.015,.045,.44))
+		for l in [-1.,1.]:
+			piece(desk,Vector3(l*.914,-.42,0),Vector3(.086,.77,.743),"steel")
+		piece(desk,Vector3(0,.082,0),Vector3(.54,.065,.336),"paper")
+		piece(desk,Vector3(-.77,.188,.1),Vector3(.19,.284,.25),"paint")
 
 
 func building(i, centre):
@@ -91,6 +293,7 @@ func building(i, centre):
 			panel(i,centre+Vector3(side*7.5,0,j*3),side*PI*.5)
 	var roof = solid(centre+Vector3.UP*3.75,Vector3(15.66,.31,9.78),"steel")
 	roofs.append(roof)
+	fitout(centre,i)
 	damage.append(0)
 	for side in [-1,1]:
 		piece(roof,Vector3(0,.17,side*4.88),Vector3(15.74,.18,.11),"zinc")
@@ -100,7 +303,7 @@ func building(i, centre):
 			piece(roof,Vector3(side*4.,.26+.103*j,2.3),Vector3(1.74,.056,.074),"steel")
 
 
-func setup():
+func palette():
 	live = DisplayServer.get_name() != "headless"
 	if live:
 		material("ground","world/asphalt_02","d9dadd",.19)
@@ -110,7 +313,20 @@ func setup():
 		material("steel","surfaces/rusty_painted_metal","595954",.47,true)
 		material("zinc","world/dirty_concrete","c9cece",.27,true)
 		material("paint","world/rough_plaster_03","f4a842")
-		material("window","","405768",1.,true)
+		material("window","","8eafc57a",1.,true)
+		finishes.window.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		finishes.window.roughness=.14
+		material("wood","world/bark_brown_02","c09973",.3)
+		material("lamp","","fff2d1")
+		finishes.lamp.emission_enabled=true
+		finishes.lamp.emission=Color("fff5df")
+		finishes.lamp.emission_energy_multiplier=2.1
+		material("paper","","cdcac1")
+		material("hoop","","356b57",1.,true)
+
+
+func setup():
+	palette()
 	solid(Vector3(-6,-.16,-44),Vector3(132,.32,235),"ground")
 	for sign_x in [-1,1]:
 		solid(Vector3(-6+sign_x*57,1.8,-44),Vector3(.3,3.6,221),"stone")
@@ -119,6 +335,8 @@ func setup():
 			piece(self,Vector3(-5+sign_x*25,.003,-146+j*8),Vector3(.14,.008,4),"paint")
 	for i in CENTRES.size():
 		building(i,CENTRES[i])
+	fixture(Vector3(-4.,0.,6.),0.)
+	fixture(Vector3(-15.,0.,-106.),PI)
 	for base in [Vector3(13,0,7),Vector3(-23,0,-104)]:
 		for d in [-1,1]:
 			piece(self,base+Vector3(3*d,.003,0),Vector3(.12,.008,6.1),"paint")
@@ -143,25 +361,10 @@ func fracture(index: int):
 	broken[index] = true
 	damage[i] += 1
 	disable(p.body)
+	destroy_prop(p.pane)
 	if live:
-		scatter(p.body.global_transform,Vector2(3,3.6),p.finish,index,false)
-		var light = OmniLight3D.new()
-		add_child(light)
-		light.position = p.body.position
-		light.omni_range = 8.
-		light.light_energy = 22.
-		light.light_color = Color("ffd798")
-		var tween = create_tween()
-		tween.tween_property(light,"light_energy",0.,.24)
-		tween.tween_callback(light.queue_free)
-		dust(light.position)
-	if damage[i] == 3:
-		var roof = roofs[i]
-		disable(roof)
-		if live:
-			var tr = roof.global_transform * Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3.ZERO)
-			scatter(tr,Vector2(15.66,9.78),"steel",300+i,true)
-			dust(roof.position)
+		scatter(p.body.global_transform,p.extent,p.finish,index)
+		dust(p.body.position)
 	return true
 
 
@@ -173,7 +376,7 @@ func disable(body):
 func dust(pos):
 	var puff = CPUParticles3D.new()
 	puff.one_shot = true
-	puff.amount = 42
+	puff.amount = 32
 	puff.lifetime = 1.52
 	puff.explosiveness = .96
 	puff.direction = Vector3.UP
@@ -193,7 +396,7 @@ func dust(pos):
 	falloff.fill_from = Vector2(.5,.5)
 	falloff.fill_to = Vector2(.98,.5)
 	falloff.gradient = Gradient.new()
-	falloff.gradient.colors = PackedColorArray([Color("d6beaab0"),Color("978e8000")])
+	falloff.gradient.colors = PackedColorArray([Color("d6beaa5a"),Color("978e8000")])
 	mat.albedo_texture = falloff
 	puff.color_ramp = Gradient.new()
 	puff.color_ramp.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0)])
@@ -207,9 +410,9 @@ func dust(pos):
 	puff.restart()
 
 
-func scatter(tr: Transform3D, size: Vector2, finish: String, index: int, roof: bool):
+func scatter(tr: Transform3D, size: Vector2, finish: String, index: int):
 	var cutter = CUT.new(9083 + index)
-	var fragments = cutter.fractureDelaunayRectangle(size,27 if roof else 15,.002)
+	var fragments = cutter.fractureDelaunayRectangle(size,17 if finish=="window" else 24,.004)
 	for shard in fragments:
 		var st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -219,7 +422,7 @@ func scatter(tr: Transform3D, size: Vector2, finish: String, index: int, roof: b
 		for j in [0,1,2, 5,4,3, 0,3,4, 0,4,1, 1,4,5, 1,5,2, 2,5,3, 2,3,0]:
 			var xy = tri[j%3]
 			st.set_uv(xy)
-			st.add_vertex(Vector3(xy.x,xy.y,.108 if j<3 else -.108))
+			st.add_vertex(Vector3(xy.x,xy.y,(.011 if finish=="window" else .108)*(1. if j<3 else -1.)))
 		st.generate_normals()
 		st.generate_tangents()
 		var part = MeshInstance3D.new()
@@ -228,33 +431,43 @@ func scatter(tr: Transform3D, size: Vector2, finish: String, index: int, roof: b
 		add_child(part)
 		var c = shard.centroid
 		part.transform = tr * Transform3D(Basis.IDENTITY,Vector3(c.x,c.y,0.))
-		var impulse = Vector3(randf_range(-1.,1.),randf_range(0.,2.8),randf_range(-4.8,4.8))
-		if roof:
-			impulse *= .22
-		debris.append([part,tr.basis*impulse,Vector3(randf(),randf(),randf())*(1.1 if roof else 6.),0.])
-	while debris.size()>240:
+		var glass = finish=="window"
+		var speed = (1.24 if glass else .98) * clampf(.42/sqrt(shard.area),.68,1.45)
+		var impulse = Vector3(c.x*.79+randf_range(-1.,1.),randf_range(.25,3.15),randf_range(-4.45,5.54))
+		var spin = Vector3(randf_range(-1.,1.),randf_range(-1.,1.),randf_range(-1.,1.))*7.
+		var level = randf_range(.014,.041) if glass else randf_range(.098,.18)
+		debris.append([part,tr.basis*impulse*speed,spin,0.,level,0,randf_range(6.,10.)])
+	while debris.size()>392:
 		debris.pop_front()[0].queue_free()
 
 
 func _process(dt):
+	if get_parent().offline and get_parent().menu.overlay and get_parent().menu.overlay.visible:
+		return
+	swing(dt)
 	for i in range(debris.size()-1,-1,-1):
 		var a = debris[i]
 		var m = a[0]
 		a[3] += dt
-		if a[3] >= 4.:
+		if a[3] >= a[6]:
 			m.queue_free()
 			debris.remove_at(i)
 			continue
-		if a[3] > 3.:
-			m.scale = Vector3.ONE*maxf(.001,4.-a[3])
-		if m.position.y > .117 or a[1].y > 0.:
-			a[1].y -= 14.*dt
-			m.position += a[1]*dt
-			m.rotation += a[2]*dt
-			if m.position.y <= .116:
-				m.position.y = .116
-				m.rotation = Vector3(PI*.5, m.rotation.y, 0.)
-				a[1] = Vector3.ZERO
+		if a[3] > a[6]-1.:
+			m.scale = Vector3.ONE*maxf(.001,a[6]-a[3])
+		if a[5] == 3:
+			continue
+		a[1].y -= 14.*dt
+		m.position += a[1]*dt
+		m.rotation += a[2]*dt
+		if m.position.y <= a[4]:
+			m.position.y = a[4]
+			a[5] += 1
+			a[1] *= Vector3(.56,-.25,.56)
+			a[2] *= .38
+			m.rotation = Vector3(PI*.5, m.rotation.y, 0.)
+			if a[1].y < .38:
+				a[5] = 3
 
 
 # Shipping lanes and overhead lifting frames, exclusive to the two sector modes.

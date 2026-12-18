@@ -190,8 +190,10 @@ func home(text := ""):
 		card(detail,23,50,304,3,CARD)
 		card(detail,23,50,304*(game.total_xp%2000)/2000.,3,TEAL)
 		label(detail,game.Operations.CLASSES[game.preference]+"   /   "+game.Operations.KITS[game.preference],23,61,315,43,23)
-		label(detail,["快速破墙，受伤后可包扎自己" if game.industrial else "使用急救绷带恢复自身生命","快速救起队友，部署医疗箱","部署弹药箱，为附近队友补给","用观察镜标记视野中的敌人"][game.preference],23,103,312,28,16,MUTE)
-		label(detail,"X  使用装备     Q  标记     M  地图",23,133,310,25,15,BRIGHT)
+		label(detail,["受伤后可使用急救绷带" if game.industrial else "使用急救绷带恢复自身生命","快速救起队友，部署医疗箱","部署弹药箱，为附近队友补给","用观察镜标记视野中的敌人"][game.preference],23,103,312,28,16,MUTE)
+		var gear = preload("res://scripts/loadout.gd")
+		var kit_id = gear.ROLE[game.preference]
+		label(detail,gear.KIND[kit_id]+"  "+gear.LABEL[kit_id]+"    /    XD 手枪" if game.industrial else "X  使用装备     Q  标记     M  地图",23,133,310,25,15,BRIGHT)
 		var side_name = ["蓝队","橙队"][game.preferred_side]
 		if game.operation==2:
 			side_name += " · 进攻" if game.preferred_side==0 else " · 防守"
@@ -319,7 +321,7 @@ func hud():
 	label(pop, "WASD 移动    Shift 疾跑    空格跳跃    鼠标转向", 35, 100, 550, 33, 18)
 	label(
 		pop,
-		"右键聚焦     F3 画质     F11 全屏" if game.exploring else ("左键射击　右键瞄准　F 检视　R 换弹" + ("　G 破墙" if game.yard else "") if game.equipped else "左键触碰对手    右键聚焦    Tab 记分板    F3 画质"),
+		"8 室内漫游     9 下一处     E 就近参观     0 回到室外" if game.exploring else ("左键射击　右键瞄准　F 检视　R 换弹" + ("　V 切枪　G 投掷" if game.yard else "") if game.equipped else "左键触碰对手    右键聚焦    Tab 记分板    F3 画质"),
 		35,
 		139,
 		550,

@@ -46,6 +46,7 @@ if __name__ == "__main__":
         temp = Path(folder)
         subprocess.run([engine, "--headless", "--path", str(project), "--import"], timeout=240, check=True)
         run(temp, "campus_modes", [""], "Campus checks passed", fixed=True)
+        run(temp, "rooms", [""], "Rooms passed", fixed=True)
         run(temp, "depot", [""], "Depot checks passed")
         run(temp, "terrace", [""], "Terrace checks passed", fixed=True)
         run(temp, "garden", [""], "Garden checks passed", fixed=True)

@@ -1,4 +1,4 @@
-NORTHLINE 0.8  /  工程说明
+NORTHLINE 0.9  /  工程说明
 
 用 Godot 4.7.2 标准版打开 Client/project.godot，等待首次导入，按 F5 启动 Main.tscn。引擎使用 Forward+。要导出，请安装对应版本的官方导出模板，在 Windows Desktop 或 Linux 预设中选择文件保存位置。请把 legal 目录随应用一起分发。
 工程内已有默认运行资产，生成模型和音效所需的工具只是用于再次编辑。
@@ -9,7 +9,7 @@ Tools/BuildMap.py 由 Blender 4.3.2 运行，默认把 District.glb 写入工程
 Tools/sound.py 使用 Python、NumPy 和 SciPy 合成环境声、脚步和电子反馈音。在 Tools 中执行即可重新生成。场景和模型均未嵌入视频或从视频截取的贴图。
 
 代码
-scripts/main.gd  管理房间、单人漫游、第一人称、输入、主机回合和角色同步。游戏协议为版本 8。服务器和客户端采用同一个移动模型，物理模拟 60 Hz，输入传输 30 Hz，房主发送状态 20 Hz。客户端对本地角色进行移动预测和位置修正，对其他角色插值显示。
+scripts/main.gd  管理房间、单人漫游、第一人称、输入、主机回合和角色同步。游戏协议为版本 9。服务器和客户端采用同一个移动模型，物理模拟 60 Hz，输入传输 30 Hz，房主发送状态 20 Hz。客户端对本地角色进行移动预测和位置修正，对其他角色插值显示。
 scripts/flags.gd  由房主处理生命值、退场与重返、夺旗判定、掉落、自动归位、结算。LIMIT 是目标分数，main.gd 中的 DURATION 是每局时长。修改规则时同步更新界面提示，所有参与者都需换成新版本。
 scripts/bots.gd  使用 Godot AStarGrid2D、队员路径代价、分工和可见性检查。人机同样受到碰撞、生命值和持旗规则约束。人机偶尔可能在窄处停顿。
 scripts/runner.gd  共用运动模型和三种外观。scripts/effects.gd 负责第一人称装备、队旗动画、音效和操作反馈。scripts/interface.gd 负责菜单与大厅。scripts/readout.gd 负责局内目标、比分与生命值显示。
@@ -19,6 +19,11 @@ scripts/runner.gd  共用运动模型和三种外观。scripts/effects.gd 负责
 python tests/verify.py
 
 检查包括首页和漫游按键、弹药与入场、持旗条件、三分结算、人机自动对局以及一名房主和四个客户端的回环联机。联机测试在跑跳后用房主端直接设置角色位置来验证拾旗和得分状态复制。全人机测试单独验证实际移动和寻路。测试无法测量多台电脑之间的真实网络延迟。
+
+0.9 室内样景与仓库更新
+scripts/tour_spaces.gd 独立创建室内场景，进入时保存外景位置，退出时回收。tests/rooms.gd 逐个加载检查地板和通行状态。室内漫游与其他地图物理对象分开。
+scripts/loadout.gd 管理模型映射、手感和弹量。仓库由房主判定换枪、手榴弹和破坏，按回合号和事件序号过滤旧消息。scripts/yard.gd 负责固定框架、分块碰撞、篮架转轴和碎屑回弹。scripts/blast.gd 与 surfaces/plume.gdshader 绘制火光及尘烟。玻璃声由 Tools/glass_audio.py 生成。第三人称手指贴合、投掷动作与球架触地均为近似。
+Tools/ScreenTest.gd 为离线特效样片搭建虚构艺术学校布景，调用仓库的碎片与爆炸代码。无玩家或战斗输入。该布景仅供录制，不在游戏菜单中。从 Client 目录运行 godot --fixed-fps 24 --script ../Tools/ScreenTest.gd -- 输出文件夹，需提前创建文件夹。加 preview 可快速检查两个机位。样片的推镜、桌椅晃动、变速和混音独立于游戏。用 python Tools/ScreenSound.py mix.wav 生成 48 kHz 立体声轨。成片 1280 × 720，每秒 24 帧。
 
 0.8 校门与绿地
 Tools/BuildMap.py 中的 Garden、Garden entrance、Path lighting 和 Boundary coping 四组包含这次修改。校门花纹按远景近似绘制。台阶使用斜碰撞面，台地内角使用三个重叠的矩形组成五边形，保持边缘外的地面可走。tests/garden.gd 检查地表高度和连续行走。由于房主和本地预测需要相同地形，联机协议改为 8。按 6 看校门，按 7 看林荫草坪。Blender 对应镜头在第 301 和 351 帧。
@@ -40,7 +45,7 @@ tests/terrace.gd 直接使用角色胶囊体检查沿台阶上行、从两杆之
 
 0.4 补充
 Tools/Library 中三个 CC BY 4.0 模型的原作者和修改内容见 Credits.txt。Tools/board.py 在 Blender 中从 25201.glb 提取轻量篮板组件，Tools/BuildMap.py 将同一网格放置十次。Tools/student.py 将运动员和夹克组合到一副新骨架，生成游戏用 Varsity.glb、可编辑 .blend 和 FBX。Tools/runner.py 生成冬装。可选先锋外观只随可玩程序分发。希望本地导入时先查看 Client/legal/Library.txt，再使用 python Tools/get_character.py。缺少先锋时会跳过该选项。
-Client/vendor/fracture.gd 取自 SoloByte 的矩形碎裂代码，改用中心对齐与叉积计算面积。scripts/yard.gd 挤出三维棱柱，使用局部重力、落地和寿命处理，最多 240 块同时显示。房主验证视角、距离、冷却和回合，再可靠广播墙板编号，各端用相同规则决定屋顶状态。碎屑轨迹无需逐帧同步。真实支撑力求解、持久碎石堆尚未实现。Tools/depot_fbx.py 仅构建 UE 测试壳体。
+Client/vendor/fracture.gd 取自 SoloByte 的矩形碎裂代码，改用中心对齐与叉积计算面积。scripts/yard.gd 挤出三维棱柱，使用局部重力、落地和寿命处理，最多 392 块同时显示。房主验证视角、距离、冷却和回合，再可靠广播墙板编号，各端保留固定屋顶及梁柱。碎屑轨迹无需逐帧同步。真实支撑力求解、持久碎石堆尚未实现。Tools/depot_fbx.py 仅构建 UE 测试壳体。
 Client/vendor/snapshots.gd 将 NovemberDev 的 Godot 旧版快照队列改为每个远端角色独立缓存。20 Hz 接收、100 ms 渲染缓冲，按时间比例插值并跨越角度边界。丢弃乱序包，跳过重新入场时的过场插值。许可证与对应的 GitHub 版本链接见 Client/legal。协议 4 与旧版不兼容。
 tests/depot.gd 验证墙体碰撞、重复消息、寻路、碎片面积、屋顶状态、还原与插值。tests/lan.gd 在同一台机器上模拟一名房主和四名客户端，两端先后请求破墙，五端均须持有两处缺口才算通过。
 

@@ -439,12 +439,12 @@ func instruments():
 	block(x - 151, h - 172, 302, 148, INK)
 	block(x - 151, h - 172, 4, 148, own)
 	text_at(r.CLASSES[u.role], Vector2(x - 109, h - 146), 18, own)
-	text_at("HK416 A7", Vector2(x - 22, h - 146), 16, WHITE, true)
+	text_at(m.Gear.LABEL[m.weapon], Vector2(x - 22, h - 146), 16, WHITE, true)
 	text_at("%02d / %03d" % [m.rounds, m.reserve], Vector2(x + 85, h - 146), 21, WHITE, true)
 	block(x - 128, h - 117, 206, 6, Color("455766"))
 	block(x - 128, h - 117, 206 * m.health * .01, 6, own)
 	text_at("+ %d" % ceili(m.health), Vector2(x + 106, h - 115), 16, WHITE, true)
-	var sec = maxf(0., r.breach_delay(m.slot) - game.elapsed + game.burst_times.get(m.slot, -60.))
+
 	text_at(
 		"X  " + r.KITS[u.role] + ("   %ds" % ceili(u.kit) if u.kit > 0 else ""),
 		Vector2(x - 61, h - 83),
@@ -452,12 +452,12 @@ func instruments():
 		MUTED if u.kit > 0 else WHITE
 	)
 	text_at(
-		("G  破墙" + ("  %ds" % ceili(sec) if sec > 0 else "")) if game.yard else "E  救援",
+		("G  手榴弹 ×%d" % m.grenades) if game.yard else "E  救援",
 		Vector2(x + 81, h - 83),
 		16,
-		MUTED if sec > 0 else WHITE
+		MUTED if game.yard and m.grenades == 0 else WHITE
 	)
-	text_at("F 检视    R 换弹    Q 标记    H 求援", Vector2(x, h - 49), 15, MUTED)
+	text_at("V 切枪   F 检视   R 换弹   Q 标记" if game.yard else "F 检视    R 换弹    Q 标记    H 求援", Vector2(x, h - 49), 15, MUTED)
 	for i in game.feed.size():
 		var msg = game.feed[i]
 		text_at(msg.message, Vector2(w - 200, 49 + 28 * i), 15, SIDES[msg.actor % 2])
@@ -520,6 +520,8 @@ func _draw():
 	team = r.squad(m.slot)
 	own = SIDES[m.side]
 	center = size * .5
+	if game.yard:
+		m.Gear.optics(self,game,m)
 	mid = center.x
 	var seconds = ceili(clampf(r.LENGTH - game.elapsed, 0., r.LENGTH))
 	clock_text = "加时" if r.overtime else "%02d:%02d" % [seconds / 60, seconds % 60]

@@ -23,7 +23,7 @@ func setup(game):
 	# No output device is available when the engine falls back to the silent driver.
 	if AudioServer.get_driver_name() == "Dummy":
 		return
-	for k in ["step", "pave", "report", "latch", "cloth", "notice", "absorb", "burst", "district"]:
+	for k in ["step", "pave", "report", "latch", "cloth", "notice", "absorb", "burst", "glass", "district"]:
 		sound[k] = load("res://art/" + k + ".wav")
 	wind = AudioStreamPlayer.new()
 	wind.stream = sound.district
@@ -185,9 +185,9 @@ func action(s, origin, point, hit):
 		return
 	if s == g.mine:
 		hand.fired()
-		cue("report",-6.,randf_range(.95,1.05))
+		cue("report",-6.,randf_range(.95,1.05)*g.bodies[s].Gear.SOUND[g.bodies[s].weapon])
 	else:
-		cue("report",-7.,randf_range(.93,1.07),origin)
+		cue("report",-7.,randf_range(.93,1.07)*g.bodies[s].Gear.SOUND[g.bodies[s].weapon],origin)
 	if hit == g.mine:
 		cue("absorb",-8.)
 	if hit < 0 and point.distance_to(origin)<g.rules.RANGE-.1:

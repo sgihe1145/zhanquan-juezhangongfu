@@ -41,20 +41,34 @@ func run():
 	g.rules.attempt(player)
 	check(player.reloading>0. and player.rounds==0,"auto reload")
 	check(g.rules.bots.grid.is_point_solid(Vector2i(8,1)), "route blocked before breach")
+	player.reloading=0.
+	player.cooldown=0.
 	g.request_burst()
-	check(depot.broken.size()==1, "authoritative wall removed")
-	g._breach(g.round_id,idx,0,.6)
-	g._breach(g.round_id-1,idx+1,0,.7)
-	check(depot.damage[0]==1, "duplicate event and stale event ignored")
+	check(depot.throws.size()==1 and player.grenades==1, "throw has flight time")
+	g.request_burst()
+	check(depot.throws.size()==1, "cooldown")
+	var first=g.shot_number
+	for step in 106:
+		depot.update_throws(g,1./60.)
+	print("landed ",depot.broken)
+	check(depot.broken.has(idx) and depot.throws.is_empty(), "authoritative wall removed")
+	var count=depot.damage[0]
+	g._blast(g.round_id,first,Vector3.ZERO,PackedInt32Array([3]))
+	g._blast(g.round_id-1,first+1,Vector3.ZERO,PackedInt32Array([3]))
+	check(depot.damage[0]==count,"duplicate event and stale event ignored")
 	await physics_frame
 	await physics_frame
 	check(depot.target(player)!=idx, "sightline across same wall")
 	check(not g.rules.bots.grid.is_point_solid(Vector2i(8,1)), "new route available")
-	g.request_burst()
-	check(depot.broken.size()==1, "cooldown")
-	for id in [4,6]:
-		g._breach(g.round_id,id,0,1.)
-	check(depot.roofs[0].collision_layer==0 and depot.roofs[1].collision_layer==1, "independent structure collapse")
+	for id in range(12):
+		depot.fracture(id)
+	check(depot.roofs[0].collision_layer==1 and depot.frame[0].collision_layer==1 and depot.damage[0]==12, "roof and frame preserved")
+	check(depot.destroy_prop(depot.panels[15].pane) and not depot.broken.has(15), "pane without wall")
+	var hoop=depot.props.size()-1
+	check(depot.destroy_prop(hoop) and not depot.destroy_prop(hoop),"single release per hoop")
+	for n in 230:
+		depot.swing(1./60.)
+	check(depot.falling.is_empty() and depot.props[hoop].body.rotation.z>1.52,"hoop settled")
 	var shards = preload("res://vendor/fracture.gd").new(800).fractureDelaunayRectangle(Vector2(3.,3.6),15,0.)
 	var total = 0.
 	for s in shards:

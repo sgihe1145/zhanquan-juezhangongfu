@@ -132,10 +132,6 @@ func knock_time():
 	return DOWN
 
 
-func breach_delay(s):
-	return 6. if units[s].role == 0 else 20.
-
-
 func credited(a, b):
 	var u = units[b.slot]
 	u.damage[a.slot] = g.elapsed
@@ -178,6 +174,8 @@ func command(s, action, value):
 		u.pending = value
 		if g.elapsed < 0.:
 			u.role = value
+			if g.yard:
+				a.deploy_gear(value)
 		if g.human_slots.has(s):
 			g.people[g.human_slots[s]].role = value
 		return
@@ -191,7 +189,7 @@ func command(s, action, value):
 			u.withdrew = true
 		return
 	if action == "help":
-		if g.elapsed >= u.request_until - 4. and (a.health < 100. or a.reserve < 120):
+		if g.elapsed >= u.request_until - 4. and (a.health < 100. or a.reserve < a.Gear.POOL[a.weapon]):
 			u.request = 1 if a.health < 100. else 2
 			u.request_until = g.elapsed + 12.
 			g.dispatch(s, g.player_name(s) + ("   需要医疗" if u.request == 1 else "   需要弹药"), a.side)
@@ -284,8 +282,8 @@ func supply():
 				continue
 			if cache.role == 1 and a.health < 100.:
 				a.health = minf(100., a.health + 4.)
-			elif cache.role == 2 and a.reserve < 120 and g.elapsed - u.resupplied > 2.:
-				a.reserve = mini(a.reserve + 30, 120)
+			elif cache.role == 2 and a.reserve < a.Gear.POOL[a.weapon] and g.elapsed - u.resupplied > 2.:
+				a.reserve = mini(a.reserve + a.CAPACITY, a.Gear.POOL[a.weapon])
 			else:
 				continue
 			var record = "resupplied" if cache.role == 2 else "treated"
@@ -544,7 +542,7 @@ func requests():
 			a.down > 0.
 			or g.elapsed >= u.request_until
 			or (u.request == 1 and a.health >= 100.)
-			or (u.request == 2 and a.reserve >= 120)
+			or (u.request == 2 and a.reserve >= a.Gear.POOL[a.weapon])
 		):
 			u.request = 0
 			continue
@@ -626,7 +624,7 @@ func bot_action(a, plan):
 			use_kit(a)
 		elif u.role in [1, 2] and a.position.distance_to(NODES[u.bot_goal]) < 9.:
 			use_kit(a)
-	if a.rounds < 8 and plan.seek < 0:
+	if a.rounds < mini(8, a.CAPACITY) and plan.seek < 0:
 		begin_reload(a)
 	if g.yard and u.role == 0 and plan.stuck > 0 and g.tick % 30 == a.slot and g.elapsed >= 0.:
 		g._try_burst(a.slot)
@@ -654,6 +652,10 @@ func pack_actors(rows):
 		bytes[offset + 25] = q[11]
 		bytes[offset + 26] = q[12]
 		bytes.encode_u16(offset + 27, ceili(q[13] * 100.))
+		if q.size() > 14:
+			bytes[offset + 29] = q[14]
+			bytes[offset + 30] = q[15]
+			bytes[offset + 31] = q[16]
 	return bytes
 
 
@@ -681,7 +683,7 @@ func unpack_actors(bytes):
 				bytes[offset + 24] * .01,
 				bytes[offset + 25],
 				bytes[offset + 26],
-				bytes.decode_u16(offset + 27) * .01
+				bytes.decode_u16(offset + 27) * .01, bytes[offset+29], bytes[offset+30], bytes[offset+31]
 			]
 		)
 	return rows
