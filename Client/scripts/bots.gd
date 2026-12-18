@@ -8,13 +8,18 @@ var rng = RandomNumberGenerator.new()
 
 func setup(game):
 	g = game
+	plans.clear()
+	grid.clear()
 	grid.region = Rect2i(-64, -154, 116, 221)
 	grid.cell_size = Vector2.ONE
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
-	for ob in g.get_node("Campus").find_children("*", "CollisionShape3D", true, false):
+	var zone = g.yard if g.yard else g.get_node("Campus")
+	for ob in zone.find_children("*", "CollisionShape3D", true, false):
+		if ob.get_parent().collision_layer == 0:
+			continue
 		var size = ob.shape.size
 		if ob.global_position.y + size.y * .5 < .08 or ob.global_position.y - size.y * .5 > 1.78:
 			continue
@@ -148,7 +153,7 @@ func think(a, dt):
 			if b.down > 0 or b.protect > 0 or b.side == a.side:
 				continue
 			var dist = here.distance_to(b.position)
-			if dist > 34.0:
+			if dist > (34. if g.yard else 2.4):
 				continue
 			if r.carrying(b.slot):
 				dist *= .32

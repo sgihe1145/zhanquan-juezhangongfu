@@ -149,7 +149,7 @@ func mark(p, x, y):
 func footer():
 	var p = card(ui, view_size.x - 347, view_size.y - 92, 300, 53, Color("0a121bcf"), 1)
 	card(p, 0, 0, 4, 53, BRIGHT, 0)
-	label(p, "01   /   旧城校区     ·     冬日", 18, 0, 267, 53, 17, PAPER)
+	label(p, "02   /   货运仓库     ·     可破坏" if game.industrial else "01   /   旧城校区     ·     冬日", 18, 0, 267, 53, 17, PAPER)
 
 
 func home(text := ""):
@@ -172,8 +172,9 @@ func home(text := ""):
 	mark(panel, 0, 0)
 	label(panel, "逆风夺旗", 0, 54, 465, 114, 76)
 	label(panel, "第一人称    /    3 对 3    /    人机补位", 3, 170, 445, 42, 20, BRIGHT)
-	label(panel, "夺取对方队旗，带回己方基地。", 3, 229, 445, 33, 19)
-	label(panel, "己方旗须在基地。先得 3 分或在 5 分钟内领先。", 3, 264, 479, 30, 17, MUTE)
+	button(panel, "地图   " + ("货运仓库" if game.industrial else "旧城校区") + "   ›", 3, 216, 221, 45, game.cycle_map)
+	button(panel, "外观   " + ["运动服","先锋","冬装"][game.kit] + "   ›", 234, 216, 191, 45, game.cycle_kit)
+	label(panel, "HK416 A7   ·   F 检视    R 换弹    G 爆破测试" if game.industrial else "徒手夺旗，近身触碰对手。先得 3 分或限时领先。", 3, 264, 479, 30, 17, MUTE)
 	card(panel, 3, 321, 422, 1, Color("c9d8e567"), 0)
 	label(panel, "玩家昵称", 3, 340, 382, 35, 16, MUTE)
 	nick = field(panel, 3, 384, 422, game.nickname, "输入昵称", 10)
@@ -295,7 +296,7 @@ func hud():
 	label(pop, "WASD 移动    Shift 疾跑    空格跳跃    鼠标转向", 35, 100, 550, 33, 18)
 	label(
 		pop,
-		"右键聚焦     F3 画质     F11 全屏" if game.exploring else "左键标记对手    右键聚焦    Tab 记分板    F3 画质",
+		"右键聚焦     F3 画质     F11 全屏" if game.exploring else ("左键射击　右键瞄准　F 检视　R 换弹　G 爆破测试" if game.yard else "左键触碰对手    右键聚焦    Tab 记分板    F3 画质"),
 		35,
 		139,
 		550,
@@ -304,7 +305,7 @@ func hud():
 	)
 	label(
 		pop,
-		"按 1、2 看实拍机位，3 看篮球场，0 返回漫游。" if game.exploring else "靠近队旗自动拾取。夺旗得分需要己方旗在基地。",
+		"1、2 实拍机位　3 球场　4 篮架　0 返回漫游" if game.exploring else "靠近队旗自动拾取。夺旗得分需要己方旗在基地。",
 		35,
 		184,
 		545,
@@ -331,7 +332,7 @@ func update_hud_roster():
 		n.queue_free()
 	rows.clear()
 	label(roster, "队伍与战绩", 32, 18, 270, 58, 25)
-	label(roster, "标记          夺旗", 445, 20, 196, 56, 17, MUTE)
+	label(roster, "得手          夺旗", 445, 20, 196, 56, 17, MUTE)
 	for s in 6:
 		var y = 91 + (s % 2) * 182 + (s >> 1) * 55
 		var r = card(roster, 25, y, 620, 49, CARD, 2)

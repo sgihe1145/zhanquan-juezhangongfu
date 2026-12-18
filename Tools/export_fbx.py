@@ -18,6 +18,7 @@ mats=json.loads(Path(__file__).with_name('materials.json').read_text())
 for name in sorted(set(k[0] for k in mats.values())):
  for end in ['diff','nor_gl']:
   path=world/(name+'_'+end+'.jpg')
+  if not path.exists():path=root/'Client'/'surfaces'/path.name
   shutil.copy2(path,tex/path.name)
 manifest=dict(geometry=[],finishes=mats)
 for j,obj in enumerate(list(scene.objects)):

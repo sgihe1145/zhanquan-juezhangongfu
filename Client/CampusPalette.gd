@@ -3,7 +3,7 @@ const SKY = preload("res://world/sky.hdr")
 const FINISH = preload("res://world/surface.gdshader")
 const SETS = {
 	"Sport": ["rubberized_track", 1.38, .282, 3.92, .55, .57, 7],
-	"Brick": ["painted_worn_brick", 1.47, .616, 2.12, .78, .67, 2],
+	"Brick": ["painted_brick", 1.72, .594, 1.31, .75, .84, 2],
 	"Curtain": ["rough_plaster_03", 1.25, .511, 1.75, .35, .11, 3],
 	"Track": ["rubberized_track", 1.94, .282, 5.6, .59, .78, 1],
 	"Asphalt": ["asphalt_02", 3.25, .352, 2.51, .76, .68, 0],
@@ -32,6 +32,14 @@ func _ready():
 		var mat = ShaderMaterial.new()
 		mat.shader = FINISH
 		var base_path = "res://world/" + info[0]
+		if key == "Brick":
+			base_path = "res://surfaces/painted_brick"
+		mat.set_shader_parameter("layer", 1 if key == "Brick" else (2 if key == "Curtain" else 0))
+		mat.set_shader_parameter("defects",preload("res://surfaces/peeling_painted_wall_diff.jpg"))
+		mat.set_shader_parameter("damage",preload("res://surfaces/rusty_painted_metal_diff.jpg"))
+		mat.set_shader_parameter("rough_tex",preload("res://surfaces/painted_brick_rough.jpg"))
+		mat.set_shader_parameter("reflected",preload("res://surfaces/WinterSky0.png"))
+		mat.set_shader_parameter("reflected_north",preload("res://surfaces/WinterSky1.png"))
 		mat.set_shader_parameter("base_tex", load(base_path + "_diff.jpg"))
 		mat.set_shader_parameter("micro", load(base_path + "_nor_gl.jpg"))
 		mat.set_shader_parameter("patina", preload("res://world/dirty_concrete_diff.jpg"))
@@ -42,7 +50,8 @@ func _ready():
 		materials[key] = mat
 	var plexi = StandardMaterial3D.new()
 	plexi.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	plexi.albedo_color = Color(.64,.81,.83,.125)
+	plexi.albedo_color = Color(.64,.81,.83,.195)
+	plexi.cull_mode = BaseMaterial3D.CULL_DISABLED
 	plexi.roughness = .095
 	plexi.metallic = .18
 	materials["Acrylic"] = plexi
@@ -69,11 +78,11 @@ func _ready():
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("d3ddea")
-	env.ambient_light_energy = .48
+	env.ambient_light_color = Color("d9e2ed")
+	env.ambient_light_energy = .514
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled = true
-	env.fog_density = .00215
+	env.fog_density = .00262
 	env.fog_light_color = Color("cbd6df")
 	env.fog_light_energy = .60
 	env.fog_sky_affect = .13
@@ -82,8 +91,8 @@ func _ready():
 	env.tonemap_exposure = .81
 	env.tonemap_white = 5.8
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.078
-	env.adjustment_saturation = .98
+	env.adjustment_contrast = 1.103
+	env.adjustment_saturation = .86
 	we.environment = env
 	add_child(we)
 	sun.rotation_degrees = Vector3(-33, -26, 0)
@@ -93,7 +102,7 @@ func _ready():
 	sun.directional_shadow_max_distance = 132.
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = .026
-	sun.shadow_normal_bias = .94
+	sun.shadow_normal_bias = .67
 	sun.shadow_blur = 1.8
 	add_child(sun)
 	quality(true)
@@ -102,10 +111,14 @@ func _ready():
 func quality(high):
 	var full = RenderingServer.get_current_rendering_method() == "forward_plus"
 	env.ssao_enabled = high and full
-	env.ssao_radius = 1.1
-	env.ssao_intensity = 2.7
+	env.ssao_radius = 1.58
+	env.ssao_intensity = 3.73
 	env.ssao_power = 1.74
 	env.ssao_light_affect = .37
+	env.ssil_enabled = high and full
+	env.ssil_radius = 3.12
+	env.ssil_intensity = .82
+	env.ssao_sharpness = .84
 	env.glow_enabled = high and full
 	env.glow_intensity = .28
 	env.glow_strength = .63

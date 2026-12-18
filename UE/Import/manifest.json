@@ -191,12 +191,11 @@
       "slots": [
         "Metal",
         "Stone",
-        "Acrylic",
         "Render",
         "Plain",
         "Track"
       ],
-      "triangles": 5784
+      "triangles": 3416
     },
     {
       "name": "NL_18_Three_courts",
@@ -204,12 +203,9 @@
         "Sport",
         "Track",
         "Metal",
-        "Stone",
-        "Acrylic",
-        "Render",
-        "Plain"
+        "Stone"
       ],
-      "triangles": 8846
+      "triangles": 5294
     },
     {
       "name": "NL_19_Activity_hall",
@@ -361,6 +357,119 @@
         "Stone"
       ],
       "triangles": 88636
+    },
+    {
+      "name": "NL_32_Courtyard_joinery",
+      "slots": [
+        "Stone",
+        "Metal",
+        "Pavers",
+        "Plain",
+        "Winter",
+        "Timber",
+        "Render"
+      ],
+      "triangles": 54766
+    },
+    {
+      "name": "NL_33_Competition_board_01",
+      "slots": [
+        "Acrylic",
+        "Render",
+        "Metal",
+        "Plain"
+      ],
+      "triangles": 20513
+    },
+    {
+      "name": "NL_34_Competition_board_02",
+      "slots": [
+        "Acrylic",
+        "Render",
+        "Metal",
+        "Plain"
+      ],
+      "triangles": 20513
+    },
+    {
+      "name": "NL_35_Competition_board_03",
+      "slots": [
+        "Acrylic",
+        "Render",
+        "Metal",
+        "Plain"
+      ],
+      "triangles": 20513
+    },
+    {
+      "name": "NL_36_Competition_board_04",
+      "slots": [
+        "Acrylic",
+        "Render",
+        "Metal",
+        "Plain"
+      ],
+      "triangles": 20513
+    },
+    {
+      "name": "NL_37_Competition_board_05",
+      "slots": [
+        "Acrylic",
+        "Render",
+        "Metal",
+        "Plain"
+      ],
+      "triangles": 20513
+    },
+    {
+      "name": "NL_38_Competition_board_06",
+      "slots": [
+        "Acrylic",
+        "Render",
+        "Metal",
+        "Plain"
+      ],
+      "triangles": 20513
+    },
+    {
+      "name": "NL_39_Competition_board_07",
+      "slots": [
+        "Acrylic",
+        "Render",
+        "Metal",
+        "Plain"
+      ],
+      "triangles": 20513
+    },
+    {
+      "name": "NL_40_Competition_board_08",
+      "slots": [
+        "Acrylic",
+        "Render",
+        "Metal",
+        "Plain"
+      ],
+      "triangles": 20513
+    },
+    {
+      "name": "NL_41_Competition_board_09",
+      "slots": [
+        "Acrylic",
+        "Render",
+        "Metal",
+        "Plain"
+      ],
+      "triangles": 20513
+    },
+    {
+      "name": "NL_42_Competition_board_10",
+      "slots": [
+        "Acrylic",
+        "Render",
+        "Metal",
+        "Plain"
+      ],
+      "triangles": 20513
     }
   ],
   "finishes": {
@@ -374,12 +483,12 @@
       7
     ],
     "Brick": [
-      "painted_worn_brick",
-      1.47,
-      0.616,
-      2.12,
-      0.78,
-      0.67,
+      "painted_brick",
+      1.72,
+      0.594,
+      1.31,
+      0.75,
+      0.84,
       2
     ],
     "Curtain": [

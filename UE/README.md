@@ -6,7 +6,7 @@
 
 1. 解压到可写目录，例如 D:\Projects\NorthlineUE。保留 Import、Content 和 Config 的相对位置。需要 UE 5.5.x 编辑器。可使用本机或远程工作站。Epic 启动器可取消示例内容、模板、调试符号和无关目标平台。默认使用 DX12、SM6、Lumen 和虚拟阴影贴图。
 2. 打开 Northline.uproject。启用工程声明的 Python Editor Script Plugin 和 Editor Scripting Utilities。工程没有 C++ 模块。脚本文件可直接在 Content/Python 下审阅。
-3. 编辑器启动后等待首次着色器编译和资产导入。脚本会从 Import 读取 32 份 FBX、18 张 JPG 和 manifest.json，在 /Game/Generated 下建立网格、材质与 WinterCourt 关卡。已有同名关卡时直接打开。进度与报错见 Output Log，搜索 Northline。
+3. 编辑器启动后等待首次着色器编译和资产导入。脚本会从 Import 读取 43 份 FBX、18 张 JPG 和 manifest.json，在 /Game/Generated 下建立网格、材质与 WinterCourt 关卡。已有同名关卡时直接打开。进度与报错见 Output Log，搜索 Northline。
 4. 编辑器视口内，按住鼠标右键配合 WASD、Q、E 自由移动。起点为室外。要查看不同天气，可调节 Winter 分组命名的太阳、天光、大气与高度雾。UE 天空使用实时大气模拟。Blender 与 Godot 的参照图采用全景天空，三端的曝光与着色会有差异。
 
 ## 排查和后续编辑
@@ -23,4 +23,14 @@
 
 ## 资源
 
-程序化建筑、树木、运动器材和外围街区使用同一版模型。纹理许可见 CREDITS.txt。没有附带原始视频、个人照片或 Epic 引擎文件。
+校园建筑、树木、球场器材和外围街区使用同一版网格。外部模型和纹理许可见 CREDITS.txt。没有附带原始视频、个人照片或 Epic 引擎文件。
+
+## 角色和仓库模块
+
+- Import/Characters 中的 Varsity 是成年运动员配校服风运动外套，Courier 是冬装角色。两份 FBX 各含 18 根骨骼和 Rest、Walk、Run、Air 四段动作。手动以 Skeletal Mesh 导入，第一份角色不指定现有 Skeleton。Varsity.glb 也包含原始服装及身体贴图，可用来提取纹理。队色和布纹由 Godot 着色器生成，UE 中需单独重建。FBX 的多动作导入可能需要在 Blender 按动作分别导出。
+- Import/Destruction/FreightDepot.fbx 是独立的仓库结构样件，含 12 块墙和 5 段屋顶。只用于独立测试关卡。传统 FBX 导入时关闭 Combine Meshes，开启 Transform Vertex to Absolute，导入后将各块放在共同原点。检查整体宽约 1566 cm。
+- UE5 自带 Chaos Destruction。在测试关卡选中这些模块，进入 Fracture 模式，创建 Geometry Collection。检查墙板分组、锚定及碰撞后再按需做局部细分和分组测试。开发联机时优先将可通行区域的结构状态交给服务器，细小碎屑只作客户端效果。
+- 交付中包含结构源网格。Geometry Collection、场景里的 Chaos 交互、角色蓝图及 UE 联机逻辑仍需在虚幻编辑器里完成。现有 Python 建图脚本只处理校园静态外景，不自动导入角色和仓库。
+- [Epic 官方 Chaos Destruction 说明](https://dev.epicgames.com/documentation/en-us/unreal-engine/destruction-overview)
+
+独立的 Import/Equipment/HK416.glb 附有双手、枪身与原始整段骨骼动画，供仓库演示使用。Godot 版在运行时切分动作。UE 如需使用，请在独立测试工程中通过 Interchange 手动导入，手臂与枪身的骨架需要同步播放。

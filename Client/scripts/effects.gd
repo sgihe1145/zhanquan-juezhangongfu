@@ -1,13 +1,13 @@
 extends Node3D
 const TEAM = preload("res://scripts/runner.gd").SIDES
-const ARM = preload("res://art/Relay.glb")
+const EQUIPMENT = preload("res://scripts/equipment.gd")
 const CLOTH = preload("res://art/flag.gdshader")
 const SILVER = Color("676e71")
 var g
 var hand
 var flags = []
 var live = false
-var ads = 0.
+
 var sound = {}
 var wind
 
@@ -17,45 +17,13 @@ func setup(game):
 	live = DisplayServer.get_name() != "headless"
 	if not live:
 		return
-	hand = ARM.instantiate()
+	hand = EQUIPMENT.new()
 	g.cam.add_child(hand)
-	hand.visible = false
-	hand.scale = Vector3.ONE * .37
-	for m in hand.find_children("*", "MeshInstance3D", true, false):
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for i in m.mesh.get_surface_count():
-			var original = m.mesh.surface_get_material(i)
-			var key = original.resource_name
-			if key in ["white", "teal", "panel", "screw"]:
-				continue
-			var cloth = key in ["canvas", "jacket", "textile", "strap", "grip", "rubber"]
-			var mat = ShaderMaterial.new()
-			mat.shader = preload("res://art/finish.gdshader")
-			mat.set_shader_parameter("fabric", cloth)
-			mat.set_shader_parameter("tint", original.albedo_color)
-			mat.set_shader_parameter("alloy", original.metallic)
-			mat.set_shader_parameter("rough", original.roughness)
-			mat.set_shader_parameter(
-				"grain",
-				(
-					preload("res://art/denim_fabric_diff.jpg")
-					if cloth
-					else preload("res://world/dirty_concrete_diff.jpg")
-				)
-			)
-			mat.set_shader_parameter(
-				"bump",
-				(
-					preload("res://art/brown_leather_nor_gl.jpg")
-					if key in ["grip", "rubber"]
-					else preload("res://art/denim_fabric_nor_gl.jpg")
-				)
-			)
-			m.set_surface_override_material(i, mat)
+	hand.setup(g)
 	# No output device is available when the engine falls back to the silent driver.
 	if AudioServer.get_driver_name() == "Dummy":
 		return
-	for k in ["step", "pave", "ping", "tag", "notice", "absorb", "district"]:
+	for k in ["step", "pave", "report", "latch", "cloth", "notice", "absorb", "burst", "district"]:
 		sound[k] = load("res://art/" + k + ".wav")
 	wind = AudioStreamPlayer.new()
 	wind.stream = sound.district
@@ -106,12 +74,12 @@ func step(p):
 func reset():
 	if not live:
 		return
-	hand.visible = false
+	hand.reset()
 	for item in get_children():
 		if item != wind:
 			item.queue_free()
 	flags.clear()
-	ads = 0.
+
 
 
 func mesh(parent, geom, p, col, lumen = 0.):
@@ -170,27 +138,14 @@ func start():
 		mat.set_shader_parameter("tone", TEAM[t])
 		cloth.material_override = mat
 		flags.append(mount)
-	hand.visible = true
+	hand.reset()
 
 
 func update(dt, focused):
 	if not live:
 		return
-	var a = g.bodies[g.mine]
 	var r = g.rules
-	hand.visible = not r.finished and a.down <= 0
-	ads = lerpf(ads, 1. if focused else 0., minf(dt * 12., 1.))
-	var sway = sin(g.time_in_motion) * g.walk
-	var bob = cos(g.time_in_motion * 2.) * g.walk
-	var lift = sin(Time.get_ticks_msec() * .0025)
-	var reach = Vector3(.246 + .016 * sway, -.245 + .01 * bob + .003 * lift, -.451)
-	reach.y -= .054 * g.sprint + .008 * a.velocity.y * .25
-	reach = reach.lerp(Vector3(.142, -.208, -.478), ads)
-	reach += Vector3(0, .014, .033) * g.viewkick
-	hand.position = reach * .37
-	hand.rotation = Vector3(
-		.18 + g.sprint * .18 - .14 * g.viewkick, .39 - ads * .19 + .045 * sway, .095 - .067 * sway
-	)
+	hand.update(dt,focused)
 	for t in 2:
 		var slot = r.holders[t]
 		var flag = flags[t]
@@ -204,30 +159,23 @@ func update(dt, focused):
 			flag.scale = Vector3.ONE if r.home(t) else Vector3.ONE * .78
 
 
-func beam(s, from, to, hit):
+func action(s, origin, point, hit):
 	if not live:
 		return
-	if s == g.mine:
-		from = g.cam.global_transform * Vector3(.14, -.14, -.52)
-		cue("ping", -9., randf_range(.94, 1.06))
+	if not g.yard:
 		if hit >= 0:
-			cue("tag", -11.)
-	else:
-		from.y -= .26
-		cue("ping", -10., 1., from)
-	if hit == g.mine:
-		cue("absorb", -7.)
-	var dist = from.distance_to(to)
-	if dist < .15:
+			cue("cloth",-6.,1.,origin)
 		return
-	var ray = tube(self, (from + to) * .5, .016, dist, TEAM[s % 2], 3.6)
-	ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ray.quaternion = Quaternion(Vector3.UP, (to - from).normalized())
-	var tw = ray.create_tween()
-	tw.tween_property(ray, "scale", Vector3(.04, 1, .04), .123)
-	tw.tween_callback(ray.queue_free)
-	var spark = mesh(self, SphereMesh.new(), to, TEAM[s % 2], 4.1)
-	spark.scale = Vector3.ONE * .13
-	var blink = spark.create_tween()
-	blink.tween_property(spark, "scale", Vector3.ONE * .01, .137)
-	blink.tween_callback(spark.queue_free)
+	if s == g.mine:
+		hand.fired()
+		cue("report",-6.,randf_range(.95,1.05))
+	else:
+		cue("report",-7.,randf_range(.93,1.07),origin)
+	if hit == g.mine:
+		cue("absorb",-8.)
+	if hit < 0 and point.distance_to(origin)<g.rules.RANGE-.1:
+		var chip = mesh(self,SphereMesh.new(),point,Color("b9aa90"))
+		chip.scale = Vector3.ONE*.085
+		var tw = chip.create_tween()
+		tw.tween_property(chip,"scale",Vector3.ONE*.002,.158)
+		tw.tween_callback(chip.queue_free)

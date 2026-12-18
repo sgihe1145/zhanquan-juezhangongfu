@@ -440,6 +440,7 @@ flag(-9,30.81,11.45)
 flag(1.45,97.4,11.2)
 for x in [-.07,2.97]:cyl(x,97.4,.65,.07,9.7,'ice')
 # Glazed competition boards. The side courts share a central upright.
+mounts=[]
 def rack(x,y,angles,portable=False):
  if portable:
   f=Face(x,y,angles[0])
@@ -458,26 +459,17 @@ def rack(x,y,angles,portable=False):
  for a in angles:
   s=Face(x,y,a)
   s.b(.89,0,3.3,1.84,.146,.107,'hoopgreen')
-  s.b(1.801,0,2.91,.018,1.79,1.04,'clear')
+  mounts.append([*s.pt(1.80,0,3.05),a])
+  s.b(1.752,0,3.026,.06,.135,.425,'hoopgreen')
   for t in [-1,1]:
-   s.b(1.80,t*.894,2.9,.065,.046,1.08,'hoopgreen')
-   s.b(1.8,0,3.425+t*.522,.062,1.812,.043,'hoopgreen')
-   pipe(s.pt(.04,t*.058,3.59),s.pt(1.78,t*.847,3.93),.024,'hoopgreen',6)
-   pipe(s.pt(.05,t*.057,3.59),s.pt(1.78,t*.847,2.95),.025,'hoopgreen',6)
-   pipe(s.pt(.04,0,2.68),s.pt(1.11,t*.05,3.32),.031,'hoopgreen',6)
-   s.b(1.817,t*.28,3.049,.01,.044,.47,'chalk')
-   s.b(1.817,0,3.28+t*.213,.01,.58,.045,'chalk')
-  s.b(1.895,0,3.011,.18,.144,.061,'red')
-  s.b(1.846,0,2.928,.053,.127,.116,'red')
-  xx,yy,_=s.pt(2.192,0,3.05)
-  def point(i,k):
-   t=i*pi/6+k*.216;r=.226-.022*k
-   return (xx+r*cos(t),yy+r*sin(t),3.05-k*.094)
-  for j in range(24):
-   pipe(point(j/2,0),point((j+1)/2,0),.014,'red',6,closed=False)
-  for j in range(12):
-   for i in range(4):
-    for v in (0,-1):pipe(point(j,i),point(j+v,i+1),.004,'net',3,closed=False)
+   for z,dz in [(3.89,.042),(2.934,-.042)]:
+    pipe(s.pt(.04,t*.058,3.53+dz),s.pt(1.767,t*.853,z),.021,'hoopgreen',9)
+    s.b(1.766,t*.857,z-.034,.039,.077,.083,'hoopgreen')
+    pipe(s.pt(1.74,t*.857,z),s.pt(1.813,t*.857,z),.016,'coping',8)
+   pipe(s.pt(.04,0,2.68),s.pt(1.11,t*.05,3.32),.031,'hoopgreen',9)
+   pipe(s.pt(.051,t*.066,2.637),s.pt(.084,t*.066,2.737),.044,'mint',8)
+   s.b(.029,t*.101,3.278,.203,.023,.307,'hoopgreen')
+   for z in [3.308,3.538]:pipe(s.pt(.006,t*.105,z),s.pt(.006,t*.131,z),.016,'coping',6)
 group('03 Athletics','Practice goals')
 rack(19,27.7,[0,pi])
 for j in (-1,1):
@@ -875,6 +867,94 @@ for ring,cnt in ((257,34),(382,53),(553,74)):
    for i in row(-.48,.48,7):
     box(x+i*w,y+side*d*.5,0,1.2,.55,h,c)
     box(x+side*w*.5,y+i*d,0,.55,1.2,h,c)
+# A thin trim strip, flashing and hardware catch raking light at eye level.
+group('07 Conservation','Courtyard joinery')
+detail_rng=random.Random(671)
+def service(s,half,h,kind=0):
+ g=detail_rng
+ # Two linked rainwater channels, stone thresholds, individual cast-iron gratings.
+ count=int(2*half/1.27)
+ s.b(0,.39,.024,half*2,.76,.039,'limestone')
+ s.b(0,.81,.022,half*2,.125,.037,'iron')
+ for i in range(count):
+  u=half*((i+.5)*2/count-1)
+  s.b(u,.385,.05,2*half/count-.009,.749,.019,g.choice(['coping','limestone','chalkrim','walk','walk']))
+  if i%4:
+   s.b(u,.817,.054,half*2/count-.009,.097,.012,'coping')
+  else:
+   for j in range(19):s.b(u+((j+.5)/19-.5)*2*half/count,.818,.059,.025,.128,.012,'slate')
+ # Cable conduit with periodic straps and covered boxes.
+ z=3.606 if kind==0 else h-.777
+ pipe(s.pt(-half,.074,z),s.pt(half,.074,z),.022,'coping',6)
+ for u in row(-half+.17,half-.17,round(half*1.16)):
+  s.b(u,.05,z-.051,.031,.108,.103,'bronze')
+ for sign in [-1,1]:
+  u=(half-.278)*sign
+  pipe(s.pt(u,.064,.43),s.pt(u,.064,z),.017,'iron',6)
+  s.b(u,.093,1.26,.263,.148,.367,'coping')
+  s.b(u,.17,1.277,.236,.011,.34,'limestone')
+  for j in range(5):s.b(u,.185,1.308+.019*j,.166,.015,.009,'base')
+  for j in range(5):
+   s.b(u,.074,.65+j*.59,.063,.094,.032,'bronze')
+ for u in row(-half+1.44,half-1.44,round(half/3.8)):
+  s.b(u,.204,.12,.628,.095,.223,'iron')
+  for j in range(5):s.b(u,.251,.138+j*.038,.578,.037,.014,'coping')
+ # Small dry leaves in irregular eddies along the pavement, away from the playing area.
+ for j in range(int(half*1.63)):
+  a=g.uniform(-half,half)
+  for i in range(g.randint(3,12)):
+   u=a+g.gauss(0,.32);v=.29+abs(g.gauss(0,.69));r=g.uniform(.032,.082);ang=g.uniform(-pi,pi)
+   vs=[]
+   for p,q,dz in [(-1,0,.005),(-.36,.38,.009),(.28,.57,.011),(1,0,.002),(.26,-.5,.016),(-.59,-.38,.004),(0,0,.001)]:
+    vs.append(s.pt(u+(p*cos(ang)+q*sin(ang))*r,v+(q*cos(ang)-p*sin(ang))*r,(.071 if v<.9 else .032)+dz+(j%6)*.0008))
+   poly(vs,[(6,(k+1)%6,k) for k in range(6)],g.choice(['soil','wood','bark','darkgold','bronze','buff','twig']))
+for f,hh,h,kind in [(Face(30.3,-31.3,0),19.22,7.3,0),(Face(36,-18.7,pi/2),7.2,7.22,1),(Face(36,2.66,pi/2),8.21,7.22,1),(Face(36,31.55,pi/2),13.3,7.22,1),(Face(31.45,-8.2,pi/2),2.55,9.55,1),(Face(-18.5,33,pi),22.35,11.4,1),(Face(-18.5,-30.6,0),22.35,11.4,1),(Face(-.4,71.8,pi/2),19.6,11.35,1),(Face(-41,30.5,-pi/2),22.4,11.4,1),(Face(-41,-30.5,-pi/2),22.4,11.4,1),(Face(33.5-7.5*cos(.345),123.5-7.5*sin(.345),.345+pi/2),26.91,5.23,1)]:
+ service(f,hh,h,kind)
+# Hinges, glazing, lock plate, kick strips and push bars on the three glazed doors.
+for f,w in [(Face(30.3,-31.3,0),3.83),(Face(33.5,14.49,pi/2),2.4),(Face(36,-2.1,pi/2),2.29),(Face(36,18.5,pi/2),2.29),(Face(36,38.5,pi/2),2.29)]:
+ f.b(0,.49,.025,w+.18,1.72,.071,'slate')
+ f.b(0,1.44,.055,w*.87,.915,.044,'iron')
+ for i in range(23):f.b(0,1.05+i*.036,.099,w*.84,.02,.004,'base')
+ for k in [-1,1]:
+  x=k*.25*w
+  for z in [.359,.69,1.791,1.965]:f.b(x,.871,z,.065,.03,.109,'coping')
+  f.b(k*w*.128,.874,.115,w*.218,.014,.194,'coping')
+  f.b(k*w*.128,.88,.814,w*.23,.012,.035,'ivory')
+  f.b(k*w*.128,.88,1.61,w*.23,.012,.035,'ivory')
+  for z in [1.016,1.394]:
+   pipe(f.pt(k*.12,.839,z),f.pt(k*.12,.989,z),.018,'iron')
+  pipe(f.pt(k*.12,.989,1.011),f.pt(k*.12,.989,1.4),.016,'coping')
+ f.b(.039,.889,1.196,.044,.032,.099,'base')
+ pipe(f.pt(.039,.891,1.191),f.pt(.039,.911,1.191),.01,'iron')
+# Deep jambs, individual glazing beads and operable vent details facing the courtyard.
+def tooling(f,u,z,w,h):
+ for t in (-1,1):
+  f.b(u+t*(w/2+.034),.085,z-.031,.047,.197,h+.098,'honey')
+  f.b(u+t*(w/2-.056),.085,z+.018,.012,.065,h-.045,'coping')
+  for dz in (.193,h-.265):
+   f.b(u+t*(w*.5-.028),.112,z+dz,.024,.041,.083,'iron')
+ f.b(u,.121,z-.056,w+.18,.231,.056,'coping')
+ f.b(u,.23,z-.068,w+.188,.032,.04,'base')
+ f.b(u,.062,z+h+.054,w+.21,.206,.107,'honey')
+ f.b(u,.111,z+.488*h,.087,.056,.023,'iron')
+for j,u in enumerate(row(-17.51,17.51,13)):
+ f=Face(30.3,-31.3,0)
+ tooling(f,u,4.212,1.144,2.25)
+ if j!=6:tooling(f,u,.918,1.12,2.238)
+for u in [-7.76,-4.35,-.94]:tooling(Face(36,9.5,pi/2),u,.73,1.98,4.79)
+# Snow guards on ridge, gabled vent and split metal roof seams.
+for j in range(74):
+ x=16.99+j*.357
+ pipe((x,-31.02,7.383),(x,-38.578,10.582),.014,'coping',5,closed=False)
+
+group('03 Athletics','Competition board')
+parts=json.loads((Path(__file__).parent/'Library'/'HeadAssembly.json').read_text())
+poly(*parts)
+for i in range(6):
+ a=pi*(i+.5)/3
+ x,y=.399+.232*cos(a),.232*sin(a)
+ pipe((x,y,-.006),(x,y,-.026),.0045,'red',7)
+ pipe((x-.009*sin(a),y+.009*cos(a),-.023),(x+.009*sin(a),y-.009*cos(a),-.023),.0045,'net',7)
 # Write packed glTF. One material per finish, planar UVs in metres. Normals are flat on the architectural surfaces.
 import struct
 from array import array
@@ -941,8 +1021,14 @@ for n,(vs,fs,ms) in meshes.items():
   index={'POSITION':vi,'NORMAL':acc(normals,N,'VEC3'),'COLOR_0':acc(cols,N,'VEC3'),'TEXCOORD_0':acc(uvs,N,'VEC2')}
   item['primitives'].append({'attributes':index,'indices':acc(indices,len(indices),'SCALAR',5125),'material':material(mat)})
   tris+=len(indices)//3
- G['nodes'].append({'name':n,'mesh':len(G['meshes'])})
- G['scenes'][0]['nodes'].append(len(G['meshes']))
+ if n=='Competition board':
+  assert len(mounts)==10
+  for idx,(x,y,z,angle) in enumerate(mounts):
+   G['scenes'][0]['nodes'].append(len(G['nodes']))
+   G['nodes'].append(dict(name=n+' %02d'%(idx+1),mesh=len(G['meshes']),translation=[x,z,-y],rotation=[0,sin(angle/2),0,cos(angle/2)]))
+ else:
+  G['scenes'][0]['nodes'].append(len(G['nodes']))
+  G['nodes'].append({'name':n,'mesh':len(G['meshes'])})
  G['meshes'].append(item)
 G['buffers']=[{'byteLength':len(binbuf)}]
 js=json.dumps(G,separators=(',',':')).encode()

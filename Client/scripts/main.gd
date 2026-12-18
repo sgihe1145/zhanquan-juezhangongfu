@@ -23,7 +23,12 @@ var closing = false
 const PORT = 29738
 const MAX_PLAYERS = 5
 const DURATION = 300.0
-const VERSION = 3
+const VERSION = 4
+var industrial := true
+var kit := 0
+var yard
+var burst_times := {}
+var snapshots := {}
 enum { HOME, CONNECTING, LOBBY, PLAY }
 var mode = HOME
 var offline = false
@@ -104,6 +109,15 @@ func _save():
 
 ## Keep the visual map and static collision when switching rooms or starting over.
 func _clear_bodies():
+	snapshots.clear()
+	burst_times.clear()
+	if yard:
+		remove_child(yard)
+		yard.queue_free()
+		yard = null
+		$Campus/Collision.collision_layer = 1
+		for ob in $Campus/Exterior.get_children():
+			ob.visible = true
 	viewpoint = 0
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	for a in bodies.values():
@@ -141,6 +155,18 @@ func leave(message := ""):
 	home(message)
 
 
+func cycle_map():
+	industrial = not industrial
+	menu.home()
+
+
+func cycle_kit():
+	kit = (kit+1)%3
+	if kit == 1 and not ResourceLoader.exists("res://licensed/Vanguard.glb"):
+		kit = 2
+	menu.home()
+
+
 func tour():
 	if mode == HOME:
 		exploring = true
@@ -154,7 +180,7 @@ func practice():
 	offline = true
 	people = {1: {"nick": nickname, "ready": true, "slot": 0}}
 	round_id += 1
-	_begin_run(round_id, people)
+	_begin_run(round_id, people, industrial and not exploring)
 
 
 func _local_ips() -> Array[String]:
@@ -278,12 +304,13 @@ func _refused(msg: String):
 func _broadcast():
 	for uid in people:
 		if uid != 1:
-			_sync_room.rpc_id(uid, people)
-	_sync_room(people)
+			_sync_room.rpc_id(uid, people, industrial)
+	_sync_room(people, industrial)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _sync_room(data: Dictionary):
+func _sync_room(data: Dictionary, depot: bool):
+	industrial = depot
 	var old = people
 	people = data
 	if mode == CONNECTING:
@@ -315,8 +342,8 @@ func room_action():
 		if not can_begin():
 			return
 		round_id += 1
-		_begin_run.rpc(round_id, people)
-		_begin_run(round_id, people)
+		_begin_run.rpc(round_id, people, industrial)
+		_begin_run(round_id, people, industrial and not exploring)
 	else:
 		_set_ready.rpc_id(1, not people[local_id()].ready)
 
@@ -358,7 +385,7 @@ func start_yaw(s: int):
 
 
 @rpc("authority", "call_remote", "reliable")
-func _begin_run(num: int, roster: Dictionary):
+func _begin_run(num: int, roster: Dictionary, depot := false):
 	if not roster.has(local_id()):
 		return
 	_clear_bodies()
@@ -378,11 +405,19 @@ func _begin_run(num: int, roster: Dictionary):
 	yaw = start_yaw(mine)
 	pitch = 0.
 	cam.fov = 70.
+	if depot:
+		$Campus/Collision.collision_layer = 0
+		for ob in $Campus/Exterior.get_children():
+			ob.visible = ob.name in ["City silhouette","Apartment district","Civic spire","Roads"]
+		yard = preload("res://scripts/yard.gd").new()
+		add_child(yard)
+		yard.setup()
 	for s in 1 if exploring else 6:
+		snapshots[s] = preload("res://vendor/snapshots.gd").new()
 		var a = Runner.new()
 		a.name = "Slot" + str(s)
 		add_child(a)
-		a.build(s, s == mine)
+		a.build(s, s == mine, kit, depot)
 		a.position = start_point(s)
 		a.rotation.y = start_yaw(s)
 		a.facing = a.rotation.y
@@ -470,7 +505,7 @@ func _manual_reset(s: int):
 	reset_time[s] = now
 	rules.lose(s)
 	bodies[s].down = 4.
-	bodies[s].shield = 0.
+	bodies[s].health = 0.
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -493,6 +528,7 @@ func _snap(num: int, s: int, p: Vector3):
 	var a = bodies[s]
 	a.position = p
 	a.target_pos = p
+	snapshots[s].snapshot_buffer.clear()
 	a.target_velocity = Vector3.ZERO
 	a.correction = Vector3.ZERO
 	a.velocity = Vector3.ZERO
@@ -515,34 +551,104 @@ func _announce(num: int, msg: String):
 		fx.cue("notice")
 
 
-func beam(s, origin, point, hit):
+func action_event(s, origin, point, hit):
 	if not offline:
-		_beam.rpc(round_id, s, origin, point, hit)
-	_beam(round_id, s, origin, point, hit)
+		_action_event.rpc(round_id, s, origin, point, hit)
+	_action_event(round_id, s, origin, point, hit)
 
 
 @rpc("authority", "call_remote", "unreliable", 3)
-func _beam(num: int, s: int, origin: Vector3, point: Vector3, hit: int):
+func _action_event(num: int, s: int, origin: Vector3, point: Vector3, hit: int):
 	if mode != PLAY or num != round_id:
 		return
 	if s == mine:
-		viewkick = 1.
+		viewkick = 1. if yard else 0.
 		if hit >= 0:
 			menu.hit_time = .21
 	if hit == mine:
 		flash = 1.
-	fx.beam(s, origin, point, hit)
+	fx.action(s, origin, point, hit)
+
+
+func request_reload():
+	if not yard or mode != PLAY or elapsed<0. or rules.finished:
+		return
+	if is_host():
+		rules.begin_reload(bodies[mine])
+	else:
+		_ask_reload.rpc_id(1,round_id)
+
+
+@rpc("any_peer","call_remote","reliable")
+func _ask_reload(num: int):
+	var id = multiplayer.get_remote_sender_id()
+	if is_host() and yard and mode==PLAY and num==round_id and people.has(id):
+		rules.begin_reload(bodies[people[id].slot])
+
+
+func request_burst():
+	if not yard or mode != PLAY or menu.overlay.visible or elapsed < 0. or rules.finished:
+		return
+	if is_host():
+		_try_burst(mine)
+	else:
+		_ask_burst.rpc_id(1, round_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _ask_burst(num: int):
+	var id = multiplayer.get_remote_sender_id()
+	if is_host() and mode == PLAY and num == round_id and people.has(id):
+		_try_burst(people[id].slot)
+
+
+func _try_burst(s: int):
+	if not yard or elapsed<0. or rules.finished or bodies[s].down>0.:
+		return
+	if elapsed - burst_times.get(s,-3.) < 2.:
+		return
+	if s == mine:
+		bodies[s].facing = yaw
+		bodies[s].tilt = pitch
+	var index = yard.target(bodies[s])
+	if index < 0:
+		if s == mine:
+			menu.toast("对准带编号的墙面，距离需在 32 米内")
+		return
+	if not offline:
+		_breach.rpc(round_id,index,s,elapsed)
+	_breach(round_id,index,s,elapsed)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _breach(num: int, index: int, slot: int, when: float):
+	if not yard or mode!=PLAY or num!=round_id or not yard.fracture(index):
+		return
+	burst_times[slot] = when
+	if is_host():
+		rules.bots.setup(self)
+	var p = yard.panels[index].body.position
+	fx.cue("burst",-3.,randf_range(.91,1.05),p)
+	viewkick = maxf(viewkick,clampf(1.-p.distance_to(cam.position)/28.,0.,1.))
 
 
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
-			KEY_1, KEY_2, KEY_3, KEY_0, KEY_W, KEY_A, KEY_S, KEY_D:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_0, KEY_W, KEY_A, KEY_S, KEY_D:
 				if mode == PLAY and exploring and not menu.overlay.visible:
-					viewpoint = {KEY_1: 1, KEY_2: 2, KEY_3: 3}.get(e.keycode, 0)
+					viewpoint = {KEY_1: 1, KEY_2: 2, KEY_3: 3, KEY_4: 4}.get(e.keycode, 0)
 					if viewpoint == 0:
 						cam.keep_aspect = Camera3D.KEEP_HEIGHT
 						cam.fov = 70.
+			KEY_G:
+				request_burst()
+			KEY_F:
+				if yard and fx.live:
+					fx.hand.inspect()
+			KEY_R:
+				if yard and not menu.overlay.visible:
+					request_reload()
 			KEY_F11:
 				var full = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 				DisplayServer.window_set_mode(
@@ -667,15 +773,20 @@ func _state(num: int, clock: float, items: Array, status: Array):
 		a.target_yaw = q[2]
 		a.tilt = q[3]
 		a.feet_down = q[4]
-		a.shield = q[5]
+		a.health = q[5]
 		a.down = q[6]
 		a.cooldown = q[7]
 		a.tags = q[8]
 		a.captures = q[9]
 		a.protect = q[10]
+		a.rounds = q[11]
+		a.reserve = q[12]
+		a.reloading = q[13]
 		if s == mine:
 			a.correction = a.target_pos - a.position
-		if a.target_pos.distance_to(a.position) > 2.4:
+		else:
+			snapshots[s].push(clock,q)
+		if s == mine and a.target_pos.distance_to(a.position) > 2.4:
 			a.position = a.target_pos
 			a.velocity = a.target_velocity
 			a.correction = Vector3.ZERO
@@ -750,12 +861,12 @@ func _physics_process(dt):
 							a.rotation.y,
 							a.tilt,
 							a.feet_down,
-							a.shield,
+							a.health,
 							a.down,
 							a.cooldown,
 							a.tags,
 							a.captures,
-							a.protect
+							a.protect, a.rounds, a.reserve, a.reloading
 						]
 					)
 			else:
@@ -764,9 +875,7 @@ func _physics_process(dt):
 					a.move_and_collide(adjust)
 				a.correction -= adjust
 		else:
-			a.position = a.position.lerp(a.target_pos, minf(1., dt * 18.))
-			a.rotation.y = lerp_angle(a.rotation.y, a.target_yaw, minf(1., dt * 18.))
-			a.velocity = a.target_velocity
+			snapshots[s].advance(a,dt)
 	if authority and not offline and tick % 3 == 0:
 		_state.rpc(round_id, elapsed, items, rules.contents())
 
@@ -781,6 +890,10 @@ func _follow(dt):
 				cam.look_at(Vector3(20.3, 3.5, 31.))
 			2:
 				cam.look_at(Vector3(36., 3.49, -5.04))
+			4:
+				cam.fov = 53.
+				cam.position = Vector3(24.4,1.65,-29.36)
+				cam.look_at(Vector3(20.83,3.01,-27.70))
 			3:
 				cam.fov = 80.
 				cam.position = Vector3(-31., 1.69, -84.)
@@ -802,10 +915,11 @@ func _follow(dt):
 		Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 		and not menu.overlay.visible
 		and a.down <= 0
+		and a.reloading <= 0.
 	)
-	cam.fov = lerpf(cam.fov, 48. if focused else 70. + sprint * 4., minf(1., dt * 14.))
+	cam.fov = lerpf(cam.fov, (54. if yard else 48.) if focused else 70. + sprint * 4., minf(1., dt * 14.))
 	cam.position = a.position + Vector3.UP * (1.63 + sin(time_in_motion * 2.) * .014 * walk)
-	cam.rotation = Vector3(pitch + .016 * viewkick, yaw, .006 * walk * sin(time_in_motion))
+	cam.rotation = Vector3(pitch + .009 * viewkick, yaw, .006 * walk * sin(time_in_motion))
 	if not exploring:
 		fx.update(dt, focused)
 	viewkick = maxf(viewkick - dt * 5.1, 0.)

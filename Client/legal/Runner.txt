@@ -1,0 +1,7 @@
+Northline 0.4
+Head topology adapted from MakeHuman community data, CC0 1.0.
+https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data
+3dobjs/base.obj and targets/macrodetails/caucasian-male-young.target
+Released under CC0 in September 2020. Original creators include Manuel Bastioni, Data Collection AB, Joel Palmius and Jonas Hauquier.
+https://creativecommons.org/publicdomain/zero/1.0/
+Costume, motion, accessories and skeleton created for this project.

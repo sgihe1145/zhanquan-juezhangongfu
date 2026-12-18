@@ -45,6 +45,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
         temp = Path(folder)
         subprocess.run([engine, "--headless", "--path", str(project), "--import"], timeout=240, check=True)
+        run(temp, "depot", [""], "Depot checks passed")
         run(temp, "check", [""], "TEST DONE")
         run(temp, "standoff", [""], "Returners dispatched: true")
         run(temp, "sim", [""], "End [", fixed=True)

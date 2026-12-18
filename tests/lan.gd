@@ -18,6 +18,11 @@ var dropped = false
 var saw_pickup = false
 var saw_point = false
 var saw_bot = false
+var saw_breach = false
+var burst_sent = false
+var loaded = false
+var reloading = false
+var requested = false
 
 
 func _initialize():
@@ -32,6 +37,7 @@ func initialize():
 	await process_frame
 	g.nickname = "Test" + str(slot)
 	if slot == 0:
+		g.industrial = true
 		g.host()
 	else:
 		g.address = "127.0.0.1"
@@ -53,6 +59,7 @@ func check():
 		max_people == 5
 		and saw_pickup
 		and saw_point
+		and saw_breach and loaded and reloading
 		and (saw_bot or slot == 4)
 		and moved > 2.
 		and max_alt > .65
@@ -74,6 +81,7 @@ func check():
 		others_height,
 		" dropped=",
 		dropped,
+		" breaches=",saw_breach," reload=",loaded,
 		" status=",
 		ok
 	)
@@ -105,6 +113,21 @@ func _process(_dt):
 			g.room_action()
 	if g.mode == g.PLAY:
 		var player = g.bodies[g.mine]
+		if slot==0 and not requested and g.elapsed>.09:
+			requested=true
+			g.rules.attempt(g.bodies[1])
+		if slot!=0 and g.mine==1 and player.rounds==29 and not requested:
+			requested=true
+			g.request_reload()
+		if g.bodies[1].reloading>0.:
+			reloading=true
+		if reloading and g.bodies[1].reserve==119 and g.bodies[1].rounds==30:
+			loaded=true
+		if not burst_sent and slot in [0,1] and g.elapsed>.03:
+			burst_sent = true
+			g.request_burst()
+		if g.yard and g.yard.broken.has(7) and g.yard.broken.has(14):
+			saw_breach = true
 		if not began:
 			x0 = player.position
 			run_start = now

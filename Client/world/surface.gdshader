@@ -3,6 +3,12 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D base_tex:filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D micro:hint_normal,filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D patina:filter_linear_mipmap, repeat_enable;
+uniform sampler2D reflected:source_color,filter_linear_mipmap, repeat_enable;
+uniform sampler2D reflected_north:source_color,filter_linear_mipmap, repeat_enable;
+uniform sampler2D defects:filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D damage:filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rough_tex:filter_linear_mipmap_anisotropic, repeat_enable;
+uniform int layer;
 uniform float tile;
 uniform float midpoint;
 uniform float variation;
@@ -22,6 +28,10 @@ void fragment(){
  float weather=clamp((dirt-.5)*1.35+(stain-.5)*.98,-.46,.37);
  vec3 tint=COLOR.rgb;
  float h=pos.y;
+ float roughgrain=texture(rough_tex,p).r;
+ vec3 chips=texture(defects,UV*.49+vec2(.47,.037)).rgb;
+ float runoff=texture(damage,UV*vec2(.37,.14)).g;
+ float flaky=dot(chips,vec3(.28,.58,.14));
  float r=roughness;
  float spec=.34;
  float metal=0.;
@@ -41,32 +51,56 @@ void fragment(){
    float detail=1.-smoothstep(.08,.45,max(fwidth(lattice.x),fwidth(lattice.y)));
    float perforation=(1.-smoothstep(.14,.285,length(fract(lattice)-.5)))*detail;
    float fade=dot(texture(patina,UV*.041).rgb,vec3(.333));
-   diffuse*=1.-groove*.24-perforation*.44+(fade-.5)*.45;
+   diffuse*=1.-groove*.46-perforation*.51+(fade-.5)*.85;
+   float wear=smoothstep(.53,.74,stain*.52+runoff*.48);
+   tint=mix(tint,vec3(.22,.206,.163),wear*.315);
+   diffuse*=.98+.5*(flaky-.45);
+   r+=.29*(runoff-.47);
    r+=.1*groove+weather*.21;
  } else if(finish==2){
    float drip=texture(patina,UV*vec2(.118,.036)).x;
    float soil=(1.-smoothstep(.0,1.55+drip,h))*.45;
    diffuse*=1.-soil+min(0.,drip-.54)*.59;
    diffuse*=1.-.09*smoothstep(.71,.84,stain);
+   float salts=smoothstep(.57,.71,flaky*.5+stain*.5);
+   float water=(.13+.77*soil)*smoothstep(.55,.704,1.-runoff*.82);
+   float crack=1.-smoothstep(.09,.265,flaky);
+   tint=mix(tint,vec3(.42,.39,.34),min(.75,salts*.71+crack*.54));
+   diffuse*=clamp(.999-.45*water-.14*soil+(flaky-.457)*.42,.45,1.21);
+   if(layer==1){
+    float mortar=1.-smoothstep(.28,.467,lightness);
+    tint=mix(tint,vec3(.18,.167,.134),mortar*.44);
+    r+=.5*(roughgrain-.54);
+   }
  } else if(finish==3 || finish==4){
+   vec3 reflected_ray=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+   float fog=texture(patina,UV*.41).g-.5;
+   vec2 direction=vec2(.5+atan(reflected_ray.x,-reflected_ray.z)/6.2831853,.5-asin(clamp(reflected_ray.y,-1.,1.))/3.141592);
+   vec2 bend=vec2(sin(7.3*UV.x+fog)*.0019,sin(4.33*UV.y)*.0012+fog*.007);
+   vec3 sky=pos.z< -57.?textureLod(reflected_north,direction+bend,1.49).rgb:textureLod(reflected,direction+bend,1.38).rgb;
    float fresnel=pow(1.-abs(dot(VIEW,NORMAL)),3.);
-   float blind=smoothstep(.06,.10,fract(UV.y*9.0))*(1.-smoothstep(14.,26.,length(VERTEX)));
    float panel=texture(patina,vec2(UV.x*.87,.69)).r;
-   tint*=.54+panel*.55+blind*.24;
-   tint+=vec3(.06,.083,.105)*fresnel;
-   spec=.62;
-   r=finish==3 ? .19 : .30;
-   metal=.62;
-   float wave=texture(patina,UV*vec2(.63,.14)).r;
-   float sky=clamp(dot(reflect(-VIEW,NORMAL),mat3(VIEW_MATRIX)*vec3(0.,1.,0.))+.17,0.,1.);
-   tint*=.46+wave*.66+sky*.4;
-   spec=.26;
-   r+=.07;
-   weather*=.38;
+   float cloth=sin(UV.x*47.1+sin(UV.y*2.15)*.61);
+   float grime=clamp(.22+fog+.34*(flaky-.47),.0,.61);
+   tint*=layer==2?.43+cloth*.135:.247+panel*.27;
+   EMISSION=sky*vec3(.83,.93,.96)*(.21+.44*fresnel+grime*.156)*(layer==2?.645:1.);
+   tint+=vec3(.046,.043,.039)*grime;
+   spec=.33;
+   r=.19+.36*grime;
+   metal=.28;
+   weather*=.21;
  } else if(finish==5){
-   metal=.32;
+   metal=.45;
+   float pat=smoothstep(.58,.76,texture(damage,UV*.86).r*.64+stain*.36);
+   tint=mix(tint,vec3(.152,.074,.034),pat*.48);
+   r+=pat*.26;
  } else if(finish==6){
    tint*=mix(vec3(.69,.74,.78),vec3(1.06,1.01,.85),d.g);
+ }
+ if(h<.255 && layer==0){
+   float scuff=smoothstep(.56,.74,.42*stain+.58*flaky);
+   tint=mix(tint,vec3(.155,.148,.12),scuff*.42);
+   diffuse*=1.+(stain-.51)*.47;
  }
  ALBEDO=clamp(tint*diffuse*(1.+weather*.53),vec3(.005),vec3(.95));
  ROUGHNESS=clamp(r+weather*.18,.09,.97);

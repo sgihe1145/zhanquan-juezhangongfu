@@ -19,3 +19,7 @@ Thumbs.db
 /UE/Content/Generated/
 /Front/
 /World/Photo_*.png
+# External assets for the playable build only. See Tools/get_character.py.
+/Client/licensed/
+/UE/Import/Optional/
+/World/*.blend1

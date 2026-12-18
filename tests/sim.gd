@@ -31,7 +31,7 @@ func _physics_process(_d):
 	if g.elapsed > last + 5:
 		var pos = []
 		for a in g.bodies.values():
-			pos.append("%d,%d [%d]" % [a.position.x, a.position.z, a.shield])
+			pos.append("%d,%d [%d]" % [a.position.x, a.position.z, a.health])
 		print("%.1f " % g.elapsed, pos, "  flags ", g.rules.holders, " scores ", g.rules.score)
 		last = g.elapsed
 	score = g.rules.score.duplicate()

@@ -50,7 +50,7 @@ def vec(op,x,y,a,b):
  return v.outputs[0]
 def tex(name,uv,x,y):
  t=node('TexImage',x,y)
- t.image=bpy.data.images.load(str(assets/(name+'.jpg')),check_existing=True)
+ t.image=bpy.data.images.load(str((assets if not name.startswith('painted_brick_') else base/'Client'/'surfaces')/(name+'.jpg')),check_existing=True)
  t.image.colorspace_settings.name='Non-Color'
  link(uv,t.inputs[0])
  return t.outputs[0]

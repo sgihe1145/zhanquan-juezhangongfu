@@ -10,14 +10,11 @@ var side = 0
 var facing = 0.
 var tilt = 0.
 var model = Node3D.new()
-var torso = Node3D.new()
-var legs = []
-var knees = []
-var arms = []
-var stride = 0.
-var swing = 0.
 var feet_down = true
-var palette = {}
+var stock := false
+var player: AnimationPlayer
+var bones: Skeleton3D
+var pose := 0.
 var target_pos = Vector3.ZERO
 var target_velocity = Vector3.ZERO
 var target_yaw = 0.
@@ -30,7 +27,13 @@ var pressing = false
 var cooldown = 0.
 var down = 0.
 var protect = 0.
-var shield = 100.
+const CAPACITY = 30
+const RELOAD_TIME = 2.42
+var rounds := CAPACITY
+var reserve := 120
+var reloading := 0.
+var health = 100.
+var held: Node3D
 var since_hit = 0.
 var captures = 0
 var tags = 0
@@ -38,55 +41,75 @@ var scoped = false
 var phase = 0.
 
 
-func joint(parent, loc):
-	var ob = Node3D.new()
-	parent.add_child(ob)
-	ob.position = loc
-	return ob
+func use_vanguard():
+	var path = "res://licensed/Vanguard.glb"
+	if not ResourceLoader.exists(path):
+		return false
+	var obj = load(path).instantiate()
+	model.rotation.y = 0
+	model.add_child(obj)
+	player = obj.get_node("AnimationPlayer")
+	bones = obj.get_node("Character/Skeleton3D")
+	stock = true
+	for clip in ["Idle", "Walk", "Run"]:
+		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	player.play("Idle")
+	player.advance(0.)
+	player.seek(.27*slot,true)
+	for m in obj.find_children("*","MeshInstance3D",true,false):
+		var mat = m.mesh.surface_get_material(0)
+		var sh = ShaderMaterial.new()
+		sh.shader = preload("res://art/vanguard.gdshader")
+		sh.set_shader_parameter("color_map",mat.albedo_texture)
+		sh.set_shader_parameter("normal_tex",mat.normal_texture)
+		sh.set_shader_parameter("environment",preload("res://surfaces/WinterSky0.png"))
+		sh.set_shader_parameter("detail",preload("res://world/dirty_concrete_diff.jpg"))
+		sh.set_shader_parameter("amber",side == 1)
+		sh.set_shader_parameter("visor","Visor" in mat.resource_name)
+		m.material_override = sh
+	return true
 
 
-func part(parent, p, dim, col, kind = 0, glow = false):
-	var ob = MeshInstance3D.new()
-	var mesh
-	if kind == 0:
-		mesh = SphereMesh.new()
-		mesh.radius = .5
-		mesh.height = 1
-		mesh.radial_segments = 14
-		mesh.rings = 8
-	elif kind == 1:
-		mesh = BoxMesh.new()
-	else:
-		mesh = CylinderMesh.new()
-		mesh.radial_segments = 14
-		mesh.rings = 2
-		mesh.top_radius = .48
-		mesh.bottom_radius = .43
-		mesh.height = 1.
-	ob.mesh = mesh
-	ob.position = p
-	ob.scale = dim
-	var key = col.to_html() + str(glow)
-	if not palette.has(key):
-		var m = StandardMaterial3D.new()
-		m.albedo_color = col
-		m.roughness = .68 if not glow else .35
-		if glow:
-			m.emission_enabled = true
-			m.emission = col
-			m.emission_energy_multiplier = .42
-		else:
-			m.normal_enabled = true
-			m.normal_texture = preload("res://art/denim_fabric_nor_gl.jpg")
-			m.uv1_scale = Vector3(1.46, 1.6, 1.46)
-			m.normal_scale = .47
-		palette[key] = m
-	ob.material_override = palette[key]
-	parent.add_child(ob)
-	return ob
+func use_varsity():
+	var obj = preload("res://art/Varsity.glb").instantiate()
+	model.add_child(obj)
+	player = obj.get_node("AnimationPlayer")
+	bones = obj.get_node("RunnerSkeleton/Skeleton3D")
+	for clip in ["Rest", "Walk", "Run", "Air"]:
+		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	player.play("Rest")
+	player.advance(0.)
+	player.seek(.423*slot,true)
+	for m in obj.find_children("*","MeshInstance3D",true,false):
+		for i in m.mesh.get_surface_count():
+			var mat = m.mesh.surface_get_material(i).duplicate()
+			var key = mat.resource_name
+			if key in ["Hair","Body","Shoes"]:
+				if key == "Body":
+					mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+					mat.alpha_scissor_threshold = .45
+					mat.roughness = .83
+					mat.albedo_color = Color("ffefe2")
+				if key == "Hair":
+					mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+					mat.alpha_scissor_threshold = .29
+					mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.set_surface_override_material(i,mat)
+			else:
+				var sh = ShaderMaterial.new()
+				sh.shader = preload("res://art/varsity.gdshader")
+				sh.set_shader_parameter("coat",key=="Warmup")
+				sh.set_shader_parameter("white",key=="Line")
+				sh.set_shader_parameter("orange",side==1)
+				sh.set_shader_parameter("weave",preload("res://surfaces/denim_fabric_06_diff.jpg"))
+				sh.set_shader_parameter("relief",mat.normal_texture if mat.normal_texture else preload("res://art/denim_fabric_nor_gl.jpg"))
+				sh.set_shader_parameter("creases",mat.albedo_texture if mat.albedo_texture else preload("res://art/denim_fabric_diff.jpg"))
+				m.set_surface_override_material(i,sh)
 
 
-func build(s: int, mine: bool):
+func build(s: int, mine: bool, kit := 0, armed := false):
 	slot = s
 	side = slot % 2
 	var team = SIDES[side]
@@ -101,67 +124,59 @@ func build(s: int, mine: bool):
 	collision_mask = 1
 	floor_snap_length = .26
 	add_child(model)
-	model.add_child(torso)
+	model.rotation.y = PI
 	if mine or DisplayServer.get_name() == "headless":
 		model.visible = false
 		return
-	var suit = Color("39454e") if side == 0 else Color("524438")
-	var coat = Color("48606a") if side == 0 else Color("725847")
-	phase = slot * 1.29
-	torso.position.y = .91
-	part(torso, Vector3(0, .035, 0), Vector3(.355, .256, .264), suit)
-	part(torso, Vector3(0, .233, 0), Vector3(.339, .4, .231), suit, 2)
-	part(torso, Vector3(0, .414, 0), Vector3(.458, .391, .267), coat)
-	part(torso, Vector3(0, .348, -.021), Vector3(.386, .343, .307), COLD, 2)
-	part(torso, Vector3(0, .31, -.156), Vector3(.257, .263, .058), COAL, 1)
-	part(torso, Vector3(0, .372, -.188), Vector3(.196, .056, .012), team, 1, true)
-	part(torso, Vector3(0, .363, .129), Vector3(.295, .37, .141), COLD, 2)
-	part(torso, Vector3(0, .377, .205), Vector3(.189, .04, .021), team, 1, true)
-	part(torso, Vector3(0, .114, 0), Vector3(.398, .077, .27), COAL, 2)
-	part(torso, Vector3(0, .573, 0), Vector3(.176, .186, .162), COAL, 2)
-	part(torso, Vector3(0, .70, -.024), Vector3(.217, .284, .229), COAL)
-	part(torso, Vector3(0, .775, -.02), Vector3(.266, .227, .274), COLD)
-	part(torso, Vector3(0, .715, -.093), Vector3(.26, .117, .207), Color("121c24"))
-	part(torso, Vector3(0, .731, -.118), Vector3(.251, .036, .156), team, 0, true)
-	part(torso, Vector3(0, .81, -.133), Vector3(.235, .055, .134), COAL)
-	part(torso, Vector3(0, .334, .184), Vector3(.248, .30, .094), suit, 2)
-	for j in range(3):
-		part(torso, Vector3(0, .236 + j * .041, .234), Vector3(.192, .016, .011), GREY, 1)
-	part(torso, Vector3(0, .39, .234), Vector3(.151, .05, .012), team, 1, true)
-	for signum in [-1., 1.]:
-		part(torso, Vector3(signum * .098, .395, .178), Vector3(.036, .324, .08), COAL, 1).rotation.x = -.212
-		part(torso, Vector3(signum * .125, .461, .154), Vector3(.051, .053, .035), GREY, 1)
-		part(torso, Vector3(signum * .088, .214, -.181), Vector3(.094, .129, .048), suit, 1)
-		part(torso, Vector3(signum * .094, .443, -.112), Vector3(.043, .207, .103), coat, 1)
-		part(torso, Vector3(signum * .118, .76, -.044), Vector3(.031, .061, .084), GREY, 1)
-		part(torso, Vector3(signum * .111, .694, -.01), Vector3(.047, .13, .105), COLD)
-		part(torso, Vector3(signum * .132, .509, -.075), Vector3(.072, .195, .141), GREY, 1).rotation.x = .45
-		part(torso, Vector3(signum * .173, .106, 0), Vector3(.092, .127, .144), COLD, 1)
-		var a = joint(torso, Vector3(signum * .233, .495, 0))
-		arms.append(a)
-		part(a, Vector3(0, -.123, 0), Vector3(.154, .387, .157), coat)
-		part(a, Vector3(0, -.09, 0), Vector3(.158, .068, .166), team, 2, true)
-		part(a, Vector3(0, -.178, 0), Vector3(.15, .064, .147), COLD, 2)
-		part(a, Vector3(0, -.205, 0), Vector3(.141, .06, .144), GREY, 2)
-		var elbow = joint(a, Vector3(0, -.284, 0))
-		elbow.rotation.x = 1.16
-		part(elbow, Vector3(0, -.105, 0), Vector3(.124, .29, .124), suit)
-		part(elbow, Vector3(0, -.188, 0), Vector3(.129, .115, .131), COAL, 2)
-		part(elbow, Vector3(0, -.244, 0), Vector3(.12, .042, .114), team, 2, true)
-		part(elbow, Vector3(0, -.326, 0), Vector3(.106, .156, .117), COAL)
-		var leg = joint(torso, Vector3(signum * .1, 0, 0))
-		legs.append(leg)
-		part(leg, Vector3(0, -.18, 0), Vector3(.172, .502, .192), suit)
-		part(leg, Vector3(signum * .063, -.169, .012), Vector3(.079, .165, .155), coat, 1)
-		part(leg, Vector3(0, -.366, -.056), Vector3(.143, .174, .127), COLD)
-		part(leg, Vector3(0, -.224, .011), Vector3(.178, .05, .185), COLD, 2)
-		part(leg, Vector3(0, -.297, .011), Vector3(.157, .044, .172), COAL, 2)
-		var knee = joint(leg, Vector3(0, -.399, 0))
-		knees.append(knee)
-		part(knee, Vector3(0, -.149, .013), Vector3(.151, .401, .163), suit)
-		part(knee, Vector3(0, -.328, .0), Vector3(.14, .143, .161), COAL, 2)
-		part(knee, Vector3(0, -.432, -.042), Vector3(.146, .139, .28), COAL)
-		part(knee, Vector3(0, -.473, -.043), Vector3(.146, .041, .261), Color("171819"), 1)
+	if armed:
+		held = preload("res://equipment/HK416.glb").instantiate()
+		add_child(held)
+		held.rotation.y = PI
+		held.scale = Vector3.ONE*.411
+		var table = held.get_node("AnimationPlayer")
+		table.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		table.play("Scene")
+		table.seek(2.04,true)
+		for part in held.find_children("*","MeshInstance3D",true,false):
+			if part.name=="Object_51":
+				part.hide()
+	if kit == 0:
+		use_varsity()
+		return
+	if kit == 1 and use_vanguard():
+		return
+	var courier = preload("res://art/Courier.glb").instantiate()
+	model.add_child(courier)
+	player = courier.get_node("AnimationPlayer")
+	for clip in ["Walk", "Run", "Rest", "Air"]:
+		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	player.play("Rest")
+	player.advance(0.)
+	player.seek(s * .463, true)
+	bones = courier.get_node("RunnerSkeleton/Skeleton3D")
+	for mesh in courier.find_children("*", "MeshInstance3D", true, false):
+		for j in mesh.mesh.get_surface_count():
+			var mat = mesh.mesh.surface_get_material(j).duplicate()
+			var key = mat.resource_name
+			if key == "stripe" or key == "mark":
+				mat.albedo_color = team if key == "stripe" else Color("eae8d9")
+			if side and key in ["shell","shadow","lens"]:
+				mat.albedo_color = {"shell":Color("915f3e"),"shadow":Color("583e30"),"lens":Color("75431f")}[key]
+			var surface = ShaderMaterial.new()
+			surface.shader = preload("res://art/courier.gdshader")
+			var category = 0
+			if key in ["skin", "lens", "glint", "clip", "brass", "rubber","shoe","leather","dark","reflect","mark"]:
+				category = 3 if key == "lens" else (2 if key in ["clip","brass"] else 1)
+			surface.set_shader_parameter("kind",category)
+			surface.set_shader_parameter("pigment",mat.albedo_color)
+			surface.set_shader_parameter("warm",side==1)
+			surface.set_shader_parameter("reflection",preload("res://surfaces/WinterSky0.png"))
+			surface.set_shader_parameter("weave", preload("res://surfaces/denim_fabric_06_diff.jpg"))
+			surface.set_shader_parameter("grain",preload("res://surfaces/denim_fabric_06_rough.jpg"))
+			surface.set_shader_parameter("normal_fiber",preload("res://art/brown_leather_nor_gl.jpg") if category==1 else preload("res://surfaces/denim_fabric_06_nor_gl.jpg"))
+			surface.set_shader_parameter("stain",preload("res://world/dirty_concrete_diff.jpg"))
+			mesh.set_surface_override_material(j, surface)
 
 
 func simulate(wish: Vector3, jump: bool, dt: float, carrying: bool):
@@ -182,25 +197,66 @@ func simulate(wish: Vector3, jump: bool, dt: float, carrying: bool):
 
 
 func animate(dt):
-	if legs.is_empty():
+	if not player:
 		return
 	model.visible = down <= 0.
 	var speed = Vector2(velocity.x, velocity.z).length()
-	swing = lerpf(swing, minf(1., speed / 6.), minf(dt * 11, 1.))
-	stride += dt * (5.6 + speed * .94)
-	var step = sin(stride) * swing
-	phase += dt
-	torso.position.y = .918 + .008 * sin(phase * 2.8) + absf(step) * .042
-	torso.rotation.x = -.148 * swing + clampf(tilt, -.65, .65) * .27
-	torso.rotation.y = step * .121
-	for i in 2:
-		var k = i * 2. - 1.
-		arms[i].rotation.z = k * .108
-		arms[i].rotation.x = (
-			1.18 + tilt * .63 if i == 1 and cooldown > .1 else -.59 * k * step + .16
-		)
-		legs[i].rotation.x = step * k * .84 + .097 * swing
-		knees[i].rotation.x = -maxf(0., cos(stride) * k) * swing * 1.15 - .084
-		if not feet_down and (velocity.y > 0.45 or velocity.y < -2.6):
-			legs[i].rotation.x = .58 + k * .54
-			knees[i].rotation.x = -1.12
+	var clip := "Rest"
+	if speed > .36:
+		clip = "Run" if speed > 6.2 else "Walk"
+	if not feet_down and absf(velocity.y) > .45:
+		clip = "Air"
+	var rate = {"Walk": clampf(speed / 3.9, .62, 1.42), "Run": clampf(speed / 6.9, .88, 1.47)}.get(clip,1.)
+	if stock:
+		clip = "Idle" if clip == "Rest" else ("Run" if clip == "Air" else clip)
+		if not feet_down:
+			rate = .18
+	if player.current_animation != clip:
+		player.play(clip,.156)
+	player.speed_scale = rate
+	player.advance(dt)
+	pose = move_toward(pose, 1.0 if cooldown > .04 or pressing else 0., dt * 7.)
+	if held:
+		held.visible = model.visible
+		var dip = sin(PI*reloading/RELOAD_TIME)
+		held.position = Vector3(.019,1.361-.074*dip,-.125)
+		held.rotation = Vector3(.135+dip*.42-clampf(tilt,-.57,.52),PI,.11*dip)
+		if not stock:
+			align_arm("L",Vector3(.241,-.247,-.298),1.)
+			align_arm("R",Vector3(.155,-.088,-.86),-1.)
+	if stock:
+		var neck = bones.find_bone("mixamorig_Head")
+		var gaze_stock = Quaternion(Vector3.RIGHT, clampf(tilt,-.55,.55))
+		bones.set_bone_pose_rotation(neck, bones.get_bone_pose_rotation(neck)*gaze_stock)
+		return
+	var head = bones.find_bone("Head")
+	var gaze = Quaternion(Vector3.RIGHT, -clampf(tilt,-.53,.53))
+	bones.set_bone_pose_rotation(head,gaze * bones.get_bone_pose_rotation(head))
+	if not held and pose > 0.:
+		for key in ["ArmR", "ForearmR"]:
+			var idx = bones.find_bone(key)
+			var offset = -1.3 - tilt if key == "ArmR" else -.13
+			var aim = Quaternion(Vector3.RIGHT,offset)
+			bones.set_bone_pose_rotation(idx,bones.get_bone_pose_rotation(idx).slerp(aim,pose))
+
+func align_arm(side_key: String, wrist: Vector3, sign_x: float):
+	var upper = bones.find_bone("Arm"+side_key)
+	var lower = bones.find_bone("Forearm"+side_key)
+	var hand = bones.find_bone("Hand"+side_key)
+	var shoulder = bones.get_bone_global_pose(upper).origin
+	var endpoint = bones.to_local(to_global(held.position+held.basis*Vector3(-wrist.x,wrist.y,-wrist.z)))
+	var reach = endpoint-shoulder
+	var length_a = bones.get_bone_rest(lower).origin.length()
+	var length_b = bones.get_bone_rest(hand).origin.length()
+	var d = clampf(reach.length(),.11,length_a+length_b-.002)
+	var axis = reach.normalized()
+	var bend = bones.global_basis.inverse()*global_basis*Vector3(.43*sign_x,-1.,.18)
+	var tangent = (bend-axis*axis.dot(bend)).normalized()
+	var h = (length_a*length_a-length_b*length_b+d*d)/(2.*d)
+	var elbow = shoulder+axis*h+tangent*sqrt(maxf(0.,length_a*length_a-h*h))
+	for pair in [[upper,lower,elbow],[lower,hand,endpoint]]:
+		var joint = bones.get_bone_global_pose(pair[0])
+		var current = (bones.get_bone_global_pose(pair[1]).origin-joint.origin).normalized()
+		var desired = (pair[2]-joint.origin).normalized()
+		joint.basis = Basis(Quaternion(current,desired))*joint.basis
+		bones.set_bone_global_pose(pair[0],joint)

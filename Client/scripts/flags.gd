@@ -68,7 +68,10 @@ func reset_player(s):
 	a.target_pos = a.position
 	a.velocity = Vector3.ZERO
 	a.active_input = Vector3.ZERO
-	a.shield = 100.
+	a.health = 100.
+	a.rounds = a.CAPACITY
+	a.reserve = 120
+	a.reloading = 0.
 	a.down = 0.
 	a.protect = 2.
 	a.since_hit = 0.
@@ -143,13 +146,19 @@ func advance(dt):
 		a.cooldown = maxf(a.cooldown - dt, 0.)
 		a.since_hit += dt
 		a.protect = maxf(a.protect - dt, 0.)
+		if a.reloading>0.:
+			a.reloading = maxf(0.,a.reloading-dt)
+			if a.reloading<=0.:
+				var qty = mini(a.CAPACITY-a.rounds,a.reserve)
+				a.rounds += qty
+				a.reserve -= qty
 		if a.since_hit > 5.:
-			a.shield = minf(100, a.shield + dt * 16)
+			a.health = minf(100, a.health + dt * 16)
 		if g.is_bot(a.slot):
 			bots.think(a, dt)
 	for a in g.bodies.values():
 		if a.down <= 0 and a.pressing and a.cooldown <= 0:
-			pulse(a)
+			attempt(a)
 	interact()
 
 
@@ -163,13 +172,27 @@ func clear(p, q):
 	)
 
 
-func pulse(a):
+func begin_reload(a):
+	if not g.yard or finished or g.elapsed<0. or a.down>0. or a.reloading>0.:
+		return
+	if a.rounds<a.CAPACITY and a.reserve>0:
+		a.reloading = a.RELOAD_TIME
+
+
+func attempt(a):
+	if a.reloading>0. or a.down>0.:
+		return
+	if g.yard:
+		if a.rounds<=0:
+			begin_reload(a)
+			return
+		a.rounds -= 1
 	var automated = g.is_bot(a.slot)
-	a.cooldown = (.88 + randf() * .42) if automated else .37
+	a.cooldown = (.88 + randf() * .42) if automated else (.135 if g.yard else .48)
 	a.protect = 0.
 	var dir = -Basis.from_euler(Vector3(a.tilt, a.facing, 0), EULER_ORDER_YXZ).z
 	var source = a.position + Vector3.UP * 1.63
-	var end = source + dir * RANGE
+	var end = source + dir * (RANGE if g.yard else 1.85)
 	var hit = g.get_world_3d().direct_space_state.intersect_ray(
 		PhysicsRayQueryParameters3D.create(source, end, 1)
 	)
@@ -192,13 +215,15 @@ func pulse(a):
 		end = point
 		range_left = along
 	if target:
-		target.shield = maxf(0, target.shield - (34 if automated else 50))
+		target.health = maxf(0, target.health - ((34 if automated else 50) if g.yard else 100))
 		target.since_hit = 0
-		if target.shield <= 0:
+		if target.health <= 0:
 			a.tags += 1
 			lose(target.slot)
 			target.down = 4.
 			target.velocity = Vector3.ZERO
 			target.active_input = Vector3.ZERO
 			target.pressing = false
-	g.beam(a.slot, source, end, target.slot if target else -1)
+	if g.yard and a.rounds==0:
+		begin_reload(a)
+	g.action_event(a.slot, source, end, target.slot if target else -1)

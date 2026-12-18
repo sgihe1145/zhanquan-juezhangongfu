@@ -11,8 +11,12 @@ with (root/'Client'/'world'/'District.glb').open('rb') as f:
     assert (magic,version,chunk)==(b'glTF',2,0x4e4f534a)
     data=json.loads(f.read(length))
     assert size==f.seek(0,2)
-assert len(data['meshes'])==len(spec['geometry'])==32
-for mesh,record in zip(data['meshes'],spec['geometry']):
+assert len(data['meshes'])==34 and len(data['nodes'])==len(spec['geometry'])==43
+boards=[n for n in data['nodes'] if n['name'].startswith('Competition board')]
+assert len(boards)==10 and all(abs(n['translation'][1]-3.05)<.001 for n in boards)
+assert len({tuple(n['translation']) for n in boards})==10
+for node,record in zip(data['nodes'],spec['geometry']):
+    mesh=data['meshes'][node['mesh']]
     path=src/'Meshes'/(record['name']+'.fbx')
     with path.open('rb') as stream:
         assert stream.read(18)==b'Kaydara FBX Binary'
@@ -22,6 +26,7 @@ for mesh,record in zip(data['meshes'],spec['geometry']):
 for row in spec['finishes'].values():
     for suffix in ['_diff.jpg','_nor_gl.jpg']:
         name=row[0]+suffix
-        assert (src/'Textures'/name).read_bytes()==(root/'Client'/'world'/name).read_bytes()
+        folder='surfaces' if name.startswith('painted_brick_') else 'world'
+        assert (src/'Textures'/name).read_bytes()==(root/'Client'/folder/name).read_bytes()
 assert len(json.loads((root/'Client'/'world'/'boxes.json').read_text()))==176
 print('Asset checks passed:',sum(x['triangles'] for x in spec['geometry']),'triangles')

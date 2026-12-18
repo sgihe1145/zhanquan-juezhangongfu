@@ -65,7 +65,7 @@ def make_material(key, specs, textures):
     set_props(mat,two_sided=key in ('Twig', 'Acrylic', 'Metal', 'Timber', 'Plain'))
     if key == 'Acrylic':
         set_props(mat,blend_mode=ue.BlendMode.BLEND_TRANSLUCENT)
-        finish(scalar('Opacity',0.14,630),PROP.MP_OPACITY)
+        finish(scalar('Opacity',0.195,630),PROP.MP_OPACITY)
     if key not in specs:
         finish(vertex,PROP.MP_BASE_COLOR)
         finish(scalar('Roughness',.86 if key=='Twig' else .12,315),PROP.MP_ROUGHNESS)

@@ -55,6 +55,7 @@ func _draw():
 		return
 	var r = game.rules
 	var m = game.bodies[game.mine]
+	var show_controls = not game.yard or not game.fx.live or (game.fx.hand.inspect_left<=0. and game.fx.hand.ads<.1 and m.reloading<=0.)
 	var t = m.side
 	var c = size * .5
 	var x = c.x
@@ -114,32 +115,46 @@ func _draw():
 				continue
 			draw_circle(pt, 4.4, cool)
 			text_at(game.player_name(s), pt - Vector2(0, 16), 14, cool)
-		for i in 4:
-			var d = Vector2.RIGHT.rotated(i * PI * .5)
-			draw_line(c + d * 6, c + d * 13, INK, 3., true)
-			draw_line(c + d * 6, c + d * 13, WHITE, 1.4, true)
-			if game.menu.hit_time > 0:
-				d = d.rotated(PI * .25)
-				draw_line(c + d * 8, c + d * 18, AMBER, 3., true)
-		draw_circle(c, 1.61, WHITE)
-	# shield
+		if show_controls:
+			for i in 4:
+				var d = Vector2.RIGHT.rotated(i * PI * .5)
+				draw_line(c + d * 6, c + d * 13, INK, 3., true)
+				draw_line(c + d * 6, c + d * 13, WHITE, 1.4, true)
+				if game.menu.hit_time > 0:
+					d = d.rotated(PI * .25)
+					draw_line(c + d * 8, c + d * 18, AMBER, 3., true)
+			draw_circle(c, 1.61, WHITE)
 	block(37, h - 118, 279, 82, INK)
 	block(37, h - 118, 4, 82, cool)
 	text_at("蓝队" if t == 0 else "橙队", Vector2(81, h - 89), 18, cool)
-	text_at("护盾", Vector2(184, h - 89), 15)
-	text_at(str(ceili(m.shield)), Vector2(261, h - 90), 29, WHITE, true)
+	text_at("生命" if game.yard else "状态", Vector2(184, h - 89), 15)
+	if game.yard:
+		text_at(str(ceili(m.health)), Vector2(261, h - 90), 29, WHITE, true)
+	else:
+		text_at("离场" if m.down>0. else "在场",Vector2(261,h-89),16,cool)
 	for j in 10:
-		block(60 + 23 * j, h - 63, 20, 7, cool if j * 10 < m.shield else Color("48545e"))
-	var txt = "重新充能" if m.cooldown > .09 else "脉冲就绪"
+		block(60 + 23 * j, h - 63, 20, 7, cool if j * 10 < m.health else Color("48545e"))
 	block(w - 280, h - 118, 243, 82, INK)
-	text_at(txt, Vector2(w - 202, h - 90), 19)
-	text_at("左键", Vector2(w - 80, h - 90), 15, cool)
-	block(w - 258, h - 63, 199, 7, Color("48545e"))
-	block(w - 258, h - 63, 199 * clampf(1. - m.cooldown / .37, 0, 1), 7, cool)
-	if game.elapsed < 18. and not r.finished:
+	if game.yard:
+		text_at("HK416 A7",Vector2(w-214,h-92),17,WHITE,true)
+		text_at("%02d / %03d" % [m.rounds,m.reserve],Vector2(w-99,h-92),20,cool,true)
+		var hint = "F  检视       R  换弹"
+		if m.reloading>0.:
+			hint = "换弹中      %.1f 秒" % m.reloading
+		elif m.rounds==0:
+			hint = "弹药耗尽"
+		text_at(hint,Vector2(w-159,h-60),16)
+		if game.elapsed < 12. and show_controls:
+			block(x-121,h-136,242,36,INK)
+			text_at("G   测试编号墙面爆破",Vector2(x,h-118),16,AMBER)
+	else:
+		text_at("近身触碰",Vector2(w-202,h-90),19)
+		text_at("左键",Vector2(w-80,h-90),15,cool)
+		block(w-258,h-63,199*clampf(1.-m.cooldown/.48,0,1),7,cool)
+	if game.elapsed < 12. and not r.finished and show_controls:
 		block(x - 332, h - 81, 664, 44, INK)
 		text_at(
-			"WASD 移动    Shift 疾跑    空格跳跃    左键标记    右键聚焦    Tab 记分板    Esc 菜单",
+			"WASD 移动    Shift 疾跑    左键射击    右键瞄准    F 检视    R 换弹    Esc 菜单" if game.yard else "WASD 移动    Shift 疾跑    空格跳跃    左键近身触碰    Tab 记分板    Esc 菜单",
 			Vector2(x, h - 59),
 			15
 		)

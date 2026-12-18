@@ -75,6 +75,9 @@ func run():
 	await key(KEY_3)
 	await process_frame
 	test(g.viewpoint == 3 and is_equal_approx(g.cam.fov,80.), "basketball camera")
+	await key(KEY_4)
+	await process_frame
+	test(g.viewpoint == 4 and is_equal_approx(g.cam.fov,53.), "close hoop camera")
 	await key(KEY_0)
 	await process_frame
 	test(g.viewpoint == 0 and g.cam.keep_aspect == Camera3D.KEEP_HEIGHT, "walk camera restored")
@@ -106,13 +109,13 @@ func run():
 	a.position = Vector3(0, 0, 0)
 	a.facing = 0.
 	a.tilt = 0.
-	b.position = Vector3(0, 0, -6)
-	r.pulse(a)
-	test(b.shield == 50 and b.down == 0, "pulse and shield")
-	r.pulse(a)
-	test(b.shield == 0 and b.down == 4 and a.tags == 1, "tag")
+	b.position = Vector3(0, 0, -2)
+	r.attempt(a)
+	test(b.health == 50 and b.down == 0, "initial hit")
+	r.attempt(a)
+	test(b.health == 0 and b.down == 4 and a.tags == 1, "tag")
 	r.reset_player(1)
-	test(b.down == 0 and b.shield == 100 and b.protect > 0, "return to play")
+	test(b.down == 0 and b.health == 100 and b.protect > 0, "return to play")
 	a.position = r.BASE[1]
 	r.interact()
 	test(r.holders[1] == 0, "take")
