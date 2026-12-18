@@ -45,6 +45,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
         temp = Path(folder)
         subprocess.run([engine, "--headless", "--path", str(project), "--import"], timeout=240, check=True)
+        run(temp, "campus_modes", [""], "Campus checks passed", fixed=True)
         run(temp, "depot", [""], "Depot checks passed")
         run(temp, "terrace", [""], "Terrace checks passed", fixed=True)
         run(temp, "check", [""], "TEST DONE")
@@ -52,7 +53,7 @@ if __name__ == "__main__":
         run(temp, "sim", [""], "End [", fixed=True)
         run(temp, "lan", list("01234"), "status=true")
         run(temp, "operations", [""], "Sector tests passed", fixed=True)
-        for op in ["1", "2"]:
+        for op in ["1", "2", "3", "4"]:
             run(temp, "campaign", [op], "Full round passed", fixed=True)
         run(temp, "sector_lan", list("01234"), "status=true")
         run(temp, "sector_lan", list("56789"), "status=true")

@@ -8,6 +8,7 @@ func _initialize():
 func run():
 	var g = load("res://Main.tscn").instantiate()
 	root.add_child(g)
+	g.industrial = true
 	g.operation = 0
 	current_scene = g
 	await process_frame

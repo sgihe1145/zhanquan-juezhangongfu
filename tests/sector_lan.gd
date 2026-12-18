@@ -32,6 +32,7 @@ func start():
 	await process_frame
 	g.nickname = "Net" + str(peer)
 	g.preference = 0
+	g.industrial = orange if peer == 0 else not orange
 	g.operation = 1 if peer == 0 else 2
 	if peer == 0:
 		g.preferred_side = 1 if orange else 0
@@ -90,6 +91,8 @@ func _process(_delta):
 		began = true
 		if (
 			g.operation != 1
+		or g.industrial != orange
+		or (g.yard != null) != orange
 			or not g.battle
 			or g.bodies.size() != 12
 			or g.people[1].slot != int(orange)

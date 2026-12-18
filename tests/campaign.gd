@@ -18,8 +18,8 @@ func _initialize():
 
 func begin():
 	await process_frame
-	g.industrial = true
-	g.operation = mode
+	g.industrial = mode <= 2
+	g.operation = 1 + (mode - 1) % 2
 	g.auto_play = true
 	g.practice()
 	g.rules.bots.rng.seed = 2481
@@ -55,6 +55,6 @@ func _physics_process(_dt):
 			r.summary
 		)
 		if r.finished:
-			decisive = (stats[0] > 0 or mode == 2) and stats[1] > 0 and not r.summary.is_empty()
+			decisive = (stats[0] > 0 or g.operation == 2) and stats[1] > 0 and not r.summary.is_empty()
 		last = g.elapsed
 	return false

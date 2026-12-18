@@ -122,7 +122,7 @@ func start():
 		var ring = TorusMesh.new()
 		ring.inner_radius = g.rules.RADIUS-.066 if g.battle else 2.54
 		ring.outer_radius = g.rules.RADIUS if g.battle else 2.62
-		mesh(self, ring, p + Vector3.UP * .054, col, .04 if g.battle else 1.15)
+		mesh(self, ring, p + Vector3.UP * (.054 if g.yard else .087), col, .04 if g.battle else 1.15)
 		var mount = Node3D.new()
 		add_child(mount)
 		mount.position = p
@@ -179,7 +179,7 @@ func update(dt, focused):
 func action(s, origin, point, hit):
 	if not live:
 		return
-	if not g.yard:
+	if not g.equipped:
 		if hit >= 0:
 			cue("cloth",-6.,1.,origin)
 		return

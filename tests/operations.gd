@@ -18,6 +18,7 @@ func run():
 	current_scene = g
 	await process_frame
 	g.preference = 1
+	g.industrial = true
 	g.operation = 1
 	g.practice()
 	await physics_frame
@@ -184,8 +185,9 @@ func run():
 	check(g.rules.finished and g.rules.winner == 1, "defenders win on timeout")
 	g.exit_run()
 	g.cycle_map()
+	g.operation = 0
 	g.practice()
-	check(not g.battle and g.yard == null and g.bodies.size() == 6, "campus still sports only")
+	check(not g.battle and g.yard == null and g.bodies.size() == 6, "campus sport CTF available")
 	g.leave()
 	if passed:
 		print("Sector tests passed")

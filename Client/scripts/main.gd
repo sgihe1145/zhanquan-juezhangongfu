@@ -23,7 +23,7 @@ var closing = false
 const PORT = 29738
 const MAX_PLAYERS = 5
 const DURATION = 300.0
-const VERSION = 6
+const VERSION = 7
 const Operations = preload("res://scripts/operations.gd")
 const MODES = ["双旗争夺", "据点征服", "分区突破"]
 var operation := 1
@@ -36,7 +36,8 @@ var feed := []
 var last_damage := Vector3.ZERO
 var total_xp := 0
 var last_round := -1
-var industrial := true
+var industrial := false
+var equipped := false
 var kit := 1
 var yard
 var burst_times := {}
@@ -128,6 +129,7 @@ func _save():
 func _clear_bodies():
 	hide_depot()
 	battle = false
+	equipped = false
 	map_open = false
 	feed.clear()
 	snapshots.clear()
@@ -179,8 +181,21 @@ func _front():
 		cam.position=Vector3(24.,8.6,-8.)
 		cam.look_at(Vector3(-7.,4.,-57.))
 	else:
-		cam.position = Vector3(20., 16., 14.)
-		cam.look_at(Vector3(-18., 7., -34.))
+		_campus_front()
+
+
+func _campus_front():
+	cam.fov = 58.
+	cam.position = Vector3(-56. + sin(bgclock * .057) * 2., 67., -59.)
+	cam.look_at(Vector3(-8., 1., -131.))
+
+
+func map_title():
+	return "货运仓库" if industrial else "旧城校区"
+
+
+func mode_title():
+	return "运动夺旗" if not industrial and operation == 0 else MODES[operation]
 
 
 func home(message := ""):
@@ -204,20 +219,18 @@ func leave(message := ""):
 
 func cycle_map():
 	industrial = not industrial
-	kit = (1 if ResourceLoader.exists("res://licensed/Vanguard.glb") else 2) if industrial else 0
 	_front()
 	menu.home()
 
 
 func cycle_mode():
-	if industrial:
-		operation = (operation+1)%3
-		_front()
-		menu.home()
+	operation = (operation + 1) % MODES.size()
+	_front()
+	menu.home()
 
 
 func first_slot():
-	return preferred_side if industrial and operation!=0 and not exploring else 0
+	return preferred_side if operation!=0 and not exploring else 0
 
 
 func seats():
@@ -465,6 +478,8 @@ func start_point(s: int):
 
 func start_yaw(s: int):
 	if battle:
+		if rules and not yard:
+			return rules.field_yaw(s)
 		return 0. if s%2==0 else PI
 	return .44 if s % 2 == 0 else -2.74
 
@@ -475,7 +490,8 @@ func _begin_run(num: int, roster: Dictionary, depot := false, selected := 0):
 		return
 	_clear_bodies()
 	operation = selected
-	battle = depot and selected in [1,2] and not exploring
+	battle = selected in [1, 2] and not exploring
+	equipped = not exploring and (depot or battle)
 	mode = PLAY
 	people = roster
 	last_round = -1
@@ -508,7 +524,7 @@ func _begin_run(num: int, roster: Dictionary, depot := false, selected := 0):
 		var a = Runner.new()
 		a.name = "Slot" + str(s)
 		add_child(a)
-		a.build(s, s == mine, kit, depot)
+		a.build(s, s == mine, kit, equipped)
 		a.position = start_point(s)
 		a.rotation.y = start_yaw(s)
 		a.facing = a.rotation.y
@@ -520,8 +536,12 @@ func _begin_run(num: int, roster: Dictionary, depot := false, selected := 0):
 		rules.init(self)
 		if battle:
 			for a in bodies.values():
-				a.position=rules.field_start(a.slot)
-				a.target_pos=a.position
+				a.position = rules.field_start(a.slot)
+				a.target_pos = a.position
+				a.facing = start_yaw(a.slot)
+				a.target_yaw = a.facing
+				a.rotation.y = a.facing
+			yaw = start_yaw(mine)
 		fx.start()
 	menu.hud()
 	_follow(0.)
@@ -659,7 +679,7 @@ func _action_event(num: int, s: int, origin: Vector3, point: Vector3, hit: int):
 	if mode != PLAY or num != round_id:
 		return
 	if s == mine:
-		viewkick = 1. if yard else 0.
+		viewkick = 1. if equipped else 0.
 		if hit >= 0:
 			menu.hit_time = .21
 	if hit == mine:
@@ -669,7 +689,7 @@ func _action_event(num: int, s: int, origin: Vector3, point: Vector3, hit: int):
 
 
 func request_reload():
-	if not yard or mode != PLAY or elapsed<0. or rules.finished:
+	if not equipped or mode != PLAY or elapsed<0. or rules.finished:
 		return
 	if is_host():
 		rules.begin_reload(bodies[mine])
@@ -680,7 +700,7 @@ func request_reload():
 @rpc("any_peer","call_remote","reliable")
 func _ask_reload(num: int):
 	var id = multiplayer.get_remote_sender_id()
-	if is_host() and yard and mode==PLAY and num==round_id and people.has(id):
+	if is_host() and equipped and mode==PLAY and num==round_id and people.has(id):
 		rules.begin_reload(bodies[people[id].slot])
 
 
@@ -745,10 +765,10 @@ func _unhandled_input(e):
 			KEY_G:
 				request_burst()
 			KEY_F:
-				if yard and fx.live:
+				if equipped and fx.live:
 					fx.hand.inspect()
 			KEY_R:
-				if yard and not menu.overlay.visible:
+				if equipped and not menu.overlay.visible:
 					request_reload()
 			KEY_F11:
 				var full = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -1032,7 +1052,7 @@ func _follow(dt):
 		and a.down <= 0
 		and a.reloading <= 0.
 	)
-	cam.fov = lerpf(cam.fov, (54. if yard else 48.) if focused else 70. + sprint * 4., minf(1., dt * 14.))
+	cam.fov = lerpf(cam.fov, (54. if equipped else 48.) if focused else 70. + sprint * 4., minf(1., dt * 14.))
 	cam.position = a.position + Vector3.UP * (1.63 + sin(time_in_motion * 2.) * .014 * walk)
 	cam.rotation = Vector3(pitch + .009 * viewkick, yaw, .006 * walk * sin(time_in_motion))
 	if not exploring:
@@ -1050,8 +1070,7 @@ func _process(dt):
 			cam.position.x=24.+sin(bgclock*.08)*3.
 			cam.look_at(Vector3(-7.,4.,-57.))
 		else:
-			cam.position.x = 20. + sin(bgclock * .057) * 3.
-			cam.look_at(Vector3(-18., 7., -34.))
+			_campus_front()
 	else:
 		if battle:
 			if bodies[mine].down>0.:

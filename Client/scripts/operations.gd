@@ -1,9 +1,9 @@
 extends "res://scripts/flags.gd"
-## Dedicated rule set for the fictional depot. All game decisions run on the listen server.
+## Shared six-a-side rules. All game decisions run on the listen server.
 const CLASSES = ["突击", "医疗", "支援", "侦察"]
 const KITS = ["急救绷带", "医疗箱", "弹药箱", "观察镜"]
-const NODES = [Vector3(-5., 0., -20.), Vector3(0., 0., -49.), Vector3(0., 0., -78.)]
-const LABELS = ["南货场", "中转站", "北站台"]
+var NODES = [Vector3(-5., 0., -20.), Vector3(0., 0., -49.), Vector3(0., 0., -78.)]
+var LABELS = ["南货场", "中转站", "北站台"]
 const LETTERS = "ABC"
 const RADIUS = 8.5
 const LENGTH = 420.
@@ -30,7 +30,17 @@ var caches := {}
 var result_reason := ""
 
 
+const CAMPUS_STARTS = [
+	[Vector3(-2, 0, 24), Vector3(-5, 0, -23)],
+	[Vector3(12, 0, -28), Vector3(41, 0, -64)],
+	[Vector3(-21, 0, -86), Vector3(-29, 0, -132)]
+]
+
+
 func init(game):
+	if not game.yard:
+		NODES = [Vector3(-6, 0, 0), Vector3(24, 0, -53), Vector3(-22.3, 0, -109)]
+		LABELS = ["环形跑道", "中央广场", "三联球场"]
 	assault = game.operation == 2
 	score = [50, 0] if assault else [TICKETS, TICKETS]
 	if assault:
@@ -81,14 +91,24 @@ func same_squad(a, b):
 	return squad(a) == squad(b)
 
 
+func sector_for(s):
+	return mini(stage, 2) if assault else (s % 2) * 2
+
+
+func field_yaw(s):
+	var direction = NODES[sector_for(s)] - field_start(s)
+	return atan2(-direction.x, -direction.z)
+
+
 func field_start(s):
 	var side = s % 2
-	var sector = mini(stage, 2) if assault else side * 2
-	var centre = [
+	var sector = sector_for(s)
+	var centres = CAMPUS_STARTS if not g.yard else [
 		[Vector3(-6, 0, 4), Vector3(4, 0, -39)],
 		[Vector3(-8, 0, -29), Vector3(1, 0, -69)],
 		[Vector3(-5, 0, -57), Vector3(1, 0, -102)]
-	][sector][side]
+	]
+	var centre = centres[sector][side]
 	var slot = s >> 1
 	return (
 		centre
@@ -358,7 +378,7 @@ func anchor(s, choice):
 
 func spawn_text(s):
 	var choice = units[s].spawn
-	var caption = ["自动部署", "后方基地", "A  南货场", "B  中转站", "C  北站台", "随小队"][choice]
+	var caption = ["自动部署", "后方基地", "A  " + LABELS[0], "B  " + LABELS[1], "C  " + LABELS[2], "随小队"][choice]
 	if choice > BASE_ONLY and anchor(s, choice) == null:
 		caption += "  ·  不可用"
 	return caption
@@ -608,7 +628,7 @@ func bot_action(a, plan):
 			use_kit(a)
 	if a.rounds < 8 and plan.seek < 0:
 		begin_reload(a)
-	if u.role == 0 and plan.stuck > 0 and g.tick % 30 == a.slot and g.elapsed >= 0.:
+	if g.yard and u.role == 0 and plan.stuck > 0 and g.tick % 30 == a.slot and g.elapsed >= 0.:
 		g._try_burst(a.slot)
 
 

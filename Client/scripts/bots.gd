@@ -155,7 +155,7 @@ func think(a, dt):
 			if b.down > 0 or b.protect > 0 or b.side == a.side:
 				continue
 			var dist = here.distance_to(b.position)
-			if dist > (34. if g.yard else 2.4):
+			if dist > (34. if g.equipped else 2.4):
 				continue
 			if r.carrying(b.slot):
 				dist *= .32

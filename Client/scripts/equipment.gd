@@ -56,7 +56,7 @@ func reset():
 
 
 func inspect():
-	if not g.yard or g.mode != g.PLAY or g.menu.overlay.visible or g.rules.finished:
+	if not g.equipped or g.mode != g.PLAY or g.menu.overlay.visible or g.rules.finished:
 		return
 	var m = g.bodies[g.mine]
 	if m.down > 0. or m.reloading > 0. or kick_left > 0. or draw_left > 0.:
@@ -73,7 +73,7 @@ func fired():
 
 func update(dt,focused):
 	var m = g.bodies[g.mine]
-	visible = g.yard != null and not g.rules.finished and m.down<=0.
+	visible = g.equipped and not g.rules.finished and m.down<=0.
 	if not visible:
 		inspect_left = 0.
 		draw_left = .8

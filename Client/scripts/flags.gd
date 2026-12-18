@@ -181,7 +181,7 @@ func clear(p, q):
 
 
 func begin_reload(a):
-	if not g.yard or finished or g.elapsed<0. or a.down>0. or a.reloading>0.:
+	if not g.equipped or finished or g.elapsed<0. or a.down>0. or a.reloading>0.:
 		return
 	if a.rounds<a.CAPACITY and a.reserve>0:
 		a.reloading = a.RELOAD_TIME
@@ -198,17 +198,17 @@ func knock_time():
 func attempt(a):
 	if a.reloading>0. or a.down>0.:
 		return
-	if g.yard:
+	if g.equipped:
 		if a.rounds<=0:
 			begin_reload(a)
 			return
 		a.rounds -= 1
 	var automated = g.is_bot(a.slot)
-	a.cooldown = (.88 + randf() * .42) if automated else (.135 if g.yard else .48)
+	a.cooldown = (.88 + randf() * .42) if automated else (.135 if g.equipped else .48)
 	a.protect = 0.
 	var dir = -Basis.from_euler(Vector3(a.tilt, a.facing, 0), EULER_ORDER_YXZ).z
 	var source = a.position + Vector3.UP * 1.63
-	var end = source + dir * (RANGE if g.yard else 1.85)
+	var end = source + dir * (RANGE if g.equipped else 1.85)
 	var hit = g.get_world_3d().direct_space_state.intersect_ray(
 		PhysicsRayQueryParameters3D.create(source, end, 1)
 	)
@@ -231,7 +231,7 @@ func attempt(a):
 		end = point
 		range_left = along
 	if target:
-		target.health = maxf(0, target.health - ((34 if automated else 50) if g.yard else 100))
+		target.health = maxf(0, target.health - ((34 if automated else 50) if g.equipped else 100))
 		target.since_hit = 0
 		credited(a,target)
 		if target.health <= 0:
@@ -241,6 +241,6 @@ func attempt(a):
 			target.velocity = Vector3.ZERO
 			target.active_input = Vector3.ZERO
 			target.pressing = false
-	if g.yard and a.rounds==0:
+	if g.equipped and a.rounds==0:
 		begin_reload(a)
 	g.action_event(a.slot, source, end, target.slot if target else -1)

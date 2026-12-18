@@ -149,7 +149,7 @@ func mark(p, x, y):
 func footer():
 	var p = card(ui, view_size.x - 347, view_size.y - 92, 300, 53, Color("0a121bcf"), 1)
 	card(p, 0, 0, 4, 53, BRIGHT, 0)
-	label(p, "货运仓库     /     "+game.MODES[game.operation] if game.industrial else "旧城校区     /     运动夺旗", 18, 0, 267, 53, 17, PAPER)
+	label(p, game.map_title() + "     /     " + game.mode_title(), 18, 0, 267, 53, 17, PAPER)
 
 
 func home(text := ""):
@@ -168,22 +168,19 @@ func home(text := ""):
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	frame(shade, ui, 0, 0, view_size.x, view_size.y)
 	footer()
-	var war = game.industrial and game.operation!=0
+	var war = game.operation != 0
 	panel = frame(Control.new(), ui, view_size.x * .064, (view_size.y - 740) / 2, 480, 740)
 	mark(panel,0,0)
 	label(panel,"逆风行动" if war else "逆风夺旗",0,38,475,104,70)
 	label(panel,"6 对 6    /    小队作战    /    人机补位" if war else "3 对 3    /    第一人称    /    人机补位",3,137,455,32,19,BRIGHT)
-	button(panel, "地图   " + ("货运仓库" if game.industrial else "旧城校区") + "   ›", 3, 183, 207, 47, game.cycle_map)
+	button(panel, "地图   " + game.map_title() + "   ›", 3, 183, 207, 47, game.cycle_map)
 	button(panel, "外观   " + ["运动服","先锋","冬装"][game.kit] + "   ›", 218, 183, 207, 47, game.cycle_kit)
-	if game.industrial:
-		button(panel,"模式   "+game.MODES[game.operation]+"   ›",3,238,207,47,game.cycle_mode)
-		if war:
-			button(panel,"兵种   "+game.Operations.CLASSES[game.preference]+"   ›",218,238,207,47,game.cycle_role)
-		else:
-			label(panel,"先得 3 分获胜",236,238,193,47,18,MUTE)
-		label(panel,["带回敌旗，同时保证己方旗在基地。","占领多数据点，消耗对方兵力。救援可保留增援。","蓝队逐区进攻，橙队坚守。最后一区可进入加时。"][game.operation],3,291,468,36,16,MUTE)
+	button(panel,"模式   "+game.mode_title()+"   ›",3,238,207,47,game.cycle_mode)
+	if war:
+		button(panel,"兵种   "+game.Operations.CLASSES[game.preference]+"   ›",218,238,207,47,game.cycle_role)
 	else:
-		label(panel,"运动夺旗   /   近身触碰    ·    先得 3 分获胜",3,250,466,54,18,MUTE)
+		label(panel,"先得 3 分获胜",236,238,193,47,18,MUTE)
+	label(panel,["带回敌旗，同时保证己方旗在基地。" if game.industrial else "触碰对手，带回敌旗。得分时己方旗须在基地。","占领多数据点，消耗对方兵力。救援可保留增援。","蓝队逐区进攻，橙队坚守。最后一区可进入加时。"][game.operation],3,291,468,36,16,MUTE)
 	card(panel,3,331,422,1,Color("c9d8e567"),0)
 	if war:
 		var detail=card(ui,view_size.x-399,52,352,173,Color("0b1822e0"))
@@ -193,7 +190,7 @@ func home(text := ""):
 		card(detail,23,50,304,3,CARD)
 		card(detail,23,50,304*(game.total_xp%2000)/2000.,3,TEAL)
 		label(detail,game.Operations.CLASSES[game.preference]+"   /   "+game.Operations.KITS[game.preference],23,61,315,43,23)
-		label(detail,["快速破墙，受伤后可包扎自己","快速救起队友，部署医疗箱","部署弹药箱，为附近队友补给","用观察镜标记视野中的敌人"][game.preference],23,103,312,28,16,MUTE)
+		label(detail,["快速破墙，受伤后可包扎自己" if game.industrial else "使用急救绷带恢复自身生命","快速救起队友，部署医疗箱","部署弹药箱，为附近队友补给","用观察镜标记视野中的敌人"][game.preference],23,103,312,28,16,MUTE)
 		label(detail,"X  使用装备     Q  标记     M  地图",23,133,310,25,15,BRIGHT)
 		var side_name = ["蓝队","橙队"][game.preferred_side]
 		if game.operation==2:
@@ -235,7 +232,7 @@ func lobby():
 	footer()
 	panel = card(ui, view_size.x * .066, (view_size.y - 732) / 2, 510, 732, NAVY, 26)
 	mark(panel, 30, 23)
-	label(panel, "联机大厅  /  "+(game.MODES[game.operation] if game.industrial else "运动夺旗"), 34, 76, 349, 69, 29)
+	label(panel, "联机大厅  /  "+game.mode_title(), 34, 76, 349, 69, 29)
 	members = label(panel, "", 370, 87, 105, 53, 24, BRIGHT, true, 2)
 	label(panel, "房主地址    UDP " + str(game.PORT), 35, 152, 418, 26, 15, MUTE)
 	var addr = label(panel, game.lobby_address, 35, 181, 244, 43, 21, TEAL)
@@ -289,7 +286,7 @@ func lobby_update():
 			label(row, "%02d" % (i + 1), 15, 0, 53, 59, 21, Color("52657b"), true)
 			label(row, "待加入  /  开局由人机补位", 77, 0, 270, 59, 17, Color("8092a5"))
 	if host_mode:
-		actions.text = "开始"+(game.MODES[game.operation] if game.industrial else "夺旗")
+		actions.text = "开始"+game.mode_title()
 		actions.disabled = not game.can_begin()
 		message.text = "至少 2 人，其他玩家准备后即可开始" if actions.disabled else "所有人已就绪"
 	else:
@@ -322,7 +319,7 @@ func hud():
 	label(pop, "WASD 移动    Shift 疾跑    空格跳跃    鼠标转向", 35, 100, 550, 33, 18)
 	label(
 		pop,
-		"右键聚焦     F3 画质     F11 全屏" if game.exploring else ("左键射击　右键瞄准　F 检视　R 换弹　G 破墙" if game.yard else "左键触碰对手    右键聚焦    Tab 记分板    F3 画质"),
+		"右键聚焦     F3 画质     F11 全屏" if game.exploring else ("左键射击　右键瞄准　F 检视　R 换弹" + ("　G 破墙" if game.yard else "") if game.equipped else "左键触碰对手    右键聚焦    Tab 记分板    F3 画质"),
 		35,
 		139,
 		550,

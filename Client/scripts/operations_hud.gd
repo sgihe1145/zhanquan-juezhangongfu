@@ -1,5 +1,5 @@
 extends "res://scripts/readout.gd"
-## Tactical overlay. The depot's own dimensions drive both overview and locator.
+## Tactical overlay. The overview and locator share one projection per map.
 const SQUAD_COLOR = Color("9ce5a2")
 const MUTED = Color("b3c6d0")
 const FILL = Color("091622ed")
@@ -152,19 +152,7 @@ func world_marks():
 			text_at(r.KITS[cache.role], game.cam.unproject_position(pos), 15, SQUAD_COLOR)
 
 
-func tactical(p, width, big):
-	var scale_m = width / 157.
-	var origin = p + Vector2(5., 49.) * scale_m
-	block(p.x - width * .5, p.y - width * .5, width, width, FILL)
-	for i in range(-3, 4):
-		var v = Vector2(0, width * .5)
-		var shift = Vector2(i * width / 8, 0)
-		draw_line(p + shift - v, p + shift + v, Color("47627344"))
-		draw_line(
-			p + shift.orthogonal() - v.orthogonal(),
-			p + shift.orthogonal() + v.orthogonal(),
-			Color("47627344")
-		)
+func draw_depot(origin, scale_m, big):
 	for i in DEPOT.CENTRES.size():
 		var b = DEPOT.CENTRES[i]
 		var xy = origin + Vector2(b.x, b.z) * scale_m
@@ -183,6 +171,63 @@ func tactical(p, width, big):
 		var xy = origin + Vector2(b.x, b.z) * scale_m
 		var v = Vector2(2.44, 6.) if j % 3 == 0 else Vector2(6., 2.44)
 		draw_rect(Rect2(xy - v * scale_m * .5, v * scale_m), Color("826957"))
+
+
+# Draw the actual campus collision footprints, including rotation of the blue wing.
+func draw_campus(origin, scale_m, big):
+	var bounds = Rect2(origin + Vector2(-65, -155) * scale_m, Vector2(117, 222) * scale_m)
+	draw_rect(bounds, Color("23323b"))
+	draw_rect(bounds, Color("768795"), false)
+	var courts = origin + Vector2(-22.3, -109) * scale_m
+	draw_rect(Rect2(courts - Vector2(20, 32) * scale_m, Vector2(40, 64) * scale_m), Color("295450"))
+	for k in [-1, 0, 1]:
+		var at = courts + Vector2(0, 20.5 * k) * scale_m
+		var lines = Rect2(at - Vector2(14, 7.5) * scale_m, Vector2(28, 15) * scale_m)
+		draw_rect(lines, Color("87ada3"), false)
+		if big:
+			var dy = Vector2.DOWN * 7.5 * scale_m
+			draw_line(at - dy, at + dy, Color("87ada3"))
+			draw_circle(at, 1.8 * scale_m, Color("87ada3"), false)
+	for radius in [23.3, 16.4]:
+		var color = Color("86564e") if radius > 20. else Color("295450")
+		var px = radius * scale_m
+		var stride = Vector2.RIGHT * 9.2 * scale_m
+		draw_circle(origin - stride, px, color)
+		draw_circle(origin + stride, px, color)
+		draw_rect(Rect2(origin - stride - Vector2.DOWN * px, 2 * (stride + Vector2.DOWN * px)), color)
+	for ob in game.get_node("Campus/Collision").get_children():
+		if not ob is CollisionShape3D or not ob.shape is BoxShape3D:
+			continue
+		var dims = ob.shape.size
+		if dims.y < 2. or minf(dims.x, dims.z) < 3.:
+			continue
+		var at = origin + Vector2(ob.position.x, ob.position.z) * scale_m
+		var dx = Vector2.RIGHT.rotated(-ob.rotation.y) * dims.x * scale_m * .5
+		var dz = Vector2.DOWN.rotated(-ob.rotation.y) * dims.z * scale_m * .5
+		var polygon = PackedVector2Array([at - dx - dz, at + dx - dz, at + dx + dz, at - dx + dz])
+		draw_colored_polygon(polygon, Color("476c95") if absf(ob.rotation.y) > .2 else Color("576774"))
+		if big:
+			polygon.append(polygon[0])
+			draw_polyline(polygon, Color("8595a2"), 1., true)
+
+
+func tactical(p, width, big):
+	var scale_m = width / (157. if game.yard else 240.)
+	var origin = p + (Vector2(5., 49.) if game.yard else Vector2(6.5, 44.)) * scale_m
+	block(p.x - width * .5, p.y - width * .5, width, width, FILL)
+	for i in range(-3, 4):
+		var v = Vector2(0, width * .5)
+		var shift = Vector2(i * width / 8, 0)
+		draw_line(p + shift - v, p + shift + v, Color("47627344"))
+		draw_line(
+			p + shift.orthogonal() - v.orthogonal(),
+			p + shift.orthogonal() + v.orthogonal(),
+			Color("47627344")
+		)
+	if game.yard:
+		draw_depot(origin, scale_m, big)
+	else:
+		draw_campus(origin, scale_m, big)
 	for j in 3:
 		var n = r.NODES[j]
 		var pos = origin + Vector2(n.x, n.z) * scale_m
@@ -244,6 +289,7 @@ func command_map(down):
 	var sx = p.x + area * .5 + 16.
 	var top = p.y - area * .5
 	block(sx, top, 396, area, FILL)
+	text_at(game.map_title(), p + Vector2(64, 29) - Vector2.ONE * area * .5, 18, WHITE)
 	var x = sx + 198
 	text_at("等待救援" if down else "小队指挥", Vector2(x, top + 49), 30, own)
 	var caption = (
@@ -307,7 +353,7 @@ func scoreboard():
 		(
 			r.summary + "   ·   " + r.result_reason
 			if r.finished
-			else game.MODES[game.operation] + "   /   货运仓库"
+			else game.mode_title() + "   /   " + game.map_title()
 		),
 		Vector2(mid, top + 43),
 		27
@@ -406,7 +452,7 @@ func instruments():
 		MUTED if u.kit > 0 else WHITE
 	)
 	text_at(
-		"G  破墙" + ("  %ds" % ceili(sec) if sec > 0 else ""),
+		("G  破墙" + ("  %ds" % ceili(sec) if sec > 0 else "")) if game.yard else "E  救援",
 		Vector2(x + 81, h - 83),
 		16,
 		MUTED if sec > 0 else WHITE
