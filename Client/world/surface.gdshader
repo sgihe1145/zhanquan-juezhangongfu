@@ -18,6 +18,7 @@ uniform float variation;
 uniform float roughness;
 uniform float relief;
 uniform int finish;
+uniform vec3 sun_dir;
 varying vec3 pos;
 void vertex(){
  pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -60,6 +61,9 @@ void fragment(){
    diffuse*=.98+.5*(flaky-.45);
    r+=.29*(runoff-.47);
    r+=.1*groove+weather*.21;
+   // The rubber finish scatters the low sun, even where the paint is worn.
+   r=max(r,.71);
+   spec=.19;
  } else if(finish==2){
    float drip=texture(patina,UV*vec2(.118,.036)).x;
    float soil=(1.-smoothstep(.0,1.55+drip,h))*.45;
@@ -86,7 +90,9 @@ void fragment(){
    float cloth=sin(UV.x*47.1+sin(UV.y*2.15)*.61);
    float grime=clamp(.22+fog+.34*(flaky-.47),.0,.61);
    tint*=layer==2?.43+cloth*.135:.247+panel*.27;
-   EMISSION=sky*vec3(.83,.93,.96)*(.21+.44*fresnel+grime*.156)*(layer==2?.645:1.);
+   float glint=pow(max(0.,dot(reflected_ray,sun_dir)),24.);
+   EMISSION=(sky*vec3(.83,.93,.96)*(.23+.5*fresnel+grime*.156)
+       +vec3(1.,.62,.28)*glint*.38)*(layer==2?.645:1.);
    tint+=vec3(.046,.043,.039)*grime;
    spec=.33;
    r=.19+.36*grime;

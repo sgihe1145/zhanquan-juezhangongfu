@@ -3,12 +3,12 @@ extends CanvasLayer
 const CN = preload("res://art/Arena.otf")
 const BOLD = preload("res://art/Speed.ttf")
 const MARK = preload("res://art/mark.svg")
-const NAVY = Color("10191fe9")
-const CARD = Color("243038")
-const MUTE = Color("c4cdd1")
-const BRIGHT = Color("ffba5c")
-const TEAL = Color("7cdaff")
-const PAPER = Color("f6f9ff")
+const NAVY = Color("0a1721ed")
+const CARD = Color("203341")
+const MUTE = Color("b4c8d4")
+const BRIGHT = Color("ffc178")
+const TEAL = Color("88ddef")
+const PAPER = Color("f6f6ee")
 const ALERT = Color("ffbd7c")
 const COLORS = [Color("64d3ff"), Color("ff994f"), Color("64d3ff"), Color("ff994f"), Color("64d3ff")]
 var hit_time = 0.
@@ -108,9 +108,10 @@ func button(p: Control, t: String, x, y, w, h, fn: Callable, accent := false) ->
 		"font_hover_pressed_color"
 	]:
 		el.add_theme_color_override(k, ink)
-	el.add_theme_stylebox_override("normal", style(BRIGHT if accent else Color("364650"), 11))
+	el.add_theme_stylebox_override("normal", style(BRIGHT if accent else Color("263b49e0"), 3,
+		Color.TRANSPARENT if accent else Color("9ab8c23d")))
 	el.add_theme_stylebox_override(
-		"hover", style(Color("ffd291") if accent else Color("506069"), 11)
+		"hover", style(Color("ffda9e") if accent else Color("365469"), 3, Color("c2e5f178"))
 	)
 	el.add_theme_stylebox_override("pressed", style(TEAL if accent else Color("142334"), 11))
 	el.add_theme_stylebox_override("disabled", style(CARD, 11))
@@ -143,21 +144,27 @@ func mark(p, x, y):
 	for j in 3:
 		var line = card(p, x + 6 + j * 11, y + 10, 7, 24, BRIGHT if j == 2 else PAPER, 0)
 		line.rotation = .36
-	label(p, "N O R T H L I N E", x + 48, y, 286, 40, 18, PAPER, true)
+	label(p, "W A R   D O G", x + 48, y, 245, 40, 18, PAPER, true)
+	card(p, x+248, y+20, 112, 1, Color("aec6ce5a"), 0)
+	label(p, "0.9", x+372, y, 52, 40, 16, BRIGHT, true, 2)
 
 
 func footer():
-	var p = card(ui, view_size.x - 347, view_size.y - 92, 300, 53, Color("0a121bcf"), 1)
-	card(p, 0, 0, 4, 53, BRIGHT, 0)
-	label(p, game.map_title() + "     /     " + game.mode_title(), 18, 0, 267, 53, 17, PAPER)
+	var p = card(ui, view_size.x - 399, view_size.y - 109, 352, 68, Color("0a1721de"), 2)
+	card(p, 0, 0, 3, 68, BRIGHT, 0)
+	label(p, "02" if game.industrial else "01", 18, 0, 55, 68, 27, BRIGHT, true)
+	card(p, 74, 14, 1, 40, Color("c1dce343"), 0)
+	label(p, game.map_title(), 94, 7, 170, 31, 19, PAPER)
+	label(p, "货场黄昏" if game.industrial else "冬日午后", 94, 35, 160, 26, 14, MUTE)
+	label(p, game.mode_title(), 196, 0, 136, 68, 17, PAPER, false, 2)
 
 
 func home(text := ""):
 	reset()
 	var grad = Gradient.new()
-	grad.offsets = PackedFloat32Array([0, .27, .62, 1])
+	grad.offsets = PackedFloat32Array([0, .29, .56, 1])
 	grad.colors = PackedColorArray(
-		[Color("081016ff"), Color("0b141ded"), Color("0c182208"), Color("030a1100")]
+		[Color("08141afc"), Color("0c1a25f0"), Color("0c182218"), Color("030a1100")]
 	)
 	var tex = GradientTexture2D.new()
 	tex.width = 512
@@ -171,7 +178,7 @@ func home(text := ""):
 	var war = game.operation != 0
 	panel = frame(Control.new(), ui, view_size.x * .064, (view_size.y - 740) / 2, 480, 740)
 	mark(panel,0,0)
-	label(panel,"逆风行动" if war else "逆风夺旗",0,38,475,104,70)
+	label(panel,ProjectSettings.get_setting("application/config/name"),0,38,475,104,59)
 	label(panel,"6 对 6    /    小队作战    /    人机补位" if war else "3 对 3    /    第一人称    /    人机补位",3,137,455,32,19,BRIGHT)
 	button(panel, "地图   " + game.map_title() + "   ›", 3, 183, 207, 47, game.cycle_map)
 	button(panel, "外观   " + ["运动服","先锋","冬装"][game.kit] + "   ›", 218, 183, 207, 47, game.cycle_kit)
@@ -183,7 +190,7 @@ func home(text := ""):
 	label(panel,["带回敌旗，同时保证己方旗在基地。" if game.industrial else "触碰对手，带回敌旗。得分时己方旗须在基地。","占领多数据点，消耗对方兵力。救援可保留增援。","蓝队逐区进攻，橙队坚守。最后一区可进入加时。"][game.operation],3,291,468,36,16,MUTE)
 	card(panel,3,331,422,1,Color("c9d8e567"),0)
 	if war:
-		var detail=card(ui,view_size.x-399,52,352,173,Color("0b1822e0"))
+		var detail=card(ui,view_size.x-399,52,352,173,Color("0b1822e7"),3)
 		card(detail,0,0,4,173,TEAL)
 		label(detail,"LV  %02d" % (1+int(game.total_xp/2000)),23,11,99,33,19,TEAL,true)
 		label(detail,"%d / 2000  XP" % (game.total_xp%2000),126,11,202,33,15,PAPER,true,2)
@@ -314,6 +321,14 @@ func hud():
 		update_hud_roster()
 	else:
 		readout.visible = false
+		note.position = Vector2(view_size.x*.5-336, view_size.y-82)
+		note.size = Vector2(672,44)
+		note.add_theme_constant_override("outline_size",0)
+		note.add_theme_font_size_override("font_size",17)
+		var strip = style(Color("091721da"),3)
+		strip.border_width_left=3
+		strip.border_color=BRIGHT
+		note.add_theme_stylebox_override("normal",strip)
 	overlay = frame(Control.new(), ui, 0, 0, view_size.x, view_size.y)
 	card(overlay, 0, 0, view_size.x, view_size.y, Color("060d1796"), 0)
 	var pop = card(overlay, view_size.x * .5 - 304, view_size.y * .5 - 270, 608, 540, NAVY, 4)
@@ -383,6 +398,9 @@ func hud_tick(dt):
 	toast_left -= dt
 	if toast_left <= 0:
 		note.text = ""
+	if game.exploring:
+		note.visible = toast_left > 0. and not overlay.visible
+		note.modulate.a = clampf(toast_left * 3.,0.,1.)
 
 
 func toast(s: String):

@@ -274,9 +274,6 @@ func close_exhibit():
 	pitch=previous_aim.y
 	if fx.live:
 		$Campus.winter(true)
-		$Campus.env.ssr_enabled = false
-		$Campus.env.fog_enabled = true
-		$Campus.env.tonemap_exposure = .81
 
 
 func exhibit(index):
@@ -300,11 +297,7 @@ func exhibit(index):
 	cam.keep_aspect=Camera3D.KEEP_HEIGHT
 	cam.fov=68.
 	if fx.live:
-		$Campus.sun.rotation_degrees=Vector3(-31.,67.,0.)
-		$Campus.sun.light_energy=2.09
-		$Campus.env.fog_enabled=false
-		$Campus.env.ssr_enabled=high and RenderingServer.get_current_rendering_method()=="forward_plus"
-		$Campus.env.tonemap_exposure=1.09
+		$Campus.indoor(high)
 	menu.toast("%02d / %02d    %s   ·   %s      9 下一处     0 室外" % [interior.room+1,TourSpaces.NAMES.size(),TourSpaces.NAMES[interior.room],TourSpaces.TYPES[interior.theme]])
 
 
@@ -930,6 +923,8 @@ func _unhandled_input(e):
 			KEY_F3:
 				high = not high
 				$Campus.quality(high)
+				if interior and fx.live:
+					$Campus.indoor(high)
 				_save()
 				var info = "高画质" if high else "流畅画质"
 				if mode == PLAY:

@@ -1,0 +1,49 @@
+# 战犬：决战工附 · Unity 对战版
+
+主工程使用 [Godot 4.7.2](../Client/project.godot)，当前游戏说明见 [Guide.txt](../Guide.txt)。本目录是 Unity 6000.7.1f1 的验证工程：在 2026-12-19 的一轮验证里把一场 6v6 人机对战接进了漫游程序（见下文「对战验证」）。Godot 的构建与运行不需要 Unity。
+
+## Windows 对战版更新
+
+桌面默认入口为下载文件夹中 Unity 版的 `战犬：决战工附.exe`。B 开始人机对战，M 切换模式，N 换队，L 进入联机大厅。Unity 局域网协议已升至 2，房主和客机需同时更新，单击输入和连续爆炸位置按新版格式同步。
+
+- 枪械各自使用独立的枪身回弹、镜头后坐、抛壳和枪声。爆炸包含近地尘浪、火焰、火星、上升的烟和距离衰减。运行 `python Tools/impact_audio.py` 可以从仓库素材重新生成五个音效。
+- `-northline-bench 7.6 -northline-reel` 按固定的 30 帧每秒录制射击和手雷测试，在程序目录下写入逐帧 PNG。日志中的 NLFRAME 记录开火和爆炸事件。此模式用于比对画面，不适合测量实际帧率。
+- `-northline-bench 8 -northline-feedback` 生成击中、倒地和救援等界面截图。编辑器测试 `Northline.Import.MatchChecks.Verify` 覆盖轻点开火一次、手雷引爆位置、五人本机联机和各模式人机整局。
+
+## 可以直接运行的部分
+
+使用 Unity 6000.7.1f1 打开本目录，等待包和资源导入。通过编辑器菜单 `Northline / Open Winter Court` 打开场景，按 Play。Windows 版已把自由漫游和对战合并到同一入口。Enter 进入漫游，WASD 移动，鼠标转向，Shift 跑，空格跳，1 至 7 切换机位，0 返回步行，Esc 打开菜单，F1 隐藏提示，F11 全屏。
+
+场景生成器从同一仓库的 `Client/` 读取原始 GLB、纹理、字体、声音和碰撞数据。保留两个目录的相对位置。生成内容在 `Assets/Generated/`，重建前请把手工修改另存到目录外。资产署名见 [Client/legal](../Client/legal)。
+
+## 测试覆盖与边界
+
+- `CampusChecks.Verify` 检查 44 个网格实例、35 个独立网格、1,169,395 个三角形、215 个碰撞体和 8 个画面。Windows 漫游包可用 `-northline-verify` 自检机位及步行落地。
+- `MatchChecks.Verify` 在编辑器内运行运动夺旗、据点征服、分区突破的完整人机模拟，单测救援、兵力、掉旗、归位和加时；`Weapons` 子项核对四兵种初始配装、V 切副武器 Glock-18 再切回、投雷后手雷数 2→1 并在 1.72 秒后炸倒落点处的敌人。房间测试在同一个编辑器进程内通过回环 TCP 29739 连接一个房主和四个客端，检查准备、同步、退出补位和回到大厅。与 Godot 的 ENet 协议 9 不互通。
+- 对战已接入漫游程序：主菜单 M 切模式（运动夺旗 / 据点征服 / 分区突破）、N 切队伍（蓝 / 橙）、B（或点「开始对战」）开打，人类玩家占所选队伍 0 号位，其余 11 人由 AI 驱动；L 进入联机大厅（H 创建房间、地址框填 IP 后 J 加入、K 切兵种、R 准备、Enter 开战），走 TCP 29739，房主 + 最多 4 名客机，客机掉线空位自动由 AI 补上。`MatchSession` 负责输入 → 60Hz 固定步进 → `MatchView` → HUD，Esc 暂停，结算/暂停界面 Enter 或 0 回主页。键位见游戏内左上角 HUD。
+- 兵种与武器（1-4 键或大厅 K，阵亡或赛前生效）：突击 AK-47(30/90)、医疗 MP9(30/120)、支援 AK-47(30/90)、侦察 AWP(10/30)，所有人副武器 Glock-18(20/120)，V 或滚轮切枪（0.34s 冷却），G 投手雷（每人 2 枚，1.72 秒引信，6 米衰减 126 伤害），HUD 显示当前武器 / 弹药 / 手雷数 / 积分。弹药箱与「H 请求」的上限按当前武器弹匣储备计算。数值：伤害 36/26/115/30，射击间隔 0.10/0.07/1.46/0.15s，换弹 2.43/2.17/3.67/1.80s，AWP 与 Glock-18 半自动（点一下一枪），AK-47 与 MP9 按住连发。后坐力：每发镜头抬 1.9/1.1/2.9/1.5 度加随机横偏，按 4.5/5.5/6/11 的速率回落，连发累积准星扩散，AWP 开火即退镜拉栓。人类键鼠交互只做了代码接入与 `MatchChecks.Weapons` 模拟测试，尚未由人手实测。
+- 第一人称模型换成 CS2 的 AK-47 / MP9 / AWP / Glock-18（`Client/equipment/cs2/*.glb`，从本机 CS2 安装用 Source2Viewer-CLI 导出，贴图缩到 1024 并嵌入；枪口位置、瞄准高度按顶点实测对齐）：每把枪采样自己的 shoot / reload 动画（枪栓、弹匣、套筒会动），带拔枪下落、换枪下沉、右键瞄准（AWP 进瞄准镜遮罩）、枪口焰、弹壳和曳光。`-northline-bench <秒> -northline-vm` 在暂停状态轮播 4 把枪的腰射/开镜/开火截图（`nlbench_vm*.png`）用于验证。第三人称角色手里的仍是 HK416 模型。
+- 画质模式：F3（或首页「画质」按钮）在 流畅 / 均衡 / 高画质 三档间切换并存入 PlayerPrefs `Northline.Quality`，改 URP 资产的 renderScale(.75/1/1)、MSAA(1/2/4)、阴影距离(45/85/105)、级联(2/3/3)、阴影图(1024/2048/2048)，默认「均衡」，命令行 `-nl-quality 0|1|2` 可强制指定档位测帧率，对局里右上角有 2 秒提示。
+- 角色按碰撞后的实际速度播放待机、步行和奔跑，保留跨动作的步态周期。士兵校正模型朝向，横移时分别控制髋部和上身，手臂仍由双臂 IK 对齐。运动夺旗沿用球衣角色。
+- 寻路使用共享距离场、胶囊扫掠、转角前瞻、减速和队友避让。抢救目标由一名人机认领。用 Northline.Import.RouteChecks.Measure 复查三种模式开局 60 秒，每 0.5 秒统计停滞、重叠和折返样本。
+- 命中由房主判定，白色标记为命中，金色标记为击倒。受击红弧指向伤害来源。队友救起后不再确认淘汰，重新部署时确认淘汰。运动夺旗单独记录触碰。
+- 物理：12 个 `CharacterController`（高 1.83、半径 .34、skinWidth .025、stepOffset .26、minMoveDistance 0，互相不碰撞），固定步长 1/60s，每 tick `Step()` 实测 0.17ms（含移动、射线与视线判定）。Unity 里没有完整的仓库破坏、室内漫游、档案继承或跨设备联机测试。请勿将模拟测试等同于可供发布的客户端。
+- 运行 `Northline.Import.ValidationBuild.Build` 导出 `Front/Unity-Wardog/战犬：决战工附.exe`。`-northline-bench 17 -northline-photo` 运行 12 人自动对局并拍摄第三人称动作。`-northline-bench 8 -northline-feedback` 在离线测试中触发受击、击倒、倒地、救援和淘汰事件，截图保存到程序所在文件夹。
+- 2026-12-19 16:24 实机结果（1080p 窗口，Radeon 780M，Direct3D 12，vsync 关）：16 秒平均 84.4 fps，最低 1 秒 80.0 fps，`simMsPerTick` 0.175ms，`drawMsPerFrame` 1.67ms。同轮 `MatchChecks.Verify` 通过（`Northline match weapons OK rifle=0 grenades=1 victim=0`，三种模式打完，result 行见日志）；普通模式启动 12 秒窗口标题 `Northline`、无异常日志。
+- 2026-12-19 17:20 换 CS2 模型后（`-northline-bench 18 -northline-vm`，1280x720 窗口，vsync 关，模拟暂停只跑视图）：平均 65.2 fps，最低 1 秒 58.3 fps，`drawMsPerFrame` 1.80ms；`MatchChecks.Verify` 再次通过（rules OK / weapons OK / 三种模式 TCP 回环 OK）；普通模式启动 8 秒无异常日志。4 把枪的腰射/开镜/开火 16 张截图逐张看过，AK 开镜为贴机匣瞄准视角。
+- 2026-12-19 17:35 卡顿与跑步姿势修复（1080p 窗口，Radeon 780M，Direct3D 12，vsync 关，`-northline-bench 16 -nl-quality q`）：窗户 Acrylic 从 URP/Lit 透明 PBR 换成自写 `Northline/Pane.shader`（采样预烘焙天空图做菲涅尔假反射，不写深度、不参与光照；Surface 的玻璃反射本来就是查图上采样，不是实时反射探针）；阴影预设同步重调。三档实测：改前 高 57.7 / 均衡 72.2 / 流畅 100.9 fps → 换玻璃后 67.5 / 90.0 / 132.7 → 重调预设后 高画质 81.3（min 76.0）/ 均衡 90.4（min 85.6）/ 流畅 132.7（min 124.2）。同轮 CampusChecks.Verify 与 MatchChecks.Verify 通过；`-northline-photo` 截图确认跑步步态正常。
+
+## 复查
+
+在仓库根目录运行以下 PowerShell 指令。请先关闭使用此项目的 Unity 编辑器。首次导入需要解析 Unity 包。
+
+```powershell
+$editor = 'C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe'
+$project = (Resolve-Path .\Unity).Path
+& $editor -batchmode -quit -projectPath $project -executeMethod Northline.Import.CampusChecks.RegenerateAndVerify -logFile "$env:TEMP\Northline-campus.log" | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Campus verification failed' }
+& $editor -batchmode -quit -projectPath $project -executeMethod Northline.Import.MatchChecks.Verify -logFile "$env:TEMP\Northline-match.log" | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Match verification failed' }
+```
+
+`Northline.Import.CampusChecks.BuildWindows` 可重新导出 Windows 漫游包到仓库的 `Front/Unity-Windows/`。

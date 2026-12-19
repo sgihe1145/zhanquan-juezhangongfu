@@ -25,6 +25,8 @@ const SETS = {
 var sun = DirectionalLight3D.new()
 var env = Environment.new()
 var panorama = PanoramaSkyMaterial.new()
+var afternoon = ShaderMaterial.new()
+var glazing: Array[ShaderMaterial] = []
 
 
 func _ready():
@@ -58,6 +60,8 @@ func _ready():
 				["tile", "midpoint", "variation", "roughness", "relief", "finish"][i], info[i + 1]
 			)
 		materials[key] = mat
+		if key in ["Window", "CityGlass", "Curtain"]:
+			glazing.append(mat)
 	var plexi = StandardMaterial3D.new()
 	plexi.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	plexi.albedo_color = Color(.64,.81,.83,.195)
@@ -82,6 +86,9 @@ func _ready():
 	var sky = Sky.new()
 	panorama.panorama = SKY
 	panorama.energy_multiplier = 1.04
+	afternoon.shader = preload("res://world/afternoon.gdshader")
+	afternoon.set_shader_parameter("winter", WINTER)
+	afternoon.set_shader_parameter("cirrus", preload("res://world/dirty_concrete_diff.jpg"))
 	sky.sky_material = panorama
 	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	env.sky = sky
@@ -121,25 +128,56 @@ func _ready():
 func winter(enabled: bool):
 	if DisplayServer.get_name()=="headless":
 		return
-	panorama.panorama = WINTER if enabled else SKY
-	panorama.energy_multiplier = 2.08 if enabled else 1.04
-	env.ambient_light_color = Color("c5d8f7" if enabled else "d9e2ed")
-	env.ambient_light_energy = .498 if enabled else .514
-	env.fog_density = .0019 if enabled else .00262
-	env.fog_sky_affect = .043 if enabled else .13
-	sun.rotation_degrees = Vector3(-19.,-156.,0.) if enabled else Vector3(-33.,-26.,0.)
-	sun.light_energy = 1.31 if enabled else 1.07
-	sun.light_color = Color("ffe2b8" if enabled else "ffe9cc")
+	# Lower, cooler light over the depot keeps the warm fixtures and blast readable.
+	sun.rotation_degrees = Vector3(-17., 112., 0.) if enabled else Vector3(-14., -61., 0.)
+	sun.light_energy = 1.91 if enabled else 1.72
+	sun.light_color = Color("ffcf9c" if enabled else "ffbb87")
+	var direction = sun.global_basis.z.normalized()
+	for mat in glazing:
+		mat.set_shader_parameter("sun_dir", direction)
+	afternoon.set_shader_parameter("sun_dir", direction)
+	afternoon.set_shader_parameter("brightness", 1. if enabled else .55)
+	env.sky.sky_material = afternoon
+	env.ambient_light_color = Color("bcd4f9" if enabled else "acc8ee")
+	env.ambient_light_energy = .434 if enabled else .38
+	env.fog_enabled = true
+	env.fog_density = .00285 if enabled else .0046
+	env.fog_sky_affect = .0
+	env.fog_light_color = Color("d5d8e3" if enabled else "b1c2d8")
+	env.fog_light_energy = .72 if enabled else .575
+	env.fog_sun_scatter = .065
+	env.fog_aerial_perspective = .19
+	env.adjustment_contrast = 1.112 if enabled else 1.10
+	env.adjustment_saturation = .94 if enabled else .89
+	env.tonemap_exposure = .85 if enabled else .91
+	env.ssr_enabled = false
+
+
+func indoor(high: bool):
+	env.sky.sky_material = panorama
+	env.ambient_light_color = Color("cddbf3")
+	env.ambient_light_energy = .43
+	sun.rotation_degrees = Vector3(-24., 64., 0.)
+	sun.light_color = Color("ffd2a0")
+	sun.light_energy = 2.27
+	env.fog_enabled = false
+	env.adjustment_contrast = 1.075
+	env.adjustment_saturation = .93
+	env.ssr_enabled = high and RenderingServer.get_current_rendering_method()=="forward_plus"
+	env.tonemap_exposure = .97
 
 
 func quality(high):
 	var full = RenderingServer.get_current_rendering_method() == "forward_plus"
-	env.ssao_enabled = high and full
+	# 4x MSAA, SSAO and SSIL together took the 1080p campus battle on a 780M
+	# from ~58 fps to ~18 fps (tests/perf.gd), while the rest cost little.
+	# High keeps full render scale, glow and long shadows; smooth drops to 0.8.
+	env.ssao_enabled = false
 	env.ssao_radius = 1.58
 	env.ssao_intensity = 3.73
 	env.ssao_power = 1.74
 	env.ssao_light_affect = .37
-	env.ssil_enabled = high and full
+	env.ssil_enabled = false
 	env.ssil_radius = 3.12
 	env.ssil_intensity = .82
 	env.ssao_sharpness = .84
@@ -148,5 +186,5 @@ func quality(high):
 	env.glow_strength = .63
 	env.glow_hdr_threshold = 1.3
 	sun.directional_shadow_max_distance = 132 if high else 74
-	get_viewport().msaa_3d = Viewport.MSAA_4X if high else Viewport.MSAA_DISABLED
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	get_viewport().scaling_3d_scale = 1. if high else .8

@@ -30,7 +30,8 @@ void fragment(){
   color=pigment*.135;
   gloss=.147;
   material=.52;
-  EMISSION=pow(sky,vec3(1.35))*(warm?vec3(.88,.36,.145):vec3(.34,.58,.82))*(.52+patina*.25);
+  float fresnel=pow(1.-clamp(abs(dot(VIEW,NORMAL)),0.,1.),3.);
+  EMISSION=pow(sky,vec3(1.35))*(warm?vec3(.88,.36,.145):vec3(.34,.58,.82))*(.42+patina*.21+fresnel*.39);
  }else{
   vec3 bump=texture(normal_fiber,u*4.7).rgb;
   NORMAL_MAP=bump;
@@ -39,10 +40,10 @@ void fragment(){
     color*=clamp(.96+3.5*(thread-.134)+(grit-.66)*.3,.26,1.7);
     color=mix(color,color*vec3(.54,.615,.62),smoothstep(.512,.566,pattern)*.83);
     color+=vec3(.055,.045,.029)*smoothstep(.60,.78,patina);
-    NORMAL_MAP_DEPTH=.67;
-    gloss=.46+.38*grit;
-    RIM=.105;
-    RIM_TINT=.71;
+    NORMAL_MAP_DEPTH=.54;
+    gloss=.52+.31*grit;
+    RIM=.175;
+    RIM_TINT=.62;
   }else{
     NORMAL_MAP_DEPTH=kind==2?.18:.39;
     gloss=(kind==2?.36:.54)+(patina-.5)*.95;

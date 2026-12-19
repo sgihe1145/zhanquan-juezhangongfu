@@ -36,19 +36,19 @@ func material(key, colour, rough=.67, glow=0.,metal=0.):
 
 
 func palette():
-	material("plaster","f2e8d7")
-	material("cream","cdc8b9",.38)
+	material("plaster","f0e7d9",.81)
+	material("cream","cfc9ba",.48)
 	material("tile","eae7db")
 	material("seam","777873")
 	material("skirt","262629",.29)
-	material("door","302c2a",.41)
-	material("panel","241f1e",.46)
+	material("door","382d27",.39)
+	material("panel","2a201d",.43)
 	material("metal","adaea5",.27,.0,.79)
 	material("white","fdfbf0")
 	material("blue","255672")
 	material("poster","42799a")
 	material("board","24453f",.59)
-	material("lamp","fff4df",.3,1.64)
+	material("lamp","fff1d5",.3,1.84)
 	material("wood","bb9063",.41)
 	material("oak","734a31",.39)
 	material("amber","ba6337")
@@ -123,10 +123,10 @@ func light(x,z,energy):
 	if not visuals:return
 	var source=OmniLight3D.new()
 	source.position=Vector3(x,2.81,z)
-	source.light_color=Color("fff0d9")
+	source.light_color=Color("ffe5c8")
 	source.omni_range=5.7
 	source.omni_attenuation=.78
-	source.light_energy=energy
+	source.light_energy=energy*.93
 	add_child(source)
 
 
@@ -270,7 +270,7 @@ func classroom(z,n):
 	box("blue",-5.61,2.812,front,1.84,.276,.061)
 	if visuals:
 		var lab=Label3D.new()
-		lab.text="N O R T H L I N E     /     %02d"%(n+1)
+		lab.text="W A R   D O G     /     %02d"%(n+1)
 		lab.font=preload("res://art/Speed.ttf")
 		lab.pixel_size=.00193
 		lab.font_size=52

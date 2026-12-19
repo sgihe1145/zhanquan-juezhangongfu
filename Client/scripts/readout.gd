@@ -2,9 +2,9 @@ extends Control
 const CN = preload("res://art/Arena.otf")
 const NUMBER = preload("res://art/Speed.ttf")
 const SIDES = preload("res://scripts/runner.gd").SIDES
-const INK = Color("0b131cda")
-const WHITE = Color("f6fafb")
-const AMBER = Color("ffca72")
+const INK = Color("091723df")
+const WHITE = Color("f6f6ee")
+const AMBER = Color("ffc178")
 var game
 
 

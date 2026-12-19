@@ -2,7 +2,7 @@ extends "res://scripts/readout.gd"
 ## Tactical overlay. The overview and locator share one projection per map.
 const SQUAD_COLOR = Color("9ce5a2")
 const MUTED = Color("b3c6d0")
-const FILL = Color("091622ed")
+const FILL = Color("0a1924e8")
 const RED = Color("ff9175")
 const DEPOT = preload("res://scripts/yard.gd")
 var r
@@ -40,6 +40,9 @@ func node_icon(p, j, rad, selected = false):
 func header():
 	var x = mid
 	block(x - 259, 17, 518, 79, INK)
+	block(x - 259, 17, 518, 1, Color("d6ebf03d"))
+	for dx in [-96,96]:
+		block(x+dx,31,1,51,Color("c5e1ef30"))
 	for t in 2:
 		var sign_t = 2 * t - 1
 		var px = x + sign_t * 180

@@ -32,9 +32,10 @@ void fragment(){
    dye*=clamp(.59+texture(creases,UV).g*4.7,.42,1.21);
  }
  ALBEDO=dye*clamp(.925+(cloth-.134)*2.75,.51,1.27);
- ROUGHNESS=.77;
- RIM=.16;
- RIM_TINT=.47;
+ // Break up the highlight on the jacket without changing team colours.
+ ROUGHNESS=clamp(.77+(cloth-.134)*.52,.63,.87);
+ RIM=coat?.22:.13;
+ RIM_TINT=.54;
  NORMAL_MAP=texture(relief,UV).rgb;
- NORMAL_MAP_DEPTH=coat?.87:.5;
+ NORMAL_MAP_DEPTH=coat?.68:.43;
 }

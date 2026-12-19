@@ -1,0 +1,240 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEditor.SceneManagement;
+
+namespace Northline.Import
+{
+    public static class MatchChecks
+    {
+        static void Require(bool value,string label)
+        {
+            if(!value) throw new InvalidDataException("Northline match: "+label);
+        }
+        static void Rules()
+        {
+            var s=new MatchState(GameMode.Conquest){time=0};
+            s.players[0].position=s.players[1].position=MatchState.Nodes[0];
+            s.Step(1);Require(s.progress[0]==0,"balance");
+            s.players[1].position=s.Spawn(1);
+            s.Step(8);Require(s.owner[0]==0 && s.score[1]==152,"tickets");
+            s.players[0].position=s.Spawn(0);s.players[1].position=MatchState.Nodes[0];
+            s.Step(8);Require(s.owner[0]==-1,"neutral");
+            s=new MatchState(GameMode.Breakthrough){time=0};
+            for(int j=0;j<2;j++)
+            {
+                s.players[0].position=MatchState.Nodes[j];s.Step(25);
+                Require(s.stage==j+1 && s.score[0]==50+12*(j+1),"reinforcement");
+                s.Step(9);Require(s.progress[j+1]==-1,"locked");
+            }
+            s.players[0].position=MatchState.Nodes[2];s.time=s.Duration;s.Step(1);
+            Require(s.overtime && !s.finished,"overtime");
+            s.players[0].position=Vector3.zero;s.Step(.02f);Require(s.finished && s.winner==1,"defence");
+            s=new MatchState(GameMode.Flags){time=0};
+            var runner=s.players[0];runner.position=MatchState.Bases[1];s.Step(.1f);
+            runner.position=Vector3.zero;s.Hit(s.players[1],runner,100);
+            Require(s.dropped[1]>0 && !s.Home(1),"drop");
+            s.Step(12);Require(s.Home(1),"return");
+            for(int i=0;i<3;i++)
+            {
+                s.Deploy(runner);
+                runner.position=MatchState.Bases[1];s.Step(.1f);
+                runner.position=MatchState.Bases[0];s.Step(.1f);
+            }
+            Require(s.finished && s.winner==0,"flag score");
+            using(var sim=new MatchSimulation(GameMode.Conquest))
+            {
+                var m=sim.State;m.time=1;
+                foreach(var p in m.players) sim.Human[p.slot]=true;
+                m.players[0].safe=0;
+                m.Hit(m.players[1],m.players[0],100);
+                sim.Input[2].aid=true;
+                for(int i=0;i<105;i++) sim.Step();
+                Require(m.players[0].Up && m.players[0].health==86 && m.score[0]==155,"rescue");
+                Require(m.eventCount==1 && m.events[0].outcome==MatchState.Outcome.Down &&
+                    m.players[0].lastAttacker==-1,"rescue cancels elimination");
+                m.players[0].safe=0;
+                m.Hit(m.players[1],m.players[0],100);sim.Input[2].aid=false;
+                for(int i=0;i<545;i++) sim.Step();
+                Require(m.players[0].Up && m.score[0]==154,"redeploy");
+                Require(m.eventCount==3 && m.events[2].outcome==MatchState.Outcome.Eliminated &&
+                    m.events[2].attacker==1 && m.events[2].victim==0,"confirmed on redeploy");
+            }
+            Debug.Log("Northline match rules OK");
+        }
+        static void Weapons()
+        {
+            using var sim=new MatchSimulation(GameMode.Conquest);
+            var m=sim.State;m.time=1f;
+            foreach(var p in m.players){sim.Human[p.slot]=true;p.safe=0;}
+            var rifle=m.players[0];var smg=m.players[2];var scout=m.players[6];
+            Require(rifle.weapon==0 && rifle.stowed==3 && rifle.rounds==30 && rifle.reserve==90 && rifle.grenades==2,"rifle loadout");
+            Require(smg.weapon==1 && smg.rounds==30 && smg.reserve==120,"smg loadout");
+            Require(scout.weapon==2 && scout.rounds==10 && scout.reserve==30,"scout loadout");
+            sim.Input[0]=new Controls{pressed=true};
+            sim.Input[0].Append(default);
+            sim.Step();
+            Require(smg.shots==0 && rifle.shots==1 && rifle.rounds==29 && !sim.Input[0].pressed,"queued click fires once");
+            for(int i=0;i<18;i++) sim.Step();
+            Require(rifle.shots==1 && rifle.rounds==29,"release stops firing");
+            sim.Input[0]=new Controls{swap=true};sim.Step();
+            Require(rifle.weapon==3 && rifle.stowed==0 && rifle.rounds==20 && rifle.reserve==120,"swap sidearm");
+            for(int i=0;i<22;i++) sim.Step();
+            sim.Input[0]=new Controls{swap=true};sim.Step();
+            Require(rifle.weapon==0 && rifle.stowed==3 && rifle.rounds==29,"swap rifle");
+            for(int i=0;i<23;i++) sim.Step();
+            sim.Input[0]=new Controls{holdGrenade=true,fire=true,swap=true};
+            for(int i=0;i<360;i++) sim.Step();
+            Require(rifle.holding && rifle.shots==1 && rifle.grenades==2 && m.blasts==0 && m.nades.Length==0,"hold for six seconds");
+            sim.Input[0]=new Controls{yaw=0,pitch=85,grenade=true};sim.Step();
+            Require(rifle.grenades==1 && m.nades.Length==1,"throw grenade");
+            for(int i=0;i<80;i++) sim.Step();
+            Require(m.nades.Length==1 && m.blasts==0,"grenade landed");
+            Vector3 rest=m.nades[0];
+            var field=typeof(MatchSimulation).GetField("bodies",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            var bodies=(CharacterController[])field.GetValue(sim);
+            var enemy=m.players[1];
+            var body=bodies[enemy.slot];body.enabled=false;body.transform.position=rest+Vector3.up*.05f;body.enabled=true;
+            enemy.safe=0;
+            sim.Step();
+            int guard=0;
+            Vector3 lastPosition=rest;
+            while(m.blasts==0 && guard++<130)
+            {
+                lastPosition=m.nades[0];
+                sim.Step();
+            }
+            Require(m.blasts==1 && !enemy.Up,"grenade blast "+enemy.health+" at "+m.blastPos+" enemy "+enemy.position);
+            Require(m.blastHistory[0]==m.blastPos && m.blastPos==lastPosition,"blast event position");
+            Require(enemy.hitBy==MatchState.Explosion && m.events[0].cause==MatchState.Explosion,"blast attribution");
+            Debug.Log("Northline match weapons OK rifle="+rifle.weapon+" grenades="+rifle.grenades+" victim="+enemy.health);
+        }
+        static void Deployment()
+        {
+            using var sim=new MatchSimulation(GameMode.Conquest);
+            var s=sim.State;
+            var p=s.players[0];
+            foreach(var q in s.players) sim.Human[q.slot]=true;
+            sim.BeginDeployment(0);
+            Require(!p.Up && p.staging,"initial deployment");
+            sim.Input[0]=new Controls{role=4,deploy=3};sim.Step();
+            Require(p.rejected==1 && p.staging,"neutral point blocked");
+            Require(MatchSimulation.Resolve(s,p,5,out var flank) || MatchSimulation.Resolve(s,p,6,out flank),"flank spawn");
+            int id=MatchSimulation.Resolve(s,p,5,out flank)?5:6;
+            MatchSimulation.Resolve(s,p,id,out flank);
+            sim.Input[0]=new Controls{deploy=id,role=3};sim.Step();
+            Require(p.Up && p.weapon==4 && p.rounds==40 && p.position==flank,"support flank");
+            for(int r=1;r<=4;r++)
+            {
+                sim.Input[0]=new Controls{role=r};sim.Step();
+                Require(p.weapon==MatchState.RoleWeapon[r-1] && p.rounds==MatchState.Mag[p.weapon],"warmup role "+r);
+            }
+            s.time=1;p.safe=0;
+            s.Hit(s.players[1],p,100);
+            for(int i=0;i<560;i++) sim.Step();
+            Require(p.staging && p.deaths==1 && s.score[0]==154 && s.eventCount==2,"one ticket during staging");
+            s.owner[1]=0;s.progress[1]=1;
+            sim.Input[0]=new Controls{role=4,deploy=3};sim.Step();
+            Require(p.Up && p.weapon==2 && p.deaths==1 && s.score[0]==154 && (p.position-MatchState.Nodes[1]).magnitude<4,"spawn on B");
+            sim.BeginDeployment(0);
+            Require(MatchSimulation.Resolve(s,p,9,out var mate) && (mate-s.players[2].position).magnitude<4,"squad spawn");
+            s.players[2].sinceHit=0;
+            Require(!MatchSimulation.Resolve(s,p,9,out _),"squad under fire");
+            Debug.Log("Northline match deployment OK");
+        }
+        static void Network(int side,GameMode mode)
+        {
+            using var host=MatchRoom.Host(mode,side,1,true);
+            var guests=new MatchRoom[4];
+            void Pump(int n)
+            {
+                for(int tick=0;tick<n;tick++)
+                {
+                    host.Pump(.02f);
+                    foreach(var client in guests) client?.Pump(.02f);
+                    host.Simulation?.Step();
+                    System.Threading.Thread.Sleep(1);
+                }
+            }
+            try
+            {
+                for(int i=0;i<4;i++) guests[i]=MatchRoom.Join("127.0.0.1",i);
+                Pump(45);
+                Require(!host.CanStart && host.Seats.Count==5,"lobby");
+                foreach(var g in guests) g.ToggleReady();
+                Pump(30);
+                Require(host.CanStart && guests.Select(g=>g.Slot).Distinct().Count()==4,"ready");
+                host.Begin();Pump(20);
+                Require(guests.All(g=>g.State!=null && g.State.mode==mode && g.State.players.Length==host.State.players.Length),"sync");
+                var slot=guests[0].Slot;
+                if(mode!=GameMode.Flags)
+                {
+                    Require(guests.All(g=>g.State.players[g.Slot].staging),"remote deployment");
+                    host.Submit(new Controls{role=2,deploy=1});
+                    foreach(var g in guests) g.Submit(new Controls{role=3,deploy=1});
+                    Pump(18);
+                    Require(guests.All(g=>g.State.players[g.Slot].weapon==4 && g.State.players[g.Slot].Up),"remote HK416");
+                }
+                host.State.time=1;
+                guests[0].Submit(new Controls{x=1,yaw=50,pressed=true});
+                Pump(32);
+                Require(host.State.players[slot].yaw==50 && guests[1].State.players[slot].yaw==50,"remote input");
+                Require(host.State.players[slot].shots==1 && guests[1].State.players[slot].shots==1,"remote single click");
+                if(mode!=GameMode.Flags)
+                {
+                    guests[0].Submit(new Controls{holdGrenade=true});Pump(15);
+                    Require(guests[1].State.players[slot].holding,"remote hold");
+                    guests[0].Submit(new Controls{grenade=true});Pump(15);
+                    Require(!guests[1].State.players[slot].holding && guests[1].State.nades.Length==1,"remote throw");
+                }
+                int other=slot^1;
+                var victim=host.State.players[other];
+                victim.safe=0;
+                int count=host.State.eventCount;
+                host.State.Hit(host.State.players[slot],victim,100);
+                Pump(8);
+                Require(guests[1].State.eventCount>count &&
+                    guests[1].State.events[count%host.State.events.Length].attacker==slot &&
+                    !guests[0].State.players[other].Up,"remote feedback");
+                guests[0].Dispose();guests[0]=null;Pump(15);
+                Require(!host.Simulation.Human[slot] && host.Seats.Count==4,"bot fill");
+                host.State.Finish(1);Pump(15);
+                Require(guests[2].State.finished && guests[2].State.winner==1,"results");
+                host.Lobby();Pump(30);
+                Require(guests[1].State==null && !host.CanStart && !guests[1].Ready,"return");
+                Debug.Log("Northline match TCP loopback OK host="+side+" mode="+mode);
+            }
+            finally {foreach(var client in guests) client?.Dispose();}
+        }
+        public static void Verify()
+        {
+            if(!File.Exists(CampusBuilder.ScenePath)) CampusBuilder.Generate();
+            EditorSceneManager.OpenScene(CampusBuilder.ScenePath);
+            UnityEngine.Object.FindFirstObjectByType<CampusTour>().GetComponent<CharacterController>().enabled=false;
+            Physics.SyncTransforms();
+            Rules();
+            Weapons();
+            Deployment();
+            Network(0,GameMode.Conquest);
+            Network(1,GameMode.Breakthrough);
+            Network(0,GameMode.Flags);
+            var routes=new CampusRoutes(GameObject.Find("Campus collision").GetComponentsInChildren<BoxCollider>());
+            foreach(GameMode mode in Enum.GetValues(typeof(GameMode)))
+            using(var sim=new MatchSimulation(mode))
+            {
+                var s=sim.State;
+                foreach(var p in s.players) for(int j=0;j<5;j++)
+                    Require(routes.Reachable(p.position,j),mode+" route "+p.slot+" to "+j);
+                for(int t=0;t<60*550 && !s.finished;t++)
+                {
+                    sim.Step();
+                    if(t==60*58 || t==60*180 || t==60*300)
+                        Debug.Log($"Northline track {mode} {t/60} {s.stage} {s.holder[0]}/{s.holder[1]} "+string.Join(" ",s.players.Select(p=>p.position.ToString("F0"))));
+                }
+                Debug.Log($"Northline result {mode} t={s.time:F1} {s.score[0]}:{s.score[1]} winner={s.winner} tags={s.players.Sum(p=>p.tags)} caps={s.players.Sum(p=>p.captures)} revives={s.players.Sum(p=>p.revives)}");
+                Require(s.finished && s.players.Sum(p=>p.tags)>0,mode+" finish");
+            }
+        }
+    }
+}

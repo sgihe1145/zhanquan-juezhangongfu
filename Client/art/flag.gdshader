@@ -10,10 +10,15 @@ void vertex(){
 void fragment(){
  vec2 xy=UV;
  float k=abs(xy.x-.48+.54*abs(xy.y-.50));
- float logo=step(k,.065)*step(abs(xy.y-.5),.32);
- logo+=step(abs(xy.x-.71+.54*abs(xy.y-.50)),.049)*step(abs(xy.y-.5),.32);
- float stripe=step(xy.x,.081)+step(.949,xy.x);
+ vec2 fw=max(fwidth(xy),vec2(.0001))*.5;
+ float logo=1.-smoothstep(.065-fw.x,.065+fw.x,k);
+ logo+=1.-smoothstep(.049-fw.x,.049+fw.x,abs(xy.x-.71+.54*abs(xy.y-.50)));
+ logo*=1.-smoothstep(.32-fw.y,.32+fw.y,abs(xy.y-.5));
+ float stripe=1.-smoothstep(.081-fw.x,.081+fw.x,xy.x)+smoothstep(.949-fw.x,.949+fw.x,xy.x);
  ALBEDO=mix(tone,vec3(.94),clamp(logo+stripe,0.,1.));
- EMISSION=ALBEDO*.21;
+ EMISSION=ALBEDO*.15;
+ BACKLIGHT=ALBEDO*.31;
+ RIM=.18;
+ RIM_TINT=.68;
  ROUGHNESS=.8;
 }

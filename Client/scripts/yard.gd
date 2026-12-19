@@ -20,13 +20,17 @@ func material(key, path, tint, scale = .45, shiny = false):
 		m.albedo_texture = load("res://" + path + "_diff.jpg")
 		m.normal_enabled = true
 		m.normal_texture = load("res://" + path + "_nor_gl.jpg")
-		m.normal_scale = .74
+		m.normal_scale = .54 if shiny else .69
 		m.uv1_triplanar = true
 		m.uv1_world_triplanar = true
 		m.uv1_scale = Vector3.ONE * scale
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	m.roughness = .31 if shiny else .86
-	m.metallic = .52 if shiny else .03
+	m.roughness = .395 if shiny else .83
+	m.metallic = .57 if shiny else .015
+	if path in ["surfaces/rusty_painted_metal", "surfaces/cracked_concrete_wall", "surfaces/peeling_painted_wall"]:
+		m.roughness_texture = load("res://" + path + "_rough.jpg")
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.roughness = .88
 	finishes[key] = m
 
 
@@ -306,21 +310,23 @@ func building(i, centre):
 func palette():
 	live = DisplayServer.get_name() != "headless"
 	if live:
-		material("ground","world/asphalt_02","d9dadd",.19)
+		material("ground","world/asphalt_02","c5cbd2",.19)
+		finishes.ground.roughness=.68
+		finishes.ground.normal_scale=.47
 		material("brick","surfaces/painted_brick","c0c9cb",.47)
 		material("chalk","surfaces/peeling_painted_wall","a88972",.35)
 		material("stone","surfaces/cracked_concrete_wall","bbb8ad")
 		material("steel","surfaces/rusty_painted_metal","595954",.47,true)
 		material("zinc","world/dirty_concrete","c9cece",.27,true)
 		material("paint","world/rough_plaster_03","f4a842")
-		material("window","","8eafc57a",1.,true)
+		material("window","","82a8c47a",1.,true)
 		finishes.window.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 		finishes.window.roughness=.14
 		material("wood","world/bark_brown_02","c09973",.3)
 		material("lamp","","fff2d1")
 		finishes.lamp.emission_enabled=true
-		finishes.lamp.emission=Color("fff5df")
-		finishes.lamp.emission_energy_multiplier=2.1
+		finishes.lamp.emission=Color("ffdeac")
+		finishes.lamp.emission_energy_multiplier=3.15
 		material("paper","","cdcac1")
 		material("hoop","","356b57",1.,true)
 

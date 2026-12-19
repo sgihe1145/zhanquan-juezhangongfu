@@ -28,6 +28,14 @@ var light: OmniLight3D
 func setup(game):
 	g = game
 	equip(0)
+	# A soft skylight on the first-person meshes only. It never lights the map.
+	var bounce = OmniLight3D.new()
+	bounce.light_cull_mask = 1 << 7
+	bounce.light_color = Color("c0dfff")
+	bounce.light_energy = .34
+	bounce.omni_range = 1.7
+	bounce.position = Vector3(-.47,.37,-.31)
+	add_child(bounce)
 	light = OmniLight3D.new()
 	add_child(light)
 	light.omni_range = 2.3
@@ -43,6 +51,8 @@ func equip(id):
 	which = id
 	if not rigs.has(id):
 		rigs[id] = Gear.make(id,false)
+		for part in rigs[id].find_children("*","MeshInstance3D",true,false):
+			part.layers = 1 | (1 << 7)
 		add_child(rigs[id])
 	rig = rigs[id]
 	rig.show()
