@@ -217,6 +217,9 @@ namespace Northline.Import
             var instance=UnityEngine.Object.Instantiate(prefab);
             try
             {
+                // Keep glTFast SceneObjectCreation.Always on this animation-free skin.
+                // Otherwise the importer collapses Character and breaks the shared clip paths.
+                Require(instance.transform.Find("Character/mixamorig:Hips")!=null,"Student animation root");
                 var skins=instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 Require(skins.Length>=2 && skins.All(r=>r.sharedMesh && r.bones.Length>0 &&
                     r.bones.All(t=>t!=null)),"Student head and uniform skins");
