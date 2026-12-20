@@ -9,10 +9,28 @@ namespace Northline.Import
     public static class MatchAssets
     {
         const string Folder = "Assets/Generated/Resources";
+        // Old Library caches can retain a Built-in forward pass that URP only draws in shadow maps.
+        static void CheckMaterials(string path)
+        {
+            Material[] Read() => AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>().ToArray();
+            bool Invalid(Material m) => !m.shader || m.shader.name.StartsWith("glTF/",StringComparison.Ordinal)
+                || m.shader.name == "Hidden/InternalErrorShader";
+            var materials = Read();
+            if (materials.Any(Invalid))
+            {
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+                materials = Read();
+            }
+            if (materials.Length == 0 || materials.Any(Invalid))
+                throw new InvalidDataException("Missing or incompatible URP material in " + path);
+            Debug.Log("Northline render " + path + " " + string.Join(",",materials.Select(m=>m.shader.name).Distinct()));
+        }
+
         public static void Prepare()
         {
             if (!AssetDatabase.IsValidFolder("Assets/Generated")) AssetDatabase.CreateFolder("Assets","Generated");
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/Generated","Resources");
+            CheckMaterials("Assets/Northline/Resources/Soldier.glb");
             var paths = new[] { "art/Courier.glb", "art/Varsity.glb",
                 "equipment/HK416.glb", "equipment/Frag.glb", "equipment/Compact.glb", "equipment/Scout.glb", "equipment/Pistol.glb",
                 "equipment/cs2/AK47.glb", "equipment/cs2/AWP.glb", "equipment/cs2/Glock18.glb", "equipment/cs2/MP9.glb",
@@ -26,6 +44,7 @@ namespace Northline.Import
                     File.Copy(src, dest, true);
                 AssetDatabase.ImportAsset(dest, ImportAssetOptions.ForceSynchronousImport);
                 if (!dest.EndsWith(".glb")) continue;
+                CheckMaterials(dest);
                 var obj = AssetDatabase.LoadAssetAtPath<GameObject>(dest);
                 if (!obj) throw new IOException("Failed to import " + dest);
                 var contents = AssetDatabase.LoadAllAssetsAtPath(dest);

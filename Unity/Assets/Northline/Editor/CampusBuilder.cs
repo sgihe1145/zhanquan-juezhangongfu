@@ -67,23 +67,9 @@ namespace Northline.Import
 
         static void Pipeline()
         {
-            var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(Folder + "/Afternoon.asset");
-            if (!pipeline)
-            {
-                var renderer = Store(ScriptableObject.CreateInstance<UniversalRendererData>(), "Forward.asset");
-                pipeline = UniversalRenderPipelineAsset.Create(renderer);
-                pipeline = Store(pipeline, "Afternoon.asset");
-            }
-            pipeline.shadowDistance = 105f;
-            pipeline.shadowCascadeCount = 3;
-            pipeline.mainLightShadowmapResolution = 2048;
-            pipeline.msaaSampleCount = 4;
-            pipeline.shadowDepthBias = .65f;
-            pipeline.shadowNormalBias = .62f;
-            var options = new SerializedObject(pipeline);
-            options.FindProperty("m_SoftShadowsSupported").boolValue = true;
-            options.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(pipeline);
+            // glTFast chooses its shader family on the first import, before scene generation.
+            var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Northline/CampusURP.asset");
+            if (!pipeline) throw new InvalidDataException("Missing CampusURP.asset");
             GraphicsSettings.defaultRenderPipeline = pipeline;
             QualitySettings.renderPipeline = pipeline;
         }
@@ -188,9 +174,9 @@ namespace Northline.Import
         {
             var source = new DistrictSource(Root);
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets", "Generated");
-            MatchAssets.Prepare();
             PlayerSettings.colorSpace = ColorSpace.Linear;
             Pipeline();
+            MatchAssets.Prepare();
             var materials = Finishes(source);
             var meshes = source.Meshes.Select(CreateMesh).ToArray();
             var font = Import<Font>("art/Arena.otf");
