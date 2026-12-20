@@ -214,7 +214,93 @@ namespace Northline
             }
             Box(0,1.8f,44.87f,.03f,1.32f,.11f,Ink);
             Box(0,.52f,44.69f,2.45f,.18f,.51f,Ink);
-            glasses=Box(1.48f,.04f,24,.16f,.02f,.048f,Metal);
+            glasses=Spectacles(root.transform);
+            glasses.localPosition=new Vector3(1.48f,.04f,24);
+            glasses.localRotation=Quaternion.Euler(-3,24,5);
+        }
+        Transform head,frames;
+        Mesh frameMesh;
+        Vector3 headSize;
+        // One black acetate frame shared by the animated face and the dropped prop.
+        // Shape it in local metres with Y up, temples extending along -Z.
+        Transform Spectacles(Transform parent)
+        {
+            if(!frameMesh)
+            {
+                var segments=new List<CombineInstance>();
+                System.Action<Vector3,Vector3,float> bar=(a,b,w)=>
+                {
+                    var direction=b-a;
+                    segments.Add(new CombineInstance {
+                        mesh=cube,transform=Matrix4x4.TRS((a+b)*.5f,Quaternion.FromToRotation(Vector3.forward,direction),
+                            new Vector3(w,w,direction.magnitude+w*.5f))
+                    });
+                };
+                for(int side=-1;side<=1;side+=2)
+                {
+                    var prev=Vector3.zero;
+                    for(int j=0;j<=40;j++)
+                    {
+                        float t=j*Mathf.PI/20, u=Mathf.Cos(t), v=Mathf.Sin(t);
+                        float x=.038f+.030f*Mathf.Sign(u)*Mathf.Sqrt(Mathf.Abs(u));
+                        float y=.021f*Mathf.Sign(v)*Mathf.Sqrt(Mathf.Abs(v));
+                        var point=new Vector3(side*(x+y*.07f),y,.004f-x*x*2.55f);
+                        if(j!=0)bar(prev,point,y>.01f?.0041f:.0028f);
+                        prev=point;
+                    }
+                    bar(new Vector3(side*.068f,.01f,-.008f),new Vector3(side*.081f,.013f,-.05f),.0045f);
+                    bar(new Vector3(side*.081f,.013f,-.05f),new Vector3(side*.087f,.01f,-.132f),.004f);
+                    bar(new Vector3(side*.087f,.01f,-.132f),new Vector3(side*.083f,-.012f,-.154f),.004f);
+                }
+                bar(new Vector3(-.009f,.007f,.004f),new Vector3(.009f,.007f,.004f),.004f);
+                frameMesh=new Mesh {name="Black frames"};
+                frameMesh.CombineMeshes(segments.ToArray());
+            }
+            var tform=new GameObject("Spectacles").transform;
+            tform.SetParent(parent,false);
+            tform.gameObject.AddComponent<MeshFilter>().sharedMesh=frameMesh;
+            tform.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Paint(0x090a0e,false);
+            return tform;
+        }
+        void FitCompanion()
+        {
+            // Keep the shared rig, clips and multiplayer prefab unmodified.
+            companion.transform.localScale=new Vector3(1.14f,.947f,1.13f);
+            foreach(var bone in companion.GetComponentsInChildren<Transform>())
+                if(bone.name=="Head"){head=bone;break;}
+            if(head)
+            {
+                headSize=Vector3.Scale(head.localScale,new Vector3(1.05f,1,1.01f));
+                frames=Spectacles(head);
+                // In the Varsity bind pose head-local +Z points up, -Y points forward.
+                frames.localPosition=new Vector3(0,-.134f,.141f);
+                frames.localRotation=Quaternion.Euler(90,0,0)*Quaternion.AngleAxis(-4,Vector3.forward);
+            }
+            foreach(var r in companion.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var materials=r.sharedMaterials;
+                for(int i=0;i<materials.Length;i++)
+                {
+                    var original=materials[i];
+                    if(!original || original.name!="Hair")continue;
+                    var hair=Paint(0xd2d4d5,false);
+                    Texture strands=original.HasProperty("baseColorTexture") ? original.GetTexture("baseColorTexture") : original.mainTexture;
+                    if(strands)
+                    {
+                        hair.SetTexture("_Strands",strands);
+                        hair.EnableKeyword("STORY_HAIR");
+                    }
+                    materials[i]=hair;
+                }
+                r.sharedMaterials=materials;
+                for(int i=0;i<materials.Length;i++)
+                {
+                    if(!materials[i] || materials[i].name!="Warmup")continue;
+                    var block=new MaterialPropertyBlock();
+                    var c=new Color(.78f,.85f,.9f);
+                    block.SetColor("_BaseColor",c);block.SetColor("baseColorFactor",c);r.SetPropertyBlock(block,i);
+                }
+            }
         }
         public StoryStage(Set s)
         {
@@ -249,17 +335,7 @@ namespace Northline
                     if(c.name=="Walk")walk=c;
                     if(c.name=="Run")run=c;
                 }
-                var block=new MaterialPropertyBlock();
-                foreach(var r in companion.GetComponentsInChildren<Renderer>())
-                {
-                    var m=r.sharedMaterials;
-                    for(int i=0;i<m.Length;i++)
-                    {
-                        if(m[i].name!="Hair" && m[i].name!="Warmup")continue;
-                        Color c=m[i].name=="Hair"?new Color(.92f,.92f,.9f):new Color(.78f,.85f,.9f);
-                        block.SetColor("_BaseColor",c);block.SetColor("baseColorFactor",c);r.SetPropertyBlock(block,i);
-                    }
-                }
+                FitCompanion();
             }
             if(s==Set.Stairs||s==Set.Office||s==Set.Lab)
             {
@@ -295,10 +371,12 @@ namespace Northline
                 float lateral=room==Set.Stairs && r.X>2.5f ?4.58f:room==Set.Yard?1.65f:.78f;
                 var tr=companion.transform;
                 tr.localPosition=new Vector3(lateral,hurt?.39f:0,hurt?24.7f:lead);
-                tr.localRotation=Quaternion.Euler(hurt?-83:0,wait||!moving?180:lead<before?180:0,0);
+                tr.localRotation=Quaternion.Euler(hurt?-83:0,wait?198:(!moving || lead<before?180:0),0);
                 var clip=moving && !hurt?(room==Set.Yard?run:walk):rest;
                 gait+=dt;
                 if(clip)clip.SampleAnimation(companion,hurt?0:Mathf.Repeat(gait,clip.length));
+                if(head)head.localScale=headSize;
+                if(frames)frames.gameObject.SetActive(!hurt);
                 companion.SetActive(a!=Act.Carry && !(room==Set.Classroom && a==Act.Hear));
             }
             if(patrol)
@@ -322,6 +400,7 @@ namespace Northline
         public void Dispose()
         {
             root.SetActive(false);Object.Destroy(root);
+            if(frameMesh)Object.Destroy(frameMesh);
             foreach(var m in palette.Values) Object.Destroy(m);
         }
     }

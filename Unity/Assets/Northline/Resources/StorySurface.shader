@@ -1,6 +1,6 @@
 Shader "Northline/StorySurface"
 {
- Properties { _Tint("Albedo and emission",Color)=(1,1,1,0) _Mist("Sweep, glow, exterior, time",Vector)=(0,0,0,0) }
+ Properties { _Strands("Hair coverage",2D)="white" {}  _Tint("Albedo and emission",Color)=(1,1,1,0) _Mist("Sweep, glow, exterior, time",Vector)=(0,0,0,0) }
  SubShader
  {
   Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque"}
@@ -10,14 +10,19 @@ Shader "Northline/StorySurface"
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
+   #pragma multi_compile_local _ STORY_HAIR
+   #ifdef STORY_HAIR
+    TEXTURE2D(_Strands);
+    SAMPLER(sampler_Strands);
+   #endif
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    CBUFFER_START(UnityPerMaterial)
     float4 _Tint, _Mist;
    CBUFFER_END
-   struct V { float4 clip:SV_POSITION; float3 world:TEXCOORD0; float3 norm:TEXCOORD1; };
-   V vert(float4 p:POSITION,float3 n:NORMAL)
+   struct V { float4 clip:SV_POSITION; float3 world:TEXCOORD0; float3 norm:TEXCOORD1;float2 uv:TEXCOORD2; };
+   V vert(float4 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0)
    {
-    V o; o.world=TransformObjectToWorld(p.xyz); o.norm=TransformObjectToWorldNormal(n);
+    V o; o.uv=uv; o.world=TransformObjectToWorld(p.xyz); o.norm=TransformObjectToWorldNormal(n);
     o.clip=TransformWorldToHClip(o.world);return o;
    }
    float hash(float2 p) { float3 h=frac(p.xyx*.1031);h+=dot(h,h.yzx+33.33);return frac((h.x+h.y)*h.z); }
@@ -38,6 +43,11 @@ Shader "Northline/StorySurface"
     float d=length(float2(p.z-_Mist.x+.16*p.x,(p.y-1.15)*.74));
     float3 lamp=float3(1,.81,.53)*(_Mist.y+1.4*exp(-d*d*1.25));
     float3 lit=_Tint.rgb*(lerp(ambient+lamp,.63+sky.xxx,_Mist.z)*dirt+_Tint.a*(.93+.07*sin(31*_Mist.w)));
+    #ifdef STORY_HAIR
+     half4 strand=SAMPLE_TEXTURE2D(_Strands,sampler_Strands,i.uv);
+     clip(strand.a-.35);
+     lit*=.72+min(1.0,strand.r)*.7;
+    #endif
     float fog=1-exp(-distance(i.world,_WorldSpaceCameraPos)*lerp(.065,.014,_Mist.z));
     return half4(lerp(lit,float3(.13,.18,.23),fog*.87),1);
    }
