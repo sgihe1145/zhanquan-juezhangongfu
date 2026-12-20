@@ -1,6 +1,6 @@
 Shader "Northline/StorySurface"
 {
- Properties { _Strands("Hair coverage",2D)="white" {}  _Tint("Albedo and emission",Color)=(1,1,1,0) _Mist("Sweep, glow, exterior, time",Vector)=(0,0,0,0) }
+ Properties { _ClothMap("Source texture",2D)="white" {}  _Tint("Albedo and emission",Color)=(1,1,1,0) _Mist("Sweep, glow, exterior, time",Vector)=(0,0,0,0) }
  SubShader
  {
   Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque"}
@@ -10,12 +10,12 @@ Shader "Northline/StorySurface"
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
-   #pragma multi_compile_local _ STORY_HAIR
-   #ifdef STORY_HAIR
-    TEXTURE2D(_Strands);
-    SAMPLER(sampler_Strands);
-   #endif
+   #pragma multi_compile_local _ STORY_HAIR STORY_JACKET
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   #if defined(STORY_HAIR) || defined(STORY_JACKET)
+    TEXTURE2D(_ClothMap);
+    SAMPLER(sampler_ClothMap);
+   #endif
    CBUFFER_START(UnityPerMaterial)
     float4 _Tint, _Mist;
    CBUFFER_END
@@ -44,9 +44,14 @@ Shader "Northline/StorySurface"
     float3 lamp=float3(1,.81,.53)*(_Mist.y+1.4*exp(-d*d*1.25));
     float3 lit=_Tint.rgb*(lerp(ambient+lamp,.63+sky.xxx,_Mist.z)*dirt+_Tint.a*(.93+.07*sin(31*_Mist.w)));
     #ifdef STORY_HAIR
-     half4 strand=SAMPLE_TEXTURE2D(_Strands,sampler_Strands,i.uv);
+     half4 strand=SAMPLE_TEXTURE2D(_ClothMap,sampler_ClothMap,i.uv);
      clip(strand.a-.35);
      lit*=.72+min(1.0,strand.r)*.7;
+    #elif defined(STORY_JACKET)
+     // Preserve the UV-mapped shoulder stripes, piping and zip, with the uniform colours reversed.
+     float seam=SAMPLE_TEXTURE2D(_ClothMap,sampler_ClothMap,i.uv).g;
+     float3 fabric=lerp(float3(.91,.95,1),float3(.023,.05,.14),smoothstep(.035,.2,seam));
+     lit=fabric*(.48+.39*sky+.1*max(n.y,0)+lamp)*(.9+.1*dirt);
     #endif
     float fog=1-exp(-distance(i.world,_WorldSpaceCameraPos)*lerp(.065,.014,_Mist.z));
     return half4(lerp(lit,float3(.13,.18,.23),fog*.87),1);

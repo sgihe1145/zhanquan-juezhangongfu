@@ -91,6 +91,7 @@ namespace Northline
                 Vector2 target=Destination(r);
                 if(Vector2.Distance(target,new Vector2(r.X,r.Z))>.25f)
                     s.horizontal=Mathf.Atan2(target.x-r.X,target.y-r.Z)*Mathf.Rad2Deg;
+                if(b.action==Act.Hide)s.horizontal=-59;
                 s.vertical=b.action==Act.Aid?36:3;
             }
             if(b.action==Act.End)

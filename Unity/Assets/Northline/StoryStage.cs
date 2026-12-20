@@ -219,6 +219,34 @@ namespace Northline
             glasses.localRotation=Quaternion.Euler(-3,24,5);
         }
         Transform head,frames;
+        readonly Dictionary<string,Transform> rig=new Dictionary<string,Transform>();
+        // Pose after sampling Rest. Keep the lower foot on the ground when bending the knees.
+        void Crouch(Transform actor)
+        {
+            var left=rig["FootL"];var right=rig["FootR"];
+            float floor=Mathf.Min(left.position.y,right.position.y);
+            var axis=actor.right;
+            Bend("ThighL",axis,-71);Bend("ThighR",axis,-75);
+            Bend("ShinL",axis,108);Bend("ShinR",axis,110);
+            Bend("FootL",axis,-37);Bend("FootR",axis,-35);
+            Bend("Spine",axis,26);Bend("Neck",axis,-20);
+            Bend("ArmL",axis,-54);Bend("ArmR",axis,-58);
+            actor.position+=Vector3.up*(floor-Mathf.Min(left.position.y,right.position.y));
+        }
+        void Bend(string bone,Vector3 axis,float degrees)
+        {
+            var t=rig[bone];
+            t.rotation=Quaternion.AngleAxis(degrees,axis)*t.rotation;
+        }
+        void Reach(Transform actor,float amount)
+        {
+            var arm=rig["ArmR"];var elbow=rig["ForearmR"];var hand=rig["HandR"];
+            var a=Quaternion.FromToRotation(elbow.position-arm.position,actor.forward-actor.up*.46f);
+            arm.rotation=Quaternion.Slerp(Quaternion.identity,a,amount)*arm.rotation;
+            var b=Quaternion.FromToRotation(hand.position-elbow.position,actor.forward+actor.up*.26f);
+            elbow.rotation=Quaternion.Slerp(Quaternion.identity,b,amount)*elbow.rotation;
+        }
+        bool canPose;
         Mesh frameMesh;
         Vector3 headSize;
         // One black acetate frame shared by the animated face and the dropped prop.
@@ -267,7 +295,11 @@ namespace Northline
             // Keep the shared rig, clips and multiplayer prefab unmodified.
             companion.transform.localScale=new Vector3(1.14f,.947f,1.13f);
             foreach(var bone in companion.GetComponentsInChildren<Transform>())
-                if(bone.name=="Head"){head=bone;break;}
+                rig[bone.name]=bone;
+            rig.TryGetValue("Head",out head);
+            canPose=true;
+            foreach(string bone in new[]{"FootL","FootR","ThighL","ThighR","ShinL","ShinR","Spine","Neck","ArmL","ArmR","ForearmR","HandR"})
+                canPose&=rig.ContainsKey(bone);
             if(head)
             {
                 headSize=Vector3.Scale(head.localScale,new Vector3(1.05f,1,1.01f));
@@ -282,24 +314,18 @@ namespace Northline
                 for(int i=0;i<materials.Length;i++)
                 {
                     var original=materials[i];
-                    if(!original || original.name!="Hair")continue;
-                    var hair=Paint(0xd2d4d5,false);
-                    Texture strands=original.HasProperty("baseColorTexture") ? original.GetTexture("baseColorTexture") : original.mainTexture;
-                    if(strands)
+                    if(!original || (original.name!="Hair" && original.name!="Warmup"))continue;
+                    bool isHair=original.name=="Hair";
+                    var material=Paint(isHair?0xd2d4d5:0xe3ebfb,false);
+                    var source=original.HasProperty("baseColorTexture") ? original.GetTexture("baseColorTexture") : original.mainTexture;
+                    if(source)
                     {
-                        hair.SetTexture("_Strands",strands);
-                        hair.EnableKeyword("STORY_HAIR");
+                        material.SetTexture("_ClothMap",source);
+                        material.EnableKeyword(isHair?"STORY_HAIR":"STORY_JACKET");
                     }
-                    materials[i]=hair;
+                    materials[i]=material;
                 }
                 r.sharedMaterials=materials;
-                for(int i=0;i<materials.Length;i++)
-                {
-                    if(!materials[i] || materials[i].name!="Warmup")continue;
-                    var block=new MaterialPropertyBlock();
-                    var c=new Color(.78f,.85f,.9f);
-                    block.SetColor("_BaseColor",c);block.SetColor("baseColorFactor",c);r.SetPropertyBlock(block,i);
-                }
             }
         }
         public StoryStage(Set s)
@@ -364,17 +390,23 @@ namespace Northline
                 bool wait=room==Set.Classroom && a==Act.Interact;
                 float wanted=wait?4:Mathf.Min(StoryRun.Length(room)-1.15f,r.Z+3.4f);
                 if(room==Set.Yard)wanted=Mathf.Min(a==Act.Cover || a==Act.Brace?22.1f:24.6f,wanted);
-                if(room==Set.Stairs && r.X>2.5f)wanted=11;
+                bool hiding=room==Set.Stairs && (a==Act.Hide || r.X>3);
+                if(hiding)wanted=12.57f;
                 float before=lead;
                 lead=Mathf.MoveTowards(lead,wanted,dt*4.3f);
                 bool moving=Mathf.Abs(before-lead)>.001f;
-                float lateral=room==Set.Stairs && r.X>2.5f ?4.58f:room==Set.Yard?1.65f:.78f;
+                float lateral=hiding?3.41f:room==Set.Yard?1.65f:.78f;
                 var tr=companion.transform;
                 tr.localPosition=new Vector3(lateral,hurt?.39f:0,hurt?24.7f:lead);
-                tr.localRotation=Quaternion.Euler(hurt?-83:0,wait?198:(!moving || lead<before?180:0),0);
-                var clip=moving && !hurt?(room==Set.Yard?run:walk):rest;
+                tr.localRotation=Quaternion.Euler(hurt?-83:0,hiding?-104:wait?198:(!moving || lead<before?180:0),0);
+                var clip=moving && !hurt && !hiding?(room==Set.Yard?run:walk):rest;
                 gait+=dt;
                 if(clip)clip.SampleAnimation(companion,hurt?0:Mathf.Repeat(gait,clip.length));
+                if(clip && canPose)
+                {
+                    if(hiding || a==Act.Cover || a==Act.Brace)Crouch(tr);
+                    else if(wait)Reach(tr,.88f+.12f*Mathf.Sin(clock*3));
+                }
                 if(head)head.localScale=headSize;
                 if(frames)frames.gameObject.SetActive(!hurt);
                 companion.SetActive(a!=Act.Carry && !(room==Set.Classroom && a==Act.Hear));

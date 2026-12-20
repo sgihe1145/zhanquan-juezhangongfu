@@ -50,8 +50,8 @@ namespace Northline
             Play(2,Set.Stairs,Action.Walk,"跟上刘浩翔，查看楼梯口",-.55f,12.4f,0,"走廊","水一滴一滴落在试卷上。",Sound.Glass),
             Scene(2,Set.Stairs,"刘浩翔","……路断了。整段楼梯都塌了。",2.8f,-1,Sound.Knock),
             Scene(2,Set.Stairs,"电台    /    A2","主楼梯坍塌。正在向二楼走廊推进。",3.5f,-1,Sound.Radio),
-            Play(2,Set.Stairs,Action.Walk,"进入右侧器材室",3.85f,11.6f,0,"刘浩翔","快躲！",Sound.Boots),
-            Play(2,Set.Stairs,Action.Hide,"在体操垫后蹲下，等脚步声离开",3.85f,11.6f,10,"我","手电的光从铁架上慢慢扫过。"),
+            Play(2,Set.Stairs,Action.Walk,"进入右侧器材室",4.51f,11.6f,0,"刘浩翔","快躲！",Sound.Boots),
+            Play(2,Set.Stairs,Action.Hide,"在体操垫后蹲下，等脚步声离开",4.51f,11.6f,10,"我","手电的光从铁架上慢慢扫过。"),
             Scene(2,Set.Stairs,"门外","Clear.",2.6f,-1,Sound.Boots),
             Scene(2,Set.Stairs,"刘浩翔","主路走不通。走西侧连廊，穿过去就是实验楼。",4.8f),
             Play(2,Set.Stairs,Action.Walk,"返回走廊，转向西侧连廊",-1.8f,6.7f,0,"刘浩翔","实验楼后面有条小路，能绕到二号院。"),
@@ -120,7 +120,7 @@ namespace Northline
         public float GuideZ => Now.room==Set.Stairs && X>2.3f && Now.x<0 ? 11.5f :
             Now.action==Action.Carry && Z<27.55f ? (X<1.45f && Z<25.55f?24.9f:28.6f) : Now.z;
         public float Distance => (float)Math.Sqrt((Now.x-X)*(Now.x-X)+(Now.z-Z)*(Now.z-Z));
-        public bool Near => Now.action==Action.Farewell || Distance<=1.55f;
+        public bool Near => Now.action==Action.Farewell || Distance<=(Now.room==Set.Stairs && Now.x>3 ? .46f : 1.55f);
         public float Scan => Now.z-6+5.3f*(float)Math.Sin(Time*1.33f);
         public static int StartOf(int part) => Array.FindIndex(Book,b=>b.part==part);
         public StoryRun(int part=0) { Enter(StartOf(Math.Max(0,Math.Min(part,Titles.Length-1))),true); }

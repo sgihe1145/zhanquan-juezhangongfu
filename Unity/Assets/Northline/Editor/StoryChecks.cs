@@ -22,6 +22,7 @@ namespace Northline.Import
                     float x=story.GuideX-story.X,z=story.GuideZ-story.Z;
                     float length=(float)Math.Sqrt(x*x+z*z);
                     bool crouch=story.Now.action==Act.Hide||story.Now.action==Act.Brace||story.Now.action==Act.Cross;
+                    if(story.Now.action==Act.Hide) Require(story.X>4,"come inside before hiding");
                     var before=story.Index;
                     story.Step(1f/30,x/Math.Max(length,1),z/Math.Max(length,1),true,crouch!=story.Low,true,true,true,false);
                     Require(!story.Failed,"safe path "+story.Index);
