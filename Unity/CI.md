@@ -22,7 +22,7 @@
 
 1. check 失败先看下载、校验和、编辑器版本或 C# 编译错误。单独复现可在 Linux 仓库根目录运行 `bash Unity/tools/check-ci.sh`，需安装 Git、curl、unzip 和 .NET SDK 或 Mono。
 2. editor 失败先区分账号激活、包导入和对局断言。缺凭据时工作流会在下载镜像前停止。镜像下载后出现 Invalid Credential 表示 Unity 未接受非交互登录。请到 Unity ID 网站核实邮箱登录方式，检查 GitHub 中的两项密钥是否对应 Unity 账户。遇到额外设备验证或双重验证时应保留安全设置，不要反复重试。原场景生成依赖仓库根的 Client 与 Tools，不能只克隆 Unity 子目录。
-3. Windows 包在启动测试之前上传。查看 `Player-logs` 里的 `startup.log` 和 `render.log`。第一次用 `-northline-verify` 检查视角、落地、字体及菜单。第二次使用 `-nl-quality 1 -northline-bench 18 -northline-photo` 运行人机对局。只要包已下载且任务未取消，启动检查失败也会继续尝试对局。两次均需正常退出。软件渲染帧率不能用来评价玩家电脑。
+3. Windows 包在启动测试之前上传。查看 `Player-logs` 里的 `startup.log` 和 `render.log`。第一次用 `-northline-verify` 检查视角、落地、字体及菜单，同时自动演练第一章并输出六张剧情截图。第二次使用 `-nl-quality 1 -northline-bench 18 -northline-photo` 运行人机对局。只要包已下载且任务未取消，启动检查失败也会继续尝试对局。两次均需正常退出。软件渲染帧率不能用来评价玩家电脑。
    - 解压后检查 `player/nlbench1.png` 的第一人称模型、`nlbench2.png` 的准星和界面、`nlbench_p*.png` 的人物身体及动作。PNG 数量正确仍可能有模型缺失。
    - 若只有人物投影，查看 editor 日志的 `Northline render`。首次导入前，GraphicsSettings 和 QualitySettings 应引用跟踪在 Git 中的 `CampusURP.asset`。glTFast 6.22 会缓存首次识别的渲染管线。关闭后重开编辑器，在备份手工改动后执行 Northline → Rebuild generated campus 可以复查旧缓存。
 4. 自己电脑测试时解压整个包，直接运行 `战犬：决战工附.exe`。要采集渲染截图，可在有显卡的 Windows 终端运行 `& '.\战犬：决战工附.exe' -northline-bench 18 -northline-photo`。跨设备联机和操作手感需要另测。

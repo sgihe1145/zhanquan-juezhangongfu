@@ -1,4 +1,4 @@
-# Northline • architectural exterior and fictional city ring. Run: blender --background --factory-startup --python create.py
+# Northline • architectural exterior and fictional city ring. Run: blender --background --factory-startup --python Tools/BuildMap.py
 import bpy, os, math, random, json, sys
 from math import cos, sin, pi, sqrt, radians, atan2, tan
 from mathutils import Vector, Matrix
@@ -1589,14 +1589,6 @@ with (OUT/'District.glb').open('wb') as out:
  out.write(struct.pack('<II',len(binbuf),0x004e4942));out.write(binbuf)
 print('Final',tris,'triangles',len(G['meshes']),'objects',len(colliders),'static colliders')
 
-# Both the physics scene and the editor-neutral manifest derive from the same volumes.
+# Export the collision volumes read by the Unity campus generator.
 boxes=[[round(e,5) for e in b[1:]] for b in colliders]
 (OUT/'boxes.json').write_text(json.dumps(boxes,separators=(',',':')))
-def xyz(x,y,z):return 'Vector3(%g, %g, %g)'%(x,y,z)
-content=['[gd_scene load_steps=%s format=3]'%(len(boxes)+3),'[ext_resource type="PackedScene" path="res://world/District.glb" id="1_map"]\n[ext_resource type="Script" path="res://CampusPalette.gd" id="2_palette"]']
-for i,(_,_,_,w,d,h,_,*_) in enumerate(boxes):
- content.append(f'[sub_resource type="BoxShape3D" id="BoxShape3D_{i}"]\nsize = {xyz(w,h,d)}')
-content.extend(['[node name="Campus" type="Node3D"]\nscript = ExtResource("2_palette")','[node name="Exterior" parent="." instance=ExtResource("1_map")]','[node name="Collision" type="StaticBody3D" parent="."]'])
-for i,(x,y,z,w,d,h,a,*pitch) in enumerate(boxes):
- content.append(f'[node name="Box_{i:03d}" type="CollisionShape3D" parent="Collision"]\nposition = {xyz(x,z+h/2,-y)}\nrotation = {xyz(pitch[0] if pitch else 0,a,0)}\nshape = SubResource("BoxShape3D_{i}")')
-(OUT.parent/'Campus.tscn').write_text('\n\n'.join(content)+'\n')

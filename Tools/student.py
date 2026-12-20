@@ -206,7 +206,6 @@ def gait(t,style):
 for k,n in [('Rest',90),('Walk',28),('Run',21),('Air',24)]:animate(k,n,lambda phase:gait(phase,k))
 arm.animation_data.action=bpy.data.actions['Rest'];scene.frame_start=0;scene.frame_end=90;scene.frame_set(0)
 bpy.ops.export_scene.gltf(filepath=str(root/'Client/art/Varsity.glb'),export_format='GLB',export_animation_mode='ACTIONS',export_frame_range=False,export_yup=True)
-bpy.ops.export_scene.fbx(filepath=str(root/'UE/Import/Characters/Varsity.fbx'),add_leaf_bones=False,bake_anim=True,bake_anim_simplify_factor=0.0,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,path_mode="COPY",embed_textures=True,axis_forward='-Y',axis_up='Z')
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'World/Varsity.blend'),compress=True)
 print('Runner',len(mesh.vertices),sum(len(p.vertices)-2 for p in mesh.polygons),'triangles',len(bones),'bones')

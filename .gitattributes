@@ -1,9 +1,7 @@
 * text=auto
-*.gd text eol=lf
 *.py text eol=lf
 *.ps1 text eol=crlf
 *.glb binary
-*.fbx binary
 *.blend binary
 *.png binary
 *.jpg binary

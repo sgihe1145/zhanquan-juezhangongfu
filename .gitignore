@@ -1,4 +1,3 @@
-.godot/
 __pycache__/
 *.pyc
 *.blend1
@@ -8,20 +7,12 @@ __pycache__/
 .env*
 .DS_Store
 Thumbs.db
-*.pck
 *.exe
 *.x86_64
 /.cache/
-/UE/Binaries/
-/UE/DerivedDataCache/
-/UE/Intermediate/
-/UE/Saved/
-/UE/Content/Generated/
 /Front/
 /World/Photo_*.png
-# External assets for the playable build only. See Tools/get_character.py.
 /Client/licensed/
-/UE/Import/Optional/
 /World/*.blend1
 /Unity/Library/
 /Unity/Logs/
