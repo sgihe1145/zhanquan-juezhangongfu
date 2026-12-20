@@ -289,8 +289,8 @@ namespace Northline
             }
             if (bench)
             {
-                if (!shot1 && !ViewModelTest && elapsed > 8f) { shot1 = true; ScreenCapture.CaptureScreenshot(shotPrefix + "1.png"); }
-                if (!shot2 && !ViewModelTest && elapsed > 14f) { shot2 = true; ScreenCapture.CaptureScreenshot(shotPrefix + "2.png"); }
+                if (!Application.isBatchMode && !shot1 && !ViewModelTest && elapsed > 8f) { shot1 = true; ScreenCapture.CaptureScreenshot(shotPrefix + "1.png"); }
+                if (!Application.isBatchMode && !shot2 && !ViewModelTest && elapsed > 14f) { shot2 = true; ScreenCapture.CaptureScreenshot(shotPrefix + "2.png"); }
                 if (photo && elapsed > 9f && elapsed >= photoNext && photoIndex < 6)
                 {
                     int target = -1;

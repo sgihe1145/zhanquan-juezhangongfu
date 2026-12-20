@@ -93,11 +93,11 @@ namespace Northline
         {
             yield return new WaitForSecondsRealtime(2.6f);
             var prefix=System.IO.Path.Combine(Application.dataPath,"..","nlbench_");
-            ScreenCapture.CaptureScreenshot(prefix+"home.png");
+            if (!Application.isBatchMode) ScreenCapture.CaptureScreenshot(prefix+"home.png");
             yield return null;
             screen=1;
             yield return null;
-            ScreenCapture.CaptureScreenshot(prefix+"lobby.png");
+            if (!Application.isBatchMode) ScreenCapture.CaptureScreenshot(prefix+"lobby.png");
             yield return null;
             screen=0;
             for (int i=1; i<=7; ++i)

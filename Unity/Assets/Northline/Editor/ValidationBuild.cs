@@ -8,6 +8,13 @@ namespace Northline.Import
 {
     public static class ValidationBuild
     {
+        // GameCI calls a single editor entry point per activation. A failed check stops the build.
+        public static void CheckAndBuild()
+        {
+            MatchChecks.Verify();
+            Build();
+        }
+
         public static void Build()
         {
             if (!File.Exists(CampusBuilder.ScenePath)) CampusBuilder.Generate();

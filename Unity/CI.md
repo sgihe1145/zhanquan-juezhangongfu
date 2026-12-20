@@ -1,0 +1,25 @@
+# GitHub 上的 Unity 验证
+
+打开仓库的 **Actions → Unity checks → Run workflow**，分支选 `main`。只允许手动触发，普通推送不会运行。先用 `check` 试跑，在确认有可用的 Unity 许可和 GitHub 额度后再选择其他模式。
+
+| 模式 | 执行内容 | 验收依据 |
+|---|---|---|
+| `check` | Linux 上校验部分资源路径和依赖包的 SHA-256，编译 MatchState、MatchSimulation、CampusRoutes、BotFocus 和 BotChecks | 生成测试用程序集。此步骤无需 Unity 账户，不运行游戏 |
+| `unity` | 先运行 check，再在 Linux 容器内启动 Unity 6000.7.1f1 的编辑器，执行 `Northline.Import.MatchChecks.Verify` | 生成场景，验证人机视野、枪械、部署、三种模式整局和同一进程的一主四客回环。打开 editor 日志搜索 `Northline bot check OK`、`Northline match TCP loopback OK`、`Northline result` |
+| `windows` | 通过以上检查后，在同次编辑器运行中生成 64 位 Windows 包并上传，再由 Windows 虚拟机下载和启动两次 | 运行 `-northline-verify` 检查视角、落地和字体，再运行 `-northline-bench 18`。检查退出码、成功标记、模拟步数和异常。运行记录首页的 Artifacts 提供 Windows 包和运行日志，保留 1 天 |
+
+## 许可证与额度
+
+在仓库 **Settings → Secrets and variables → Actions → New repository secret** 中配置。不要通过聊天或源码传递凭据。此工作流固定使用 GameCI Unity Builder 6.0.1 和 CLI v0.1.83，采用其 [账户激活流程](https://github.com/game-ci/cli/blob/v0.1.83/dist/platforms/ubuntu/steps/activate.sh)。使用符合 Unity 条款且有可用席位的账户。
+
+- Personal 使用 `UNITY_EMAIL` 和 `UNITY_PASSWORD`。Pro 序列号方式再添加 `UNITY_SERIAL`。不要同时保存无关的序列号。账户登录策略或双重验证可能限制无人值守登录，请保留账户安全设置。
+- 检查模式不读取 Unity 账号。编辑器阶段只从 main 分支运行。仓库写入者可能修改工作流，使用前应审阅最新提交并限制写权限。
+- 私有仓库会消耗 GitHub Actions 额度。Windows 执行时间、构建产物和日志占用另计。不要仅依据任务超时时间估算实际费用。工作流不改变付费设置。构建完成后可提前删除不需要的产物。
+- 构建镜像压缩后约 5.9 GB，还需要解压、工程导入和打包空间。若磁盘不足，检查工作流的 df 输出和 Docker 报错。更换 Unity 时同步调整镜像、引用程序集和校验和。
+
+## 看懂失败
+
+1. check 失败先看下载、校验和、编辑器版本或 C# 编译错误。单独复现可在 Linux 仓库根目录运行 `bash Unity/tools/check-ci.sh`，需安装 Git、curl、unzip 和 .NET SDK 或 Mono。
+2. editor 失败先区分账号激活、包导入和对局断言。缺凭据时工作流会在下载镜像前停止。原场景生成依赖仓库根的 Client 与 Tools，不能只克隆 Unity 子目录。
+3. Windows 包在启动测试之前上传。必须确认 player 通过，单有下载包不能证明已运行。查看 `startup.log` 和 `bots.log`，两次均需正常退出。无图形模式不作截图或渲染验收，日志中的帧率不能用于评价玩家电脑。
+4. 自己电脑测试时解压整个包，直接运行 `战犬：决战工附.exe`。要采集渲染截图，可在有显卡的 Windows 终端运行 `& '.\战犬：决战工附.exe' -northline-bench 18 -northline-photo`。跨设备联机和操作手感需要另测。
