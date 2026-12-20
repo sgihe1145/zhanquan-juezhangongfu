@@ -47,6 +47,12 @@ jobs:
             echo "::error::Set UNITY_EMAIL and UNITY_PASSWORD in repository Actions secrets. See Unity/CI.md."
             exit 1
           fi
+      - name: Make room for the Unity image on the disposable hosted VM
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          df -h /
+          # Only preinstalled SDKs on this job's fresh Ubuntu VM. No workspace or user paths.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
           df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,6 +126,25 @@ jobs:
           }
           Invoke-PlayerCheck 'startup' '-northline-verify' 'Northline player check: True'
           Invoke-PlayerCheck 'bots' '-northline-bench 18' 'NLBENCH DONE mode=Conquest.*ticks=[1-9]'
+      - name: Capture real player frames with the Direct3D software driver
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path 'player/战犬：决战工附.exe').Path
+          $log = Join-Path $PWD.Path 'render.log'
+          $flags = "-force-d3d11 -force-driver-type-warp -screen-fullscreen 0 -screen-width 960 -screen-height 540 -runInBackground -silent-crashes -logFile `"$log`" -nl-quality 0 -northline-bench 18 -northline-photo"
+          $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList $flags -PassThru
+          if (-not $p.WaitForExit(240000)) {
+            $p.Kill()
+            throw 'Software rendering timed out'
+          }
+          $frames = @(Get-ChildItem -Path player -Filter 'nlbench*.png')
+          $text = Get-Content -LiteralPath $log -Raw
+          if ($p.ExitCode -ne 0 -or $frames.Count -lt 2 -or $text -notmatch 'NLBENCH DONE') {
+            Get-Content -LiteralPath $log -Tail 40
+            throw "Player capture failed, exit $($p.ExitCode), frames $($frames.Count)"
+          }
+          "Captured $($frames.Count) rendered images. Software rendering is not a GPU benchmark." >> $env:GITHUB_STEP_SUMMARY
       - name: Retain player logs even on failure
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -128,5 +153,7 @@ jobs:
           path: |
             startup.log
             bots.log
+            render.log
+            player/nlbench*.png
           if-no-files-found: warn
           retention-days: 1
