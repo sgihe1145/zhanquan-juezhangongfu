@@ -9,7 +9,11 @@ on:
         type: choice
         required: true
         default: check
-        options: [check, unity, windows]
+        options: [check, unity, windows, retest]
+      prior_run:
+        description: 'For retest only, number of a previous Windows workflow run on main'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -34,7 +38,7 @@ jobs:
       - run: echo "Match code compiled against Unity 6000.7.1 references. This step does not launch Unity." >> "$GITHUB_STEP_SUMMARY"
 
   editor:
-    if: inputs.mode != 'check' && github.ref == 'refs/heads/main'
+    if: (inputs.mode == 'unity' || inputs.mode == 'windows') && github.ref == 'refs/heads/main'
     needs: check
     runs-on: ubuntu-24.04
     timeout-minutes: 55
@@ -95,22 +99,46 @@ jobs:
 
   player:
     needs: editor
-    if: inputs.mode == 'windows'
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      ((inputs.mode == 'windows' && needs.editor.result == 'success') ||
+       (inputs.mode == 'retest' && needs.editor.result == 'skipped'))
+    permissions:
+      actions: read
+      contents: read
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
+      - name: Select a Windows package from this workflow on main
+        id: source
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.mode == 'retest' && inputs.prior_run || github.run_id }}
+        run: |
+          if ($env:RUN -notmatch '^[0-9]+$') { throw 'Expected a numeric run ID' }
+          $source = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN" | ConvertFrom-Json
+          if ($source.path -ne '.github/workflows/unity-checks.yml' -or $source.head_branch -ne 'main' -or $source.event -ne 'workflow_dispatch' -or $source.head_repository.full_name -ne $env:GITHUB_REPOSITORY) {
+            throw 'Untrusted run'
+          }
+          "id=$env:RUN" >> $env:GITHUB_OUTPUT
+          "sha=$($source.head_sha)" >> $env:GITHUB_OUTPUT
+          "Windows package built from $($source.head_sha)" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        id: package
         with:
-          name: Windows-${{ github.sha }}
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.id }}
+          name: Windows-${{ steps.source.outputs.sha }}
           path: player
-      - name: Start the packaged game twice without a display
+      - name: Check camera and walking in the rendered Windows player
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $exe = (Resolve-Path 'player/战犬：决战工附.exe').Path
           function Invoke-PlayerCheck($label, $flags, $marker) {
             $log = Join-Path $PWD.Path "$label.log"
-            $arguments = "-batchmode -nographics -silent-crashes -logFile `"$log`" $flags"
+            $arguments = "-force-d3d11 -force-driver-type-warp -screen-fullscreen 0 -screen-width 960 -screen-height 540 -runInBackground -silent-crashes -logFile `"$log`" $flags"
             $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList $arguments -PassThru
             if (-not $p.WaitForExit(240000)) {
               $p.Kill()
@@ -125,8 +153,8 @@ jobs:
               Add-Content -Path $env:GITHUB_STEP_SUMMARY
           }
           Invoke-PlayerCheck 'startup' '-northline-verify' 'Northline player check: True'
-          Invoke-PlayerCheck 'bots' '-northline-bench 18' 'NLBENCH DONE mode=Conquest.*ticks=[1-9]'
-      - name: Capture real player frames with the Direct3D software driver
+      - name: Run the packaged bot match with software rendering
+        if: "!cancelled() && steps.package.outcome == 'success'"
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -140,7 +168,8 @@ jobs:
           }
           $frames = @(Get-ChildItem -Path player -Filter 'nlbench*.png')
           $text = Get-Content -LiteralPath $log -Raw
-          if ($p.ExitCode -ne 0 -or $frames.Count -lt 2 -or $text -notmatch 'NLBENCH DONE') {
+          Select-String -LiteralPath $log -Pattern 'NLBENCH start|NLBENCH DONE' | ForEach-Object { $_.Line }
+          if ($p.ExitCode -ne 0 -or $frames.Count -lt 2 -or $text -notmatch 'NLBENCH DONE mode=Conquest.*ticks=[1-9]' -or $text -match '(?m)^\w*Exception:') {
             Get-Content -LiteralPath $log -Tail 40
             throw "Player capture failed, exit $($p.ExitCode), frames $($frames.Count)"
           }
@@ -152,7 +181,6 @@ jobs:
           name: Player-logs-${{ github.run_id }}
           path: |
             startup.log
-            bots.log
             render.log
             player/nlbench*.png
           if-no-files-found: warn
