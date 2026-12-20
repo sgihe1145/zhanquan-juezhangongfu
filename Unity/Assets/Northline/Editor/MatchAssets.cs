@@ -31,6 +31,7 @@ namespace Northline.Import
             if (!AssetDatabase.IsValidFolder("Assets/Generated")) AssetDatabase.CreateFolder("Assets","Generated");
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/Generated","Resources");
             CheckMaterials("Assets/Northline/Resources/Soldier.glb");
+            CheckMaterials("Assets/Northline/Resources/Student.glb");
             var paths = new[] { "art/Courier.glb", "art/Varsity.glb",
                 "equipment/HK416.glb", "equipment/Frag.glb", "equipment/Compact.glb", "equipment/Scout.glb", "equipment/Pistol.glb",
                 "equipment/cs2/AK47.glb", "equipment/cs2/AWP.glb", "equipment/cs2/Glock18.glb", "equipment/cs2/MP9.glb",

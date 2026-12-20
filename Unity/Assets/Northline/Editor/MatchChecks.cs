@@ -209,12 +209,46 @@ namespace Northline.Import
             }
             finally {foreach(var client in guests) client?.Dispose();}
         }
+        // Student uses Soldier clips by path. A successful glTF import alone won't catch a frozen pose.
+        static void StudentRig()
+        {
+            var prefab=Resources.Load<GameObject>("Student");
+            Require(prefab!=null,"Student prefab");
+            var instance=UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                var skins=instance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                Require(skins.Length>=2 && skins.All(r=>r.sharedMesh && r.bones.Length>0 &&
+                    r.bones.All(t=>t!=null)),"Student head and uniform skins");
+                var joints=instance.GetComponentsInChildren<Transform>(true);
+                Transform Bone(string name) => joints.Single(t=>t.name=="mixamorig:"+name);
+                foreach(var side in new[]{"Left","Right"})
+                    foreach(var joint in new[]{"Arm","ForeArm","Hand","Foot"})
+                        Require(Bone(side+joint)!=null,side+joint);
+                var foot=Bone("LeftFoot");
+                var source=Resources.LoadAll<AnimationClip>("Soldier");
+                foreach(var name in new[]{"Idle","Walk","Run"})
+                {
+                    var clip=source.Single(c=>c.name==name);
+                    clip.SampleAnimation(instance,0);
+                    var start=foot.position;
+                    Require(Vector3.Distance(Bone("Head").position,start)>.85f &&
+                            Vector3.Distance(Bone("Head").position,start)<2.1f,"Student rig scale");
+                    clip.SampleAnimation(instance,clip.length*.37f);
+                    if(name!="Idle") Require(Vector3.Distance(foot.position,start)>.02f,"Student "+name);
+                }
+                Debug.Log("Northline Student rig OK: skin, scale, arms, Idle, Walk, Run");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(instance); }
+        }
+
         public static void Verify()
         {
             if(!File.Exists(CampusBuilder.ScenePath)) CampusBuilder.Generate();
             EditorSceneManager.OpenScene(CampusBuilder.ScenePath);
             UnityEngine.Object.FindFirstObjectByType<CampusTour>().GetComponent<CharacterController>().enabled=false;
             Physics.SyncTransforms();
+            StudentRig();
             Rules();
             Weapons();
             BotChecks.Verify();

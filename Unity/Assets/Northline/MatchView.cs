@@ -267,8 +267,11 @@ namespace Northline
                 if(!state.Sport) continue;
                 poles[i]=Line(2,.045f,2);flags[i]=Line(i,.57f,9);
             }
-            string suit=state.Sport?"Varsity":Resources.Load<GameObject>("Soldier")?"Soldier":"Courier";
-            foreach(var clip in Resources.LoadAll<AnimationClip>(suit)) clips[clip.name]=clip;
+            // The student skin shares the Soldier bone paths. Keep only one copy of the clips.
+            bool soldier=Resources.Load<GameObject>("Soldier");
+            bool student=soldier && Resources.Load<GameObject>("Student");
+            string suit=student?"Student":state.Sport?"Varsity":soldier?"Soldier":"Courier";
+            foreach(var clip in Resources.LoadAll<AnimationClip>(student?"Soldier":suit)) clips[clip.name]=clip;
             foreach(var clip in clips.Values) { fallback=clip; break; }
             if(armed) rifle=Resources.LoadAll<AnimationClip>("HK416")[0];
             foreach(var p in state.players)
@@ -277,8 +280,8 @@ namespace Northline
                 var t=(rigs[i]=new GameObject("Player "+i)).transform;
                 t.SetParent(root.transform,false);
                 var model=models[i]=Model(suit,t);
-                // The imported Soldier faces -Z. Keep its bind pose correction off the weapon root.
-                if(suit=="Soldier") model.transform.localRotation=Quaternion.Euler(0,180,0)*model.transform.localRotation;
+                // Student and Soldier face -Z. Keep its bind pose correction off the weapon root.
+                if(student || suit=="Soldier") model.transform.localRotation=Quaternion.Euler(0,180,0)*model.transform.localRotation;
                 Tint(model,p.Side);
                 clips.TryGetValue("Air",out var air);
                 motion[i]=new RunnerMotion(model,i,Clip("Rest"),Clip("Walk"),Clip("Run"),air);
