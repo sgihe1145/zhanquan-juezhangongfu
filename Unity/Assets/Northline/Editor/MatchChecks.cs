@@ -215,6 +215,7 @@ namespace Northline.Import
             Physics.SyncTransforms();
             Rules();
             Weapons();
+            BotChecks.Verify();
             Deployment();
             Network(0,GameMode.Conquest);
             Network(1,GameMode.Breakthrough);

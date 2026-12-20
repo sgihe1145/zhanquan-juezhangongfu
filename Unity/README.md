@@ -10,6 +10,13 @@
 - `-northline-bench 7.6 -northline-reel` 按固定的 30 帧每秒录制射击和手雷测试，在程序目录下写入逐帧 PNG。日志中的 NLFRAME 记录开火和爆炸事件。此模式用于比对画面，不适合测量实际帧率。
 - `-northline-bench 8 -northline-feedback` 生成击中、倒地和救援等界面截图。编辑器测试 `Northline.Import.MatchChecks.Verify` 覆盖轻点开火一次、手雷引爆位置、五人本机联机和各模式人机整局。
 
+## 人机行为更新
+
+- 房主在 `MatchSimulation` 中分配任务。征服优先执行小队命令，再根据据点归属、争夺进度、路程和队友分布选择任务。突破沿用当前阶段，运动夺旗保留触碰规则。
+- 征服和突破由 `BotFocus` 在每个模拟步更新视角。首次发现、切换目标和重新获得视野都有反应时间。失去视野即停火，短暂保留最后的朝向。人机与玩家使用同一套射线及身体命中检测。无需安装独立人机包、重新烘焙导航或更改联机协议。
+- 用 `Northline.Import.MatchChecks.Verify` 运行完整编辑器检查。新增的 `BotChecks` 验证初见延迟、转向、遮挡停火、重新发现与静止目标命中。以下历史性能和编辑器测试记录对应改动前版本。更新 Windows 成品需重新执行 `Northline.Import.ValidationBuild.Build`。
+- 设计参考 [Quake III Arena 的反应时间](https://github.com/id-Software/Quake-III-Arena/blob/master/code/game/ai_dmq3.c) 和 [Team Fortress 2 的据点任务切换](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/server/tf/bot/behavior/scenario/capture_point/tf_bot_capture_point.cpp)。代码按本项目的房主模拟与输入系统编写。
+
 ## 可以直接运行的部分
 
 使用 Unity 6000.7.1f1 打开本目录，等待包和资源导入。通过编辑器菜单 `Northline / Open Winter Court` 打开场景，按 Play。Windows 版已把自由漫游和对战合并到同一入口。Enter 进入漫游，WASD 移动，鼠标转向，Shift 跑，空格跳，1 至 7 切换机位，0 返回步行，Esc 打开菜单，F1 隐藏提示，F11 全屏。

@@ -38,7 +38,9 @@ namespace Northline
         struct Steering
         {
             public Vector3 last;
-            public int stopped, assistSlot;
+            public int stopped, assistSlot, objective;
+            public float idleYaw;
+            public BotFocus focus;
             public float recoverUntil;
         }
         readonly Steering[] steering;
@@ -71,6 +73,7 @@ namespace Northline
                 body.skinWidth=.025f;body.stepOffset=.26f;body.minMoveDistance=0;
                 victim[p.slot]=-1;
                 think[p.slot]=p.slot*.016f;
+                steering[p.slot].idleYaw=p.yaw;
             }
         }
         public void Dispose()
@@ -158,6 +161,7 @@ namespace Northline
             Input[p.slot]=new Controls{yaw=p.yaw};
             think[p.slot]=0;
             steering[p.slot]=default;
+            victim[p.slot]=-1;
         }
 
         bool Claimed(Member target,int self)
@@ -166,6 +170,35 @@ namespace Northline
                 if(ally.slot!=self && ally.Up && ally.Side==target.Side && !Human[ally.slot] &&
                    steering[ally.slot].assistSlot==target.slot+1) return true;
             return false;
+        }
+
+        // Re-evaluate public objective states; no enemy positions are used for assignments.
+        int Objective(Member p)
+        {
+            if(State.Assault) return State.stage;
+            int order=State.orders[p.Squad];
+            if(order>=0) return order;
+            int best=1;
+            float highest=float.NegativeInfinity;
+            for(int i=0;i<3;i++)
+            {
+                int assigned=0;
+                foreach(var mate in State.players)
+                {
+                    if(mate==p || mate.Side!=p.Side || !mate.Up) continue;
+                    if(Human[mate.slot]?MatchState.Inside(mate,i):steering[mate.slot].objective==i+1)
+                        assigned++;
+                }
+                bool owned=State.owner[i]==p.Side;
+                bool contested=owned && Mathf.Abs(State.progress[i])<.99f;
+                float value=contested ? 4.5f : owned ? .6f : State.owner[i]<0 ? 2.8f : 3.2f;
+                int capacity=owned && !contested?1:3;
+                value-=.62f*assigned+(assigned>=capacity?2.6f:0);
+                value-=Mathf.Min(2.6f,Vector3.Distance(p.position,MatchState.Nodes[i])*.029f);
+                if(steering[p.slot].objective==i+1) value+=.83f;
+                if(value>highest){highest=value;best=i;}
+            }
+            return best;
         }
 
         void Plan(Member p)
@@ -179,21 +212,15 @@ namespace Northline
                 if(State.holder[1-side]==k) goal=3+side;
                 else
                 {
-                    int flag=!State.Home(side) ? side : 1-side;
+                    // Keep one runner advancing when our flag is out, unless both flags are out.
+                    int flag=!State.Home(side) && (k/2!=2 || !State.Home(1-side)) ? side : 1-side;
                     goal=State.Home(flag)?3+flag:5+flag;
                     if(goal>=5) paths.SetTarget(goal,State.flags[flag]);
                 }
             }
-            else if(State.Assault) goal=State.stage;
-            else if(State.orders[p.Squad]>=0) goal=State.orders[p.Squad];
-            else
-            {
-                int lane=k/2;
-                goal=lane==0 && State.owner[p.Side*2]!=p.Side ? p.Side*2 :
-                    lane==4 && State.owner[2-2*p.Side]!=p.Side ? 2-2*p.Side : 1;
-                if(State.owner[1]==p.Side && lane%2==1) goal=2-2*p.Side;
-            }
+            else goal=Objective(p);
             ref var nav=ref steering[k];
+            nav.objective=goal+1;
             nav.assistSlot=0;
             var prior=Input[k];
             if(prior.x*prior.x+prior.z*prior.z>.25f && Flat(p.position-nav.last).sqrMagnitude<.045f)
@@ -204,15 +231,20 @@ namespace Northline
             bool recover=State.time<nav.recoverUntil;
             Vector3 dest=paths.Next(p.position,goal,recover);
             Member enemy=null,friend=null;
-            float closest=State.Sport?4.2f:41, aidRange=p.role==1?16:5;
+            float range=State.Sport?4.2f:Mathf.Min(41,MatchState.Limit[p.weapon]);
+            float closest=range, aidRange=p.role==1?16:5;
+            float bestInterest=float.NegativeInfinity;
+            var facing=Quaternion.Euler(0,p.yaw,0)*Vector3.forward;
             foreach(var q in State.players)
             {
                 if(q==p || q.staging) continue;
                 float d=Vector3.Distance(p.position,q.position);
                 if(q.Side!=p.Side)
                 {
-                    if(q.Up && q.safe<=0 && d<closest && Clear(p.position,q.position))
-                    {enemy=q;closest=d;}
+                    if(!q.Up || q.safe>0 || d>=range) continue;
+                    float interest=State.Sport?-d:BotFocus.Interest(p,q,facing,d,nav.focus.Tracks(q));
+                    if(interest>bestInterest && Clear(p.position,q.position))
+                    {enemy=q;closest=d;bestInterest=interest;}
                 }
                 else if(!State.Sport && d<aidRange && (!q.Up ||
                     q.request>0 && p.kit<=0 && (p.role==1 && q.health<100 || p.role==2 && q.health>=100))
@@ -248,7 +280,16 @@ namespace Northline
                     }
                 }
                 ctrl.kit|=p.health<68 || p.role==2 && p.reserve<80 || p.role==3 && enemy!=null;
-                ctrl.reload=p.rounds<7 && enemy==null && !ctrl.aid;
+                ctrl.reload=p.rounds<=MatchState.Mag[p.weapon]/4 && enemy==null && !ctrl.aid;
+                ctrl.swap=p.rounds==0 && p.reserve==0 && p.mag[p.stowed]+p.pool[p.stowed]>0 && !ctrl.aid;
+                ctrl.request=p.reserve==0 && p.request<=0;
+                if(enemy!=null && !recover && nav.assistSlot==0 && MatchState.Inside(p,goal))
+                {
+                    // Vary the holding spot within the capture radius, without chasing out of it.
+                    float phase=Mathf.Floor(State.time/1.9f)+k*137;
+                    Vector3 step=node+Quaternion.Euler(0,phase*47,0)*Vector3.forward*(2.5f+k%3);
+                    if(CampusRoutes.Walkable(p.position,step)) dest=step;
+                }
             }
             var walk=Flat(dest-p.position);
             float remaining=walk.magnitude;
@@ -291,12 +332,33 @@ namespace Northline
                         walk=away*.58f;
                 }
             }
-            var look=enemy!=null?enemy.position-p.position:walk;
             ctrl.x=walk.x;ctrl.z=walk.z;
-            ctrl.yaw=look.sqrMagnitude>.001f ? Mathf.Atan2(look.x,look.z)*Mathf.Rad2Deg:p.yaw;
-            ctrl.fire=enemy!=null && !ctrl.aid;
+            var look=State.Sport && enemy!=null?enemy.position-p.position:walk;
+            nav.idleYaw=look.sqrMagnitude>.001f ? Mathf.Atan2(look.x,look.z)*Mathf.Rad2Deg:p.yaw;
+            if(!State.Sport)
+            {
+                if(p.lastAttacker>=0 && p.sinceHit<1.1f) nav.idleYaw=p.damageBearing;
+                else if(look.sqrMagnitude<.001f && nav.assistSlot==0) nav.idleYaw=p.yaw+11;
+            }
+            ctrl.yaw=nav.idleYaw;
+            ctrl.fire=State.Sport && enemy!=null;
             victim[k]=enemy==null?-1:enemy.slot;
             Input[k]=ctrl;
+        }
+
+        void Aim(Member p,float dt,ref Controls c)
+        {
+            int k=p.slot;
+            Member target=victim[k]<0?null:State.players[victim[k]];
+            if(target!=null && (!target.Up || target.safe>0 ||
+                Vector3.Distance(p.position,target.position)>Mathf.Min(41,MatchState.Limit[p.weapon]) ||
+                !Clear(p.position,target.position)))
+            {
+                victim[k]=-1;
+                target=null;
+            }
+            ref var nav=ref steering[k];
+            nav.focus.Update(p,target,nav.idleYaw,dt,random,ref c);
         }
 
         void Shoot(Member p,Vector3 forward)
@@ -304,21 +366,22 @@ namespace Northline
             if(p.cooldown>.00001f || p.reload>0 || p.swap>0 || p.toss>0 || !State.Sport && p.rounds<=0) return;
             bool bot=!Human[p.slot];
             int w=Mathf.Clamp(p.weapon,0,4);
-            p.cooldown=State.Sport?.62f:bot?Mathf.Max(MatchState.Beat[w],.42f+(float)random.NextDouble()*.44f):MatchState.Beat[w];
+            p.cooldown=State.Sport?.62f:MatchState.Beat[w];
             p.flash=.09f;p.safe=0;p.shots++;
             if(!State.Sport) p.rounds--;
             float range=State.Sport?2.05f:MatchState.Limit[w];
-            if(bot)
+            if(bot && State.Sport)
             {
                 int slot=victim[p.slot];
                 if(slot<0) return;
                 var q=State.players[slot];
                 float d=Vector3.Distance(p.position,q.position);
                 if(d<=range && Clear(p.position,q.position) &&
-                    random.NextDouble()<(State.Sport?.57f:Mathf.Lerp(.74f,.22f,d/40)))
-                    State.Hit(p,q,State.Sport?100:MatchState.Power[w]);
+                    random.NextDouble()<.57f)
+                    State.Hit(p,q,100);
                 return;
             }
+            // Human and AI projectiles share the same direction, body test and geometry.
             var origin=p.position+Vector3.up*Eye;
             p.shotEnd=origin+forward*range;
             p.surfaceNormal=Vector3.zero;
@@ -477,8 +540,18 @@ namespace Northline
             {
                 int i=p.slot;
                 Supply(p,dt);
-                if(!Human[i] && p.Up && State.time>=0 && (think[i]-=dt)<=0)
-                {Plan(p);think[i]=.18f;}
+                if(!Human[i] && p.Up && State.time>=0)
+                {
+                    if((think[i]-=dt)<=0){Plan(p);think[i]=.18f;}
+                    if(!State.Sport) Aim(p,dt,ref Input[i]);
+                }
+                else if(!Human[i] && !p.Up)
+                {
+                    steering[i]=default;
+                    victim[i]=-1;
+                    think[i]=0;
+                    Input[i]=default;
+                }
                 var c=Input[i];Input[i].Consume();
                 if(c.role>=1 && c.role<=4 && !State.Sport)
                 {
