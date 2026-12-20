@@ -252,6 +252,8 @@ namespace Northline.Import
             UnityEngine.Object.FindFirstObjectByType<CampusTour>().GetComponent<CharacterController>().enabled=false;
             Physics.SyncTransforms();
             StudentRig();
+            StoryChecks.Verify();
+            Debug.Log("Northline story OK: seven sections, retry and manual reading");
             Rules();
             Weapons();
             BotChecks.Verify();

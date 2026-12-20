@@ -100,6 +100,7 @@ namespace Northline
             if (!Application.isBatchMode) ScreenCapture.CaptureScreenshot(prefix+"lobby.png");
             yield return null;
             screen=0;
+            yield return StoryPlayerCheck(prefix);
             for (int i=1; i<=7; ++i)
             {
                 SelectView(i);
@@ -136,9 +137,10 @@ namespace Northline
             Cursor.visible = !active;
         }
 
-        void OnDisable() => Lock(false);
+        void OnDisable() { if(story!=null) CloseStory(false); Lock(false); }
         void OnApplicationFocus(bool focused)
         {
+            if(story!=null){ if(!focused) PauseStory(); return; }
             if (!focused && !home) { paused = true; Lock(false); }
         }
 
@@ -283,6 +285,11 @@ namespace Northline
             for (int i=0; i<=7; i++) if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha0+i))) requested=i;
 #endif
             if (fullscreen) Screen.fullScreen = !Screen.fullScreen;
+            if(story!=null)
+            {
+                UpdateStory(move,look,sprint,enter,jump,escape,hostKey,roleKey);
+                return;
+            }
             if (help) showInfo = !showInfo;
             if (qualityKey) NorthlineQuality.Next();
             if (screen == 1)
@@ -294,6 +301,11 @@ namespace Northline
             {
                 if (home)
                 {
+#if ENABLE_INPUT_SYSTEM
+                    if(kb.cKey.wasPressedThisFrame){OpenStory();return;}
+#else
+                    if(Input.GetKeyDown(KeyCode.C)){OpenStory();return;}
+#endif
                     if (mKey) chosen = (GameMode)(((int)chosen + 1) % 3);
                     if (nKey) side = 1 - side;
                     if (lKey) { screen = 1; status = ""; return; }
@@ -407,6 +419,7 @@ namespace Northline
             float scale = Mathf.Min(Screen.width/1280f, Screen.height/720f);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale,scale,1));
             float w = Screen.width/scale, h = Screen.height/scale;
+            if (story!=null) { StoryGui(w,h);return; }
             if (screen == 1) { LobbyGui(w, h); return; }
             if(home) { FrontPage(w,h); return; }
             if(paused)
