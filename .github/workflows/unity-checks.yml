@@ -1,0 +1,132 @@
+name: Unity checks
+run-name: Unity ${{ inputs.mode }} · ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = compile only, unity = editor tests, windows = tests + build + Windows player"
+        type: choice
+        required: true
+        default: check
+        options: [check, unity, windows]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-manual
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Unity/Assets/Northline
+            Unity/ProjectSettings
+            Unity/tools
+      - run: bash Unity/tools/check-ci.sh
+      - run: echo "Match code compiled against Unity 6000.7.1 references. This step does not launch Unity." >> "$GITHUB_STEP_SUMMARY"
+
+  editor:
+    if: inputs.mode != 'check' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - name: Check activation settings before downloading Unity
+        env:
+          CONFIGURED: ${{ secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' }}
+        run: |
+          if [[ "$CONFIGURED" != true ]]; then
+            echo "::error::Set UNITY_EMAIL and UNITY_PASSWORD in repository Actions secrets. See Unity/CI.md."
+            exit 1
+          fi
+          df -h /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Unity
+            Client
+            Tools
+      - name: Test matches in Unity and optionally build the Windows player
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          cliVersion: v0.1.83
+          projectPath: Unity
+          targetPlatform: StandaloneWindows64
+          customImage: unityci/editor:ubuntu-6000.7.1f1-windows-mono-4.0.0
+          versioning: None
+          buildMethod: ${{ inputs.mode == 'windows' && 'Northline.Import.ValidationBuild.CheckAndBuild' || 'Northline.Import.MatchChecks.Verify' }}
+      - name: Verify Windows build layout
+        if: inputs.mode == 'windows'
+        run: |
+          test -s 'Front/Unity-Wardog/战犬：决战工附.exe'
+          test -s 'Front/Unity-Wardog/UnityPlayer.dll'
+          test -d 'Front/Unity-Wardog/战犬：决战工附_Data'
+          du -sh Front/Unity-Wardog
+      - name: Keep private build for one day
+        if: inputs.mode == 'windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Windows-${{ github.sha }}
+          path: |
+            Front/Unity-Wardog/
+            !Front/Unity-Wardog/*_BackUpThisFolder_ButDontShipItWithYourGame/**
+            !Front/Unity-Wardog/*_BurstDebugInformation_DoNotShip/**
+          retention-days: 1
+          if-no-files-found: error
+
+  player:
+    needs: editor
+    if: inputs.mode == 'windows'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Windows-${{ github.sha }}
+          path: player
+      - name: Start the packaged game twice without a display
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path 'player/战犬：决战工附.exe').Path
+          function Invoke-PlayerCheck($label, $flags, $marker) {
+            $log = Join-Path $PWD.Path "$label.log"
+            $arguments = "-batchmode -nographics -silent-crashes -logFile `"$log`" $flags"
+            $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList $arguments -PassThru
+            if (-not $p.WaitForExit(240000)) {
+              $p.Kill()
+              throw "$label timed out"
+            }
+            $text = Get-Content -LiteralPath $log -Raw
+            if ($p.ExitCode -ne 0 -or $text -notmatch $marker -or $text -match '(?m)^\w*Exception:') {
+              Get-Content -LiteralPath $log -Tail 60
+              throw "$label failed, exit code $($p.ExitCode)"
+            }
+            Select-String -LiteralPath $log -Pattern $marker | ForEach-Object { $_.Line } |
+              Add-Content -Path $env:GITHUB_STEP_SUMMARY
+          }
+          Invoke-PlayerCheck 'startup' '-northline-verify' 'Northline player check: True'
+          Invoke-PlayerCheck 'bots' '-northline-bench 18' 'NLBENCH DONE mode=Conquest.*ticks=[1-9]'
+      - name: Retain player logs even on failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Player-logs-${{ github.run_id }}
+          path: |
+            startup.log
+            bots.log
+          if-no-files-found: warn
+          retention-days: 1
