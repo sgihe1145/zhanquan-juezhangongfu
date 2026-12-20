@@ -8,7 +8,7 @@ namespace Northline
     public struct Controls
     {
         public float x,z,yaw,pitch;
-        public bool sprint,fire,pressed,aid,jump,reload,kit,mark,request,swap,grenade,holdGrenade;
+        public bool sprint,aim,fire,pressed,aid,jump,reload,kit,mark,request,swap,grenade,holdGrenade;
         public int role,order,deploy; // One-based selections. Zero leaves the current selection alone.
 
         public void Append(Controls next)
@@ -48,6 +48,7 @@ namespace Northline
         readonly CampusRoutes paths;
         readonly GameObject root;
         readonly System.Random random=new System.Random(909);
+        readonly System.Random shotRandom=new System.Random(7417);
         const float Eye=1.63f;
         public const float Tick=1/60f;
         struct Grenade { public Vector3 position, velocity; public float life; public int owner; }
@@ -368,7 +369,11 @@ namespace Northline
             int w=Mathf.Clamp(p.weapon,0,4);
             p.cooldown=State.Sport?.62f:MatchState.Beat[w];
             p.flash=.09f;p.safe=0;p.shots++;
-            if(!State.Sport) p.rounds--;
+            if(!State.Sport)
+            {
+                p.rounds--;
+                forward=WeaponHandling.Fire(p,shotRandom);
+            }
             float range=State.Sport?2.05f:MatchState.Limit[w];
             if(bot && State.Sport)
             {
@@ -587,7 +592,7 @@ namespace Northline
                 var forward=Quaternion.Euler(p.pitch,p.yaw,0)*Vector3.forward;
                 var body=bodies[i];
                 var dir=Vector3.ClampMagnitude(new Vector3(c.x,0,c.z),1);
-                float speed=c.sprint?8.9f:5.6f;
+                float speed=State.Sport ? (c.sprint ? 8.9f : 5.6f) : WeaponHandling.Advance(p,c,dt);
                 var motion=Vector3.MoveTowards(Flat(velocity[i]),dir*speed,dt*(body.isGrounded?43:15));
                 motion.y=body.isGrounded?(c.jump?6.35f:-2):Mathf.Max(-28,velocity[i].y-20.5f*dt);
                 velocity[i]=motion;
@@ -617,6 +622,7 @@ namespace Northline
                     if(c.swap && p.swap<=0 && p.toss<=0 && p.reload<=0)
                     {
                         int hold=p.weapon;p.weapon=p.stowed;p.stowed=hold;p.swap=.34f;
+                        WeaponHandling.Reset(p);
                     }
                     if(c.aid && !c.fire && !c.pressed && p.reload<=0) Aid(p,dt);
                 }

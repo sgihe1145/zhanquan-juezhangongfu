@@ -25,6 +25,7 @@ namespace Northline
         public void Update(Member p, Member target, float idleYaw, float dt, System.Random dice, ref Controls c)
         {
             c.fire=false;
+            c.aim=false;
             if(target==null)
             {
                 if(tracking!=0) rest=.75f;
@@ -53,6 +54,7 @@ namespace Northline
             c.yaw=p.yaw;c.pitch=p.pitch;
             if(age<reaction*.48f) return;
             c.sprint=false;
+            c.aim=distance>9 && !c.aid;
             perceived=Vector3.Lerp(perceived,chest,1-Mathf.Exp(-dt/.21f));
             var delta=perceived-origin;
             lastYaw=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;

@@ -30,10 +30,7 @@ namespace Northline
         static readonly Vector3[] Eject={
             new Vector3(.022f,.070f,.200f), new Vector3(.028f,.110f,.100f),
             new Vector3(.035f,.245f,.200f), new Vector3(.018f,.060f,.045f),new Vector3(.27f,.04f,.83f)};
-        // Kick: camera climb per shot (deg), random side (deg), recovery rate, viewmodel rise (deg) / push back (m), flash size, draw drop (m).
-        static readonly float[] RecoilUp={1.9f,1.1f,2.9f,1.5f,1.48f};
-        static readonly float[] RecoilSide={.55f,.40f,.95f,.42f,.36f};
-        static readonly float[] RecoilFall={4.5f,5.5f,6f,11f,5.2f};
+        // Visual kick is separate from the simulation angles.
         static readonly float[] KickRot={1.8f,1.1f,5.5f,1.7f,1.4f};
         static readonly float[] KickBack={.045f,.026f,.095f,.022f,.034f};
         static readonly float[] FlashSize={.22f,.16f,.32f,.15f,.18f};
@@ -90,10 +87,8 @@ namespace Northline
             src.Play();
         }
         float swayYaw,swayPitch,prevYaw,prevPitch;
-        float spread;
         Vector3 muzzlePoint,ejectPoint;
         bool haveLook;
-        Vector2 impulse,recoil;
         Material bombMat;
         int lastBlasts;
         int lastHits,lastEvent,received;
@@ -102,9 +97,13 @@ namespace Northline
         public float HitTime {get;private set;}
         public float DownTime {get;private set;}
         public float Ads => ads;
-        public float Bloom => spread;
-        public Vector2 Recoil => recoil;
         public int ViewWeapon => viewWeapon;
+        internal void HideEquipmentForPhoto()
+        {
+            // Equipment() restores the camera-mounted model on the next first-person frame.
+            if(viewWeapon>=0) view[viewWeapon].SetActive(false);
+            if(frag) frag.SetActive(false);
+        }
         static GameObject Model(string id,Transform parent)
         {
             var obj=Object.Instantiate(Resources.Load<GameObject>(id),parent,false);
@@ -447,7 +446,7 @@ namespace Northline
                 kickLeft=kd;
                 shotAge=0;
                 kickSide=UnityEngine.Random.Range(-1f,1f);
-                kickWeight=Mathf.Min(1.28f,.95f+spread*.32f);
+                kickWeight=Mathf.Min(1.28f,.95f+p.bloom*.32f);
             }
             // Animate: reload clip while reloading, shoot clip for the kick (bolt / slide / magazine), rest frame otherwise.
             if(w==4)
@@ -472,7 +471,7 @@ namespace Northline
             // Kick immediately, then settle past the resting pose independently of the bolt clip.
             float a=shotAge*decay[w];
             float kick=kickWeight*((.76f+1.32f*a)*Mathf.Exp(-a)-.125f*Mathf.Exp(-Mathf.Pow(a-3.95f,2)));
-            sprint=Mathf.Lerp(sprint,Mathf.Clamp01((p.speed-5.6f)/3.3f)*free*Mathf.Clamp01((shotAge-.14f)*5),1-Mathf.Exp(-10*dt));
+            sprint=Mathf.Lerp(sprint,WeaponHandling.Running(p)*free*Mathf.Clamp01((shotAge-.14f)*5),1-Mathf.Exp(-10*dt));
             Vector3 pos=Vector3.Lerp(HipPos[w],AimPos[w],sight);
             pos+=new Vector3(.007f*sway,.005f*bob,0f)*free;
             pos.z-=KickBack[w]*kick*(1-.36f*sight);
@@ -554,24 +553,16 @@ namespace Northline
                 }
                 lastBlasts=s.blasts;
             }
-            impulse*=Mathf.Exp(-RecoilFall[wq]*dt);
             if(fired)
             {
-                float cut=1-.38f*ads;
-                Vector2 push=new Vector2(RecoilUp[wq],UnityEngine.Random.Range(-RecoilSide[wq],RecoilSide[wq]))*cut;
-                impulse+=push;
-                recoil+=push*.56f;
-                roll=-push.y*.82f;
-                lensKick=(wq==2?1.75f:.79f)*cut;
-                spread=Mathf.Min(1,spread+(wq==2?.69f:wq==1?.22f:.32f));
+                roll=-me.kickSide*.82f;
+                lensKick=(wq==2?1.75f:.79f)*(1-.34f*me.focus);
                 if(wq==2) ads=Mathf.Min(ads,.1f);
             }
-            recoil=Vector2.Lerp(recoil,impulse,1-Mathf.Exp(-36f*dt));
-            spread=Mathf.Max(0f,spread-dt*1.91f);
             camera.fieldOfView=Mathf.Lerp(70+sprint*3.8f,Zoom[wq],ads)+lensKick;
             float shake=blastShake*blastShake;
-            camera.transform.SetPositionAndRotation(eye,Quaternion.Euler(pitch-recoil.x+shake*1.22f*Mathf.Cos(s.time*65),
-                yaw+recoil.y,roll+shake*1.4f*Mathf.Sin(s.time*46)));
+            camera.transform.SetPositionAndRotation(eye,Quaternion.Euler(pitch-me.kickUp+shake*1.22f*Mathf.Cos(s.time*65),
+                yaw+me.kickSide,roll+shake*1.4f*Mathf.Sin(s.time*46)));
             if(armed) Equipment(me,dt,examine,fired);
             UpdateEffects(dt,me);
             cloud.Update(dt);

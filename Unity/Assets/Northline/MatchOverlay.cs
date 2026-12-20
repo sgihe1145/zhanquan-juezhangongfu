@@ -22,10 +22,11 @@ namespace Northline
         void Reticle(float x,float y,Member p,bool sport)
         {
             if(Event.current.type!=EventType.Repaint) return;
-            float bloom=drawing?.Bloom??0;
-            float gap=5+Mathf.Min(p.speed,9)*.74f+12*bloom;
+            float bloom=sport ? 0 : p.bloom;
             float focus=drawing?.Ads??0;
-            gap=Mathf.Lerp(gap,3+5*bloom,focus);
+            // y is half the viewport height in scaled GUI units.
+            float gap=sport ? 5+Mathf.Min(p.speed,9)*.74f :
+                Mathf.Max(3,y*Mathf.Tan(WeaponHandling.Cone(p)*Mathf.Deg2Rad)/Mathf.Tan(view.fieldOfView*.5f*Mathf.Deg2Rad));
             float size=sport?3:6+bloom*2;
             for(int j=0;j<4;j++)
             {

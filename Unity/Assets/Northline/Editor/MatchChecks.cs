@@ -177,12 +177,14 @@ namespace Northline.Import
                     Require(guests.All(g=>g.State.players[g.Slot].weapon==4 && g.State.players[g.Slot].Up),"remote HK416");
                 }
                 host.State.time=1;
-                guests[0].Submit(new Controls{x=1,yaw=50,pressed=true});
+                guests[0].Submit(new Controls{x=1,yaw=50,pressed=true,aim=true});
                 Pump(32);
                 Require(host.State.players[slot].yaw==50 && guests[1].State.players[slot].yaw==50,"remote input");
                 Require(host.State.players[slot].shots==1 && guests[1].State.players[slot].shots==1,"remote single click");
                 if(mode!=GameMode.Flags)
                 {
+                    var replica=guests[1].State.players[slot];
+                    Require(replica.kickUp>0 && replica.focus>.99f,"remote handling snapshot");
                     guests[0].Submit(new Controls{holdGrenade=true});Pump(15);
                     Require(guests[1].State.players[slot].holding,"remote hold");
                     guests[0].Submit(new Controls{grenade=true});Pump(15);

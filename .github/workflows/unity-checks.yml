@@ -160,7 +160,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $exe = (Resolve-Path 'player/战犬：决战工附.exe').Path
           $log = Join-Path $PWD.Path 'render.log'
-          $flags = "-force-d3d11 -force-driver-type-warp -screen-fullscreen 0 -screen-width 960 -screen-height 540 -runInBackground -silent-crashes -logFile `"$log`" -nl-quality 0 -northline-bench 18 -northline-photo"
+          $flags = "-force-d3d11 -force-driver-type-warp -screen-fullscreen 0 -screen-width 960 -screen-height 540 -runInBackground -silent-crashes -logFile `"$log`" -nl-quality 1 -northline-bench 18 -northline-photo"
           $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList $flags -PassThru
           if (-not $p.WaitForExit(240000)) {
             $p.Kill()

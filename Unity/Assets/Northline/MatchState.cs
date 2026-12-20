@@ -20,6 +20,7 @@ namespace Northline
         public Vector3 travel;
         public Vector3 shotEnd, surfaceNormal;
         public bool airborne;
+        public float kickUp,kickSide,bloom,focus;
         public float damageBearing, hitRange, lastDamage;
         public int hitBy=-1, received;
         public int deployment, rescuer=-1, assists, supplies, lastAttacker=-1, shots, hits, boxType;
@@ -35,6 +36,7 @@ namespace Northline
             mag[weapon] = MatchState.Mag[weapon]; pool[weapon] = MatchState.Pool[weapon];
             mag[3] = MatchState.Mag[3]; pool[3] = MatchState.Pool[3];
             grenades = 2; holding = false;
+            WeaponHandling.Reset(this);
             reload = swap = toss = burst = 0;
         }
         public void Reload()
@@ -138,6 +140,7 @@ namespace Northline
                 if (!Sport && (!Assault || p.Side==0)) score[p.Side]=Mathf.Max(0,score[p.Side]-1);
             }
             p.staging=true;
+            WeaponHandling.Reset(p);
             p.down=p.speed=p.revive=0;
             p.travel=Vector3.zero;
             p.holding=false;p.rescuer=-1;
@@ -175,6 +178,7 @@ namespace Northline
             target.sinceHit=0;
             if (target.health>0) return;
             target.holding=false;
+            WeaponHandling.Reset(target);
             target.down=Sport ? 4 : 9;
             ReportResult(target,Sport?Outcome.Tagged:Outcome.Down);
             target.speed=0;target.travel=Vector3.zero;target.airborne=false;

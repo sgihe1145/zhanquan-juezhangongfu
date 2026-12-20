@@ -30,6 +30,7 @@ namespace Northline
         int frames, fpsFrames, ticks;
         float fpsWindow, fpsMin = 999f, simMs, drawMs, worstSimMs;
         bool paused, aim, examine, shot1, shot2, photo;
+        int hudFrame=-1;
         int photoIndex; float photoNext;
         // "-northline-bench 18 -northline-vm": paused showcase that cycles the four viewmodels (hip + ADS) and captures them.
         public static bool ViewModelTest;
@@ -134,9 +135,8 @@ namespace Northline
             float az = (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0);
             Vector3 world = Quaternion.Euler(0, yaw, 0) * new Vector3(ax, 0, az);
             if (world.sqrMagnitude > 1) world.Normalize();
-            // Recoil kicks the camera; the shot follows the crosshair, so a spray really climbs.
-            float kickX = drawing != null ? drawing.Recoil.x : 0f, kickY = drawing != null ? drawing.Recoil.y : 0f;
-            c.x = world.x; c.z = world.z; c.yaw = yaw + kickY; c.pitch = Mathf.Clamp(pitch - kickX, -80f, 80f);
+            // Send raw look angles. Only the simulation applies recoil.
+            c.x = world.x; c.z = world.z; c.yaw = yaw; c.pitch = pitch;
             c.sprint = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
             c.aid = kb.eKey.isPressed;
             c.jump = kb.spaceKey.wasPressedThisFrame;
@@ -156,6 +156,7 @@ namespace Northline
             }
             for (int i = 0; i < 4; i++)
                 if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) { c.role = i + 1; break; }
+            c.aim = aim && !s.Sport;
             examine = kb.fKey.isPressed;
             if (room != null) room.Submit(c);
             else sim.Input[local].Append(c);
@@ -248,7 +249,7 @@ namespace Northline
             if(reel)
             {
                 yaw=-6;pitch=8;
-                sim.Input[local]=new Controls{yaw=yaw+drawing.Recoil.y,pitch=pitch-drawing.Recoil.x,
+                sim.Input[local]=new Controls{yaw=yaw,pitch=pitch,
                     fire=reelFrame>=30 && reelFrame<46 || reelFrame==58,grenade=reelFrame==78};
             }
             if(deploymentTest) TestMap();
@@ -290,8 +291,8 @@ namespace Northline
             if (bench)
             {
                 if (!Application.isBatchMode && !shot1 && !ViewModelTest && elapsed > 8f) { shot1 = true; ScreenCapture.CaptureScreenshot(shotPrefix + "1.png"); }
-                if (!Application.isBatchMode && !shot2 && !ViewModelTest && elapsed > 14f) { shot2 = true; ScreenCapture.CaptureScreenshot(shotPrefix + "2.png"); }
-                if (photo && elapsed > 9f && elapsed >= photoNext && photoIndex < 6)
+                if (!Application.isBatchMode && !shot2 && !ViewModelTest && elapsed > 14f) { shot2 = true; hudFrame=Time.frameCount; ScreenCapture.CaptureScreenshot(shotPrefix + "2.png"); }
+                if (photo && hudFrame!=Time.frameCount && elapsed > 9f && elapsed >= photoNext && photoIndex < 6)
                 {
                     int target = -1;
                     for (int i = 0; i < sim.State.players.Length; i++)
@@ -307,6 +308,7 @@ namespace Northline
                         view.transform.position = center + Quaternion.Euler(0, p.yaw + offs, 0) * new Vector3(0, .22f, 2.5f);
                         view.transform.LookAt(center);
                         view.fieldOfView = 45f;
+                        drawing.HideEquipmentForPhoto();
                         ScreenCapture.CaptureScreenshot(shotPrefix + "_p" + photoIndex + ".png");
                         UnityEngine.Debug.Log($"NLBENCH photo {photoIndex} target={target} pos={p.position} yaw={p.yaw:F0} speed={p.speed:F1} up={p.Up}");
                         photoIndex++;
@@ -422,7 +424,7 @@ namespace Northline
 
         void OnGUI()
         {
-            if (bench && !ViewModelTest && !feedbackTest && !reel && !deploymentTest) return;
+            if (bench && !ViewModelTest && !feedbackTest && !reel && !deploymentTest && hudFrame!=Time.frameCount) return;
             MatchState state = online ? (room != null ? room.State : null) : (sim != null ? sim.State : null);
             if (state == null) return;
             if (label == null) label = new GUIStyle(GUI.skin.label) { font = font, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(0, 0, 0, 0) };
@@ -465,7 +467,7 @@ namespace Northline
                 Panel(new Rect(w / 2 - 3, h / 2 - 3, 6, 6), new Color(.27f, .055f, .035f, 1));
                 Panel(new Rect(w / 2 - 1.5f, h / 2 - 1.5f, 3, 3), new Color(1, .45f, .32f, 1));
             }
-            if (bench && !feedbackTest && !reel && !deploymentTest) return;
+            if (bench && !feedbackTest && !reel && !deploymentTest && hudFrame!=Time.frameCount) return;
             Overlay(s,me,w,h,scoped);
             if(!s.finished && !paused) return;
             float x=w*.5f-248,y=h*.5f-184;

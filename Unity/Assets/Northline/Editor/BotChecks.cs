@@ -19,8 +19,41 @@ namespace Northline.Import
             body.enabled=true;
         }
 
+        static void Handling()
+        {
+            using(var sim=new MatchSimulation(GameMode.Conquest))
+            {
+                sim.State.time=1;
+                foreach(var member in sim.State.players) sim.Human[member.slot]=true;
+                var p=sim.State.players[0];
+                var stand=WeaponHandling.Cone(p);
+                p.speed=7.5f;
+                var running=WeaponHandling.Cone(p);
+                p.airborne=true;
+                Require(WeaponHandling.Cone(p)>running && running>stand,"movement cone");
+                p.speed=0;p.airborne=false;
+                sim.Input[0]=new Controls{aim=true,sprint=true};
+                for(int i=0;i<15;i++) sim.Step();
+                Require(p.focus>.99f && WeaponHandling.Cone(p)<stand,"ADS settled");
+                sim.Input[0]=new Controls{aim=true,fire=true};
+                sim.Step();
+                float first=p.kickUp;
+                for(int i=0;i<12;i++) sim.Step();
+                Require(first>0 && p.kickUp>first && p.bloom>0 && p.shots>=2,"burst climbs");
+                float peak=p.kickUp;
+                sim.Input[0]=default;
+                for(int i=0;i<120;i++) sim.Step();
+                Require(p.kickUp<.01f && p.bloom==0 && p.focus==0,"settles after release");
+                sim.Input[0]=new Controls{pressed=true};sim.Step();
+                sim.Input[0]=new Controls{swap=true};sim.Step();
+                Require(p.weapon==3 && p.kickUp==0 && p.bloom==0,"swap resets handling");
+                Debug.Log($"Northline handling OK hip={stand:F2} run={running:F2} first={first:F2} burst={peak:F2}");
+            }
+        }
+
         public static void Verify()
         {
+            Handling();
             using(var sim=new MatchSimulation(GameMode.Conquest))
             {
                 var state=sim.State;
