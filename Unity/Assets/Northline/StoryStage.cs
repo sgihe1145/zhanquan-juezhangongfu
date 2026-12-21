@@ -8,7 +8,7 @@ using Act=Northline.StoryRun.Action;
 namespace Northline
 {
     // Interiors are self-contained dramatized sets. Only the last walk takes place on the original campus.
-    internal sealed class StoryStage : System.IDisposable
+    internal sealed partial class StoryStage : System.IDisposable
     {
         readonly GameObject root;
         readonly Mesh cube;
@@ -57,11 +57,12 @@ namespace Northline
         }
         void Shell(float w,float len)
         {
+            Trim(w,len);
             Box(0,-.1f,len*.5f,w*2,.2f,len+2,Tile);
             Box(0,3.66f,len*.5f,w*2,.18f,len+2,Wall);
             for(int i=0;i<=len;i++)
             {
-                Box(0,.002f,i,2*w,.004f,.014f,Metal);
+                Box(0,.002f,i,2*w,.004f,.009f,Metal);
                 Box(0,3.55f,i,2*w,.025f,.034f,Metal);
                 if(i%3==1)
                 {
@@ -89,7 +90,7 @@ namespace Northline
                     {
                         Box(a-side*.11f,2.14f,z,.1f,1.94f,2.36f,Ink);
                         for(int j=-1;j<=1;j++)
-                            Box(a-side*.18f,2.14f,z+j*.756f,.04f,1.8f,.69f,Light,true);
+                            Box(a-side*.18f,2.14f,z+j*.756f,.04f,1.8f,.69f,Glass,true);
                         Box(a-side*.21f,2.7f,z,.04f,.05f,2.3f,Metal);
                         Box(a-side*.17f,1.16f,z,.35f,.06f,2.45f,Wall);
                     }
@@ -106,7 +107,7 @@ namespace Northline
             Box(0,1.8f,len,2*w,3.6f,.19f,Wall);
             Box(0,1.23f,len-.11f,2,2.5f,.16f,Ink);
             Box(0,2.87f,len-.14f,.82f,.27f,.12f,0x38d996,true);
-            for(int i=0;i<42;i++)
+            for(int i=0;i<(room==Set.Bridge?11:28);i++)
                 Box(Random(-w+.4f,w-.4f),.012f+.0007f*i,Random(0,len),.215f,.003f,.3f,i%3==0?Tile:Paper).localRotation=Quaternion.Euler(0,Random(0,179),0);
             for(int i=0;i<45;i++) dust.Add(Box(Random(-w,w),Random(.25f,3.4f),Random(0,len),.012f,.006f,.012f,Paper,true));
         }
@@ -220,31 +221,20 @@ namespace Northline
         }
         Transform head,frames;
         readonly Dictionary<string,Transform> rig=new Dictionary<string,Transform>();
-        // Pose after sampling Rest. Keep the lower foot on the ground when bending the knees.
-        void Crouch(Transform actor)
-        {
-            var left=rig["FootL"];var right=rig["FootR"];
-            float floor=Mathf.Min(left.position.y,right.position.y);
-            var axis=actor.right;
-            Bend("ThighL",axis,-71);Bend("ThighR",axis,-75);
-            Bend("ShinL",axis,108);Bend("ShinR",axis,110);
-            Bend("FootL",axis,-37);Bend("FootR",axis,-35);
-            Bend("Spine",axis,26);Bend("Neck",axis,-20);
-            Bend("ArmL",axis,-54);Bend("ArmR",axis,-58);
-            actor.position+=Vector3.up*(floor-Mathf.Min(left.position.y,right.position.y));
-        }
+        GroundedPose lowPose;
+        float posture, heading, lateral=.72f, walking;
+        bool first=true;
         void Bend(string bone,Vector3 axis,float degrees)
         {
             var t=rig[bone];
             t.rotation=Quaternion.AngleAxis(degrees,axis)*t.rotation;
         }
-        void Reach(Transform actor,float amount)
+        void Arms(Transform tr,string side,float x,float y,float z,float weight)
         {
-            var arm=rig["ArmR"];var elbow=rig["ForearmR"];var hand=rig["HandR"];
-            var a=Quaternion.FromToRotation(elbow.position-arm.position,actor.forward-actor.up*.46f);
-            arm.rotation=Quaternion.Slerp(Quaternion.identity,a,amount)*arm.rotation;
-            var b=Quaternion.FromToRotation(hand.position-elbow.position,actor.forward+actor.up*.26f);
-            elbow.rotation=Quaternion.Slerp(Quaternion.identity,b,amount)*elbow.rotation;
+            Transform shoulder=rig["Arm"+side];
+            GroundedPose.Solve(shoulder,rig["Forearm"+side],rig["Hand"+side],
+                shoulder.position+tr.right*x+Vector3.up*y+tr.forward*z,
+                tr.right*(Vector3.Dot(shoulder.position-tr.position,tr.right)<0?-1:1)-tr.up*1.5f-tr.forward*.2f,weight);
         }
         bool canPose;
         Mesh frameMesh;
@@ -290,22 +280,38 @@ namespace Northline
             tform.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Paint(0x090a0e,false);
             return tform;
         }
+        Quaternion[] sampled;
+        void BlendWalk(AnimationClip clip,float amount)
+        {
+            int k=0;
+            var hips=rig["Hips"];
+            Vector3 basePos=hips.localPosition;
+            foreach(var bone in rig.Values)sampled[k++]=bone.localRotation;
+            clip.SampleAnimation(companion,gait*clip.length);
+            k=0;
+            foreach(var bone in rig.Values)
+                bone.localRotation=Quaternion.Slerp(sampled[k++],bone.localRotation,amount);
+            hips.localPosition=Vector3.Lerp(basePos,hips.localPosition,amount);
+        }
         void FitCompanion()
         {
             // Keep the shared rig, clips and multiplayer prefab unmodified.
-            companion.transform.localScale=new Vector3(1.14f,.947f,1.13f);
+            companion.transform.localScale=Vector3.one*.954f;
+            lowPose=new GroundedPose(companion,rest);
             foreach(var bone in companion.GetComponentsInChildren<Transform>())
                 rig[bone.name]=bone;
+            sampled=new Quaternion[rig.Count];
             rig.TryGetValue("Head",out head);
             canPose=true;
-            foreach(string bone in new[]{"FootL","FootR","ThighL","ThighR","ShinL","ShinR","Spine","Neck","ArmL","ArmR","ForearmR","HandR"})
+            foreach(string bone in new[]{"HandL","ForearmL","FootL","FootR","ThighL","ThighR","ShinL","ShinR","Spine","Neck","ArmL","ArmR","ForearmR","HandR"})
                 canPose&=rig.ContainsKey(bone);
             if(head)
             {
-                headSize=Vector3.Scale(head.localScale,new Vector3(1.05f,1,1.01f));
+                headSize=Vector3.Scale(head.localScale,new Vector3(1.025f,1,1.015f));
                 frames=Spectacles(head);
                 // In the Varsity bind pose head-local +Z points up, -Y points forward.
-                frames.localPosition=new Vector3(0,-.134f,.141f);
+                frames.localPosition=new Vector3(0,-.137f,.143f);
+                frames.localScale=new Vector3(1.11f,1.045f,1.04f);
                 frames.localRotation=Quaternion.Euler(90,0,0)*Quaternion.AngleAxis(-4,Vector3.forward);
             }
             foreach(var r in companion.GetComponentsInChildren<SkinnedMeshRenderer>())
@@ -337,6 +343,7 @@ namespace Northline
             p.SetActive(false);Object.Destroy(p);
             shader=Resources.Load<Shader>("StorySurface");
             root.transform.position=new Vector3(0,1200,0);
+            drum=Shape(PrimitiveType.Cylinder);ball=Shape(PrimitiveType.Sphere);
             switch(s)
             {
                 case Set.Classroom:Classroom();break;
@@ -352,10 +359,10 @@ namespace Northline
                     root.transform.SetPositionAndRotation(new Vector3(-16,.04f,70.2f),Quaternion.Euler(0,OutsideYaw,0));
                     Yard();break;
             }
-            companion=Model("Varsity",.6f,4,0);
+            companion=Model("StoryLiu",.6f,4,0);
             if(companion)
             {
-                foreach(var c in Resources.LoadAll<AnimationClip>("Varsity"))
+                foreach(var c in Resources.LoadAll<AnimationClip>("StoryLiu"))
                 {
                     if(c.name=="Rest")rest=c;
                     if(c.name=="Walk")walk=c;
@@ -368,6 +375,7 @@ namespace Northline
                 patrol=Model("Soldier",0,10,0);
                 foreach(var clip in Resources.LoadAll<AnimationClip>("Soldier"))if(clip.name=="Walk")guard=clip;
             }
+            Decorate(s);
             lead=4;
             Physics.SyncTransforms();
         }
@@ -386,31 +394,78 @@ namespace Northline
             }
             if(companion)
             {
-                bool hurt=room==Set.Yard && (a==Act.Aid || a==Act.Carry || r.Now.art==2);
+                bool hurt=room==Set.Yard && (a==Act.Aid || a==Act.Carry || r.Now.art==2 || r.Now.sound==StoryRun.Sound.Crack);
                 bool wait=room==Set.Classroom && a==Act.Interact;
-                float wanted=wait?4:Mathf.Min(StoryRun.Length(room)-1.15f,r.Z+3.4f);
-                if(room==Set.Yard)wanted=Mathf.Min(a==Act.Cover || a==Act.Brace?22.1f:24.6f,wanted);
                 bool hiding=room==Set.Stairs && (a==Act.Hide || r.X>3);
+                bool crossing=room==Set.Bridge;
+                bool bend=hiding || crossing || a==Act.Cover || a==Act.Brace;
+                bool pushing=room==Set.Lab && r.Now.z>14;
+                float wanted=wait?3.77f:Mathf.Min(StoryRun.Length(room)-1.15f,r.Z+3.0f);
+                if(room==Set.Yard)wanted=Mathf.Min(a==Act.Cover || a==Act.Brace?23.5f:24.6f,wanted);
                 if(hiding)wanted=12.57f;
-                float before=lead;
-                lead=Mathf.MoveTowards(lead,wanted,dt*4.3f);
-                bool moving=Mathf.Abs(before-lead)>.001f;
-                float lateral=hiding?3.41f:room==Set.Yard?1.65f:.78f;
+                if(pushing)wanted=Mathf.Min(14.22f,r.Z+1.4f);
+                float step=dt*(room==Set.Yard?5.4f:crossing?1.77f:3.6f);
+                var dest=new Vector2(hiding?3.41f:room==Set.Yard?1.65f:wait?.41f:crossing?.45f:.78f,wanted);
+                var old=new Vector2(lateral,lead);
+                var point=first?dest:Vector2.MoveTowards(old,dest,step);
+                var delta=point-old;
+                lateral=point.x;lead=point.y;
                 var tr=companion.transform;
-                tr.localPosition=new Vector3(lateral,hurt?.39f:0,hurt?24.7f:lead);
-                tr.localRotation=Quaternion.Euler(hurt?-83:0,hiding?-104:wait?198:(!moving || lead<before?180:0),0);
-                var clip=moving && !hurt && !hiding?(room==Set.Yard?run:walk):rest;
-                gait+=dt;
-                if(clip)clip.SampleAnimation(companion,hurt?0:Mathf.Repeat(gait,clip.length));
-                if(clip && canPose)
+                float speed=dt>.00001f && !first?delta.magnitude/dt:0;
+                bool moving=speed>.08f && !hurt;
+                float desired=hiding?-104:wait?196:crossing || pushing?0:moving?Mathf.Atan2(delta.x,delta.y)*Mathf.Rad2Deg:
+                    (a==Act.Cover || a==Act.Brace?15:Mathf.Atan2(r.X-lateral,r.Z-lead)*Mathf.Rad2Deg);
+                if(first){heading=desired;posture=bend?1:0;}
+                heading=Mathf.MoveTowardsAngle(heading,desired,dt*350);
+                first=false;
+                posture=Mathf.MoveTowards(posture,bend?1:0,dt*3.85f);
+                float low=Mathf.SmoothStep(0,1,posture);
+                tr.localPosition=new Vector3(lateral,hurt?.32f:0,hurt?24.7f:lead);
+                tr.localRotation=Quaternion.Euler(hurt?-83:0,hurt?177:heading,0);
+                bool sprint=speed>4.5f;
+                var clip=sprint?run:walk;
+                walking=Mathf.MoveTowards(walking,moving&&!bend?1:0,dt*6);
+                gait=Mathf.Repeat(gait+delta.magnitude/(sprint?3.18f:1.83f),1);
+                if(rest)rest.SampleAnimation(companion,hurt?0:Mathf.Repeat(clock,rest.length));
+                if(clip && walking>0 && !hurt)BlendWalk(clip,walking);
+                if(canPose && !hurt)
                 {
-                    if(hiding || a==Act.Cover || a==Act.Brace)Crouch(tr);
-                    else if(wait)Reach(tr,.88f+.12f*Mathf.Sin(clock*3));
+                    lowPose.Apply(tr,tr.rotation,low,dt);
+                    float breath=Mathf.Sin(clock*3.1f);
+                    Bend("Spine",tr.right,.78f*breath);
+                    if(low>0)
+                    {
+                        Arms(tr,"L",.061f,-.283f,.286f,low);
+                        Arms(tr,"R",-.038f,-.21f,.345f,low);
+                        Bend("Neck",Vector3.up,low*(hiding?Mathf.Sin(clock*1.71f)*22:Mathf.Sin(clock*1.32f)*9));
+                    }
+                    if(wait)
+                    {
+                        float offer=Mathf.SmoothStep(.25f,1,Mathf.Clamp01(t*2.7f));
+                        Bend("Spine",tr.right,offer*14);
+                        Bend("Neck",tr.right,-8*offer);
+                        Arms(tr,"R",.016f,-.112f+.025f*breath,.56f,offer);
+                        Arms(tr,"L",.056f,-.35f,.174f,offer);
+                    }
+                    if(pushing && lead>13.5f)
+                    {
+                        float push=Mathf.SmoothStep(0,1,Mathf.Clamp01(r.Progress*3));
+                        Bend("Spine",tr.right,17*push);
+                        Arms(tr,"R",.04f,-.1f,.53f,push);
+                        Arms(tr,"L",-.06f,-.022f,.52f,push);
+                    }
+                }
+                if(hurt && a!=Act.Carry && canPose)
+                {
+                    Bend("Neck",tr.right,12);
+                    Arms(tr,"R",.18f,-.313f,.208f,1);
+                    Arms(tr,"L",-.118f,-.327f,.237f,1);
                 }
                 if(head)head.localScale=headSize;
                 if(frames)frames.gameObject.SetActive(!hurt);
-                companion.SetActive(a!=Act.Carry && !(room==Set.Classroom && a==Act.Hear));
+                companion.SetActive(!(room==Set.Classroom && a==Act.Hear));
             }
+            UpdateSet(r,clock,dt);
             if(patrol)
             {
                 bool hide=a==Act.Hide, office=room==Set.Office, lab=room==Set.Lab;
@@ -426,13 +481,14 @@ namespace Northline
                 mug.localPosition=Vector3.Lerp(new Vector3(-1,1.35f,7),new Vector3(3,.14f,10),f)+Vector3.up*(3.6f*f*(1-f));
                 mug.localRotation=Quaternion.Euler(0,0,455*f);
             }
-            if(glasses)glasses.gameObject.SetActive(a==Act.Aid);
+            if(glasses)glasses.gameObject.SetActive(a==Act.Aid || r.Now.sound==StoryRun.Sound.Crack);
             if(planter && a==Act.Aid)planter.localRotation=Quaternion.Euler(0,0,7);
         }
         public void Dispose()
         {
             root.SetActive(false);Object.Destroy(root);
             if(frameMesh)Object.Destroy(frameMesh);
+            foreach(var batch in staticMeshes)Object.Destroy(batch);
             foreach(var m in palette.Values) Object.Destroy(m);
         }
     }

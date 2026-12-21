@@ -20,6 +20,10 @@ namespace Northline
         public Vector3 travel;
         public Vector3 shotEnd, surfaceNormal;
         public bool airborne;
+        public float stance;
+        public float Low => stance*stance*(3-2*stance);
+        public float EyeHeight => 1.63f-.56f*Low;
+        public float Height => 1.83f-.56f*Low;
         public float kickUp,kickSide,bloom,focus;
         public float damageBearing, hitRange, lastDamage;
         public int hitBy=-1, received;
@@ -151,7 +155,7 @@ namespace Northline
             LeaveField(p);
             p.staging=false;
             p.position=Spawn(p.slot);
-            p.travel=Vector3.zero;p.airborne=false;
+            p.travel=Vector3.zero;p.airborne=false;p.stance=0;
             Vector3 goal=Sport ? Bases[1-p.Side] : Nodes[Assault ? Mathf.Min(stage,2) : p.Side*2];
             p.yaw=Quaternion.LookRotation(goal-p.position).eulerAngles.y;
             p.role=p.nextRole;

@@ -177,10 +177,11 @@ namespace Northline.Import
                     Require(guests.All(g=>g.State.players[g.Slot].weapon==4 && g.State.players[g.Slot].Up),"remote HK416");
                 }
                 host.State.time=1;
-                guests[0].Submit(new Controls{x=1,yaw=50,pressed=true,aim=true});
+                guests[0].Submit(new Controls{x=1,yaw=50,pressed=true,aim=true,crouch=true});
                 Pump(32);
                 Require(host.State.players[slot].yaw==50 && guests[1].State.players[slot].yaw==50,"remote input");
                 Require(host.State.players[slot].shots==1 && guests[1].State.players[slot].shots==1,"remote single click");
+                Require(host.State.players[slot].Low>.95f && guests[1].State.players[slot].Low>.95f,"remote crouch");
                 if(mode!=GameMode.Flags)
                 {
                     var replica=guests[1].State.players[slot];
@@ -190,6 +191,9 @@ namespace Northline.Import
                     guests[0].Submit(new Controls{grenade=true});Pump(15);
                     Require(!guests[1].State.players[slot].holding && guests[1].State.nades.Length==1,"remote throw");
                 }
+                guests[0].Submit(new Controls{yaw=50});
+                Pump(24);
+                Require(guests[1].State.players[slot].Low<.01f,"remote standing");
                 int other=slot^1;
                 var victim=host.State.players[other];
                 victim.safe=0;
@@ -245,6 +249,38 @@ namespace Northline.Import
             finally { UnityEngine.Object.DestroyImmediate(instance); }
         }
 
+        // Sample the real imported clips. Reject bent poses that only scale the character,
+        // keep the head high, or send either foot through the floor during a stride.
+        static void TestCrouch(string avatar,string source,string idle,string prefix,string left,string right)
+        {
+            var obj=UnityEngine.Object.Instantiate(Resources.Load<GameObject>(avatar));
+            try
+            {
+                var tr=obj.transform;
+                if(avatar=="Student")tr.rotation=Quaternion.Euler(0,180,0);
+                var clip=Resources.LoadAll<AnimationClip>(source).Single(c=>c.name==idle);
+                var pose=new GroundedPose(obj,clip);
+                Require(pose.Ready,avatar+" leg chains");
+                var joints=obj.GetComponentsInChildren<Transform>(true);
+                Transform Bone(string name)=>joints.Single(t=>t.name==prefix+name);
+                var head=Bone("Head");var feet=new[]{Bone(left),Bone(right)};
+                float standing=head.position.y;
+                for(int step=0;step<64;step++)
+                {
+                    tr.position=Vector3.forward*(step*.025f);
+                    clip.SampleAnimation(obj,0);
+                    pose.Apply(tr,Quaternion.identity,1,1f/60);
+                    Require(standing-head.position.y>.27f,avatar+" low head");
+                    foreach(var foot in feet)
+                        Require(foot.position.y>.015f && foot.position.y<.265f,avatar+" foot height "+foot.position.y);
+                }
+                clip.SampleAnimation(obj,0);
+                pose.Apply(tr,Quaternion.identity,0,1f/60);
+                Require(Mathf.Abs(head.position.y-standing)<.01f,avatar+" stand up");
+                Debug.Log("Northline crouch OK "+avatar+" idle and 64 stride samples");
+            }
+            finally {UnityEngine.Object.DestroyImmediate(obj);}
+        }
         public static void Verify()
         {
             if(!File.Exists(CampusBuilder.ScenePath)) CampusBuilder.Generate();
@@ -252,6 +288,8 @@ namespace Northline.Import
             UnityEngine.Object.FindFirstObjectByType<CampusTour>().GetComponent<CharacterController>().enabled=false;
             Physics.SyncTransforms();
             StudentRig();
+            TestCrouch("Student","Soldier","Idle","mixamorig:","LeftFoot","RightFoot");
+            TestCrouch("StoryLiu","StoryLiu","Rest","","FootL","FootR");
             StoryChecks.Verify();
             Debug.Log("Northline story OK: seven sections, retry and manual reading");
             Rules();

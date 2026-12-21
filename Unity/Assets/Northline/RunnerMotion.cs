@@ -7,6 +7,7 @@ namespace Northline
     internal sealed class RunnerMotion
     {
         readonly GameObject model;
+        readonly GroundedPose stance;
         readonly Transform hips, spine;
         readonly Transform[] joints;
         readonly Quaternion[] startRotation;
@@ -20,6 +21,7 @@ namespace Northline
             AnimationClip run, AnimationClip air)
         {
             this.model=model;
+            stance=new GroundedPose(model,rest);
             this.rest=rest; this.walk=walk; this.run=run; this.air=air;
             var legs=new List<Transform>();
             foreach(var t in model.GetComponentsInChildren<Transform>())
@@ -61,7 +63,7 @@ namespace Northline
             bank=Mathf.Lerp(bank,-Mathf.Clamp(turn/Mathf.Max(dt,.001f)*.018f,-6,6)*effort,smooth);
             lean=Mathf.Lerp(lean,(backwards?-2:5)*effort,smooth);
             if(reset || !p.Up){landing=lean=bank=0;}
-            var next=flying && air?air:!moving?rest:running?run:walk;
+            var next=flying && air?air:(!moving || p.stance>.48f)?rest:running?run:walk;
             if(!next) return;
             if(active!=next || reset)
             {
@@ -92,6 +94,7 @@ namespace Northline
             hips.position-=Vector3.up*(.066f*Mathf.Sin(landing*Mathf.PI));
             var basis=Quaternion.Euler(0,yaw,0);
             spine.rotation=basis*Quaternion.Euler(lean,twist*.12f,bank)*Quaternion.Inverse(basis)*upper;
+            stance.Apply(model.transform,basis,p.Low,dt,reset);
         }
     }
 }

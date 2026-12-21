@@ -14,6 +14,9 @@ male_character_Basketball_Player — Raj_Kumar_Jadhav
 https://sketchfab.com/3d-models/15d5ce0f9f424c2c88d06233c0420e1f
 Tools/Library/15d5c.glb. Extracted and reshaped head, hands, hair and footwear.
 Fitted, reweighted and animated the athlete on a new skeleton with custom trousers.
+The four Unity StoryLiu, StoryYue, StoryHuang and StoryMing models are further
+adaptations of Varsity and the jacket credited below. Edited proportions,
+new facial UVs and illustrated textures, hairstyles, materials and accessories.
 
 Adidas Jacket — Won Woo Lee
 https://sketchfab.com/3d-models/237d3ea13cba4b059e513557aae3cf74

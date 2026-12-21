@@ -20,7 +20,7 @@ namespace Northline
             public int selected, latest, log, saved;
             public float horizontal,vertical,clock,step,exertion,flash,soundGap,fade,failClock;
             public float far;
-            public Texture2D art;
+            public Texture2D art,cast;
             public readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
             public GameObject audio, hands;
             public AnimationClip handsClip;
@@ -32,6 +32,7 @@ namespace Northline
         {
             if(story!=null || match!=null || !home || room!=null)return;
             var s=story=new Playback { silent=testing, far=view.farClipPlane,art=Resources.Load<Texture2D>("StoryFrames") };
+            s.cast=Resources.Load<Texture2D>("StoryCast");
             s.saved=testing?0:Mathf.Clamp(PlayerPrefs.GetInt(StoryKey,0),0,StoryRun.Titles.Length-1);
             s.latest=testing?0:Mathf.Clamp(PlayerPrefs.GetInt(StoryKey+".unlocked",0),s.saved,StoryRun.Titles.Length-1);
             s.selected=s.saved;
@@ -66,7 +67,8 @@ namespace Northline
         void StartBeat(bool reset)
         {
             var s=story;var r=s.run;var b=r.Now;
-            s.soundGap=s.exertion=s.flash=s.failClock=0;
+            s.soundGap=s.flash=s.failClock=0;
+            if(reset)s.exertion=0;
             if(reset)
             {
                 s.stage?.Dispose();s.stage=null;
@@ -91,8 +93,8 @@ namespace Northline
                 Vector2 target=Destination(r);
                 if(Vector2.Distance(target,new Vector2(r.X,r.Z))>.25f)
                     s.horizontal=Mathf.Atan2(target.x-r.X,target.y-r.Z)*Mathf.Rad2Deg;
-                if(b.action==Act.Hide)s.horizontal=-59;
-                s.vertical=b.action==Act.Aid?36:3;
+                if(b.action==Act.Hide)s.horizontal=-53;
+                s.vertical=b.action==Act.Aid?36:b.action==Act.Hide?11:3;
             }
             if(b.action==Act.End)
             {
@@ -240,7 +242,7 @@ namespace Northline
             s.score.volume=b.room==Set.Van?.48f:b.room==Set.Lesson?.37f:.23f;
             s.pulse.volume=b.room==Set.Lesson||b.room==Set.Van ? 0 : .19f+r.Alert*.48f+(b.room==Set.Yard?.2f:0);
             s.pulse.pitch=1+r.Alert*.52f;
-            s.exertion=Mathf.MoveTowards(s.exertion,r.Low || b.action==Act.Aid?1:0,dt*4.8f);
+            s.exertion=Mathf.MoveTowards(s.exertion,r.Low || b.action==Act.Aid?1:0,dt*4.45f);
             StoryCamera(dt);
         }
         void StoryCamera(float dt)
@@ -252,14 +254,25 @@ namespace Northline
             float bob=Mathf.Sin(s.step*4.73f);
             float shock=hit?Mathf.Exp(-t*1.8f):0;
             float shake=shock*6+s.flash*9+(b.action==Act.Struggle && r.Progress>0?.83f:0);
-            float y=1.61f-s.exertion*.72f+bob*.026f+Mathf.Sin(s.clock*2.42f)*.009f;
+            float y=1.61f-Mathf.SmoothStep(0,1,s.exertion)*(b.action==Act.Aid?.76f:.57f)+bob*.026f+Mathf.Sin(s.clock*2.42f)*.009f;
             if(hit && !outside)y=Mathf.Lerp(.36f,1.13f,Mathf.SmoothStep(0,1,t*.27f));
             float yaw=s.horizontal+(outside?StoryStage.OutsideYaw:0);
             if(b.action==Act.Hide)yaw=-95+Mathf.Clamp(Mathf.DeltaAngle(-95,yaw),-50,50);
             float pitch=s.vertical+shake*Mathf.Sin(t*44);
             float tilt=shock*13+shake*Mathf.Sin(t*28)+(b.action==Act.Carry?3*bob:0);
             view.transform.SetPositionAndRotation(s.stage.World(r.X,y,r.Z),Quaternion.Euler(pitch,yaw,tilt));
-            view.fieldOfView=b.Scene?62:69+shock*12;
+            if(b.art==2 && b.speaker!="我")
+            {
+                var cameraPoint=s.stage.World(.44f,1.12f,22.58f);
+                var target=s.stage.World(1.12f,.87f,24.66f);
+                view.transform.SetPositionAndRotation(cameraPoint,Quaternion.LookRotation(target-cameraPoint));
+            }
+            if(b.room==Set.Classroom && b.speaker.StartsWith("王越"))
+            {
+                var cameraPoint=s.stage.World(r.X,1.06f,r.Z);
+                view.transform.SetPositionAndRotation(cameraPoint,Quaternion.LookRotation(s.stage.World(-.12f,1.04f,3.56f)-cameraPoint));
+            }
+            view.fieldOfView=b.Scene?53:69+shock*12;
             if(b.action==Act.Cover && s.hands)
             {
                 float kick=s.flash/.14f;

@@ -149,9 +149,10 @@ namespace Northline
         void StoryGui(float w,float h)
         {
             var s=story;
+            if(inspectingPose)return;
             if(s.cover){StoryMenu(w,h);return;}
             var r=s.run;var b=r.Now;
-            if(b.art>=0)StoryStill(b.art,w,h);
+            if(b.art>=0 && (b.art!=2 || b.speaker=="我"))StoryStill(b.art,w,h);
             if(b.action==Act.End)
             {
                 RectAt(0,0,w,h,Night);
@@ -194,8 +195,19 @@ namespace Northline
             }
             RectAt(0,h-197,w,145,new Color(.016f,.034f,.047f,.91f));
             float left=Mathf.Max(60,w*.09f);
+            int portrait=b.speaker.StartsWith("王越")?0:b.speaker=="黄梓轩"?1:b.speaker=="王鸣谦"?2:b.speaker=="刘浩翔"?3:-1;
+            if(s.cast && portrait>=0)
+            {
+                float x=left-22;
+                RectAt(x-3,h-182,117,117,Night);
+                GUI.DrawTextureWithTexCoords(new Rect(x,h-179,111,111),s.cast,
+                    new Rect((portrait%2)*.5f+.004f,(portrait<2?.5f:0)+.004f,.492f,.492f));
+                RectAt(x,h-68,111,3,Amber);
+                left+=115;
+            }
             TextAt(left,h-186,17,Amber,b.speaker);
-            StoryText(left,h-146,w-2*left,b.line,24);
+            StoryText(left,h-146,w-left-Mathf.Max(60,w*.09f),b.line,24);
+            left=Mathf.Max(60,w*.09f);
             if(r.Brief)
             {
                 RectAt(left,h-265,760,56,Navy);

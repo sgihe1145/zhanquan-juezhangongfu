@@ -106,6 +106,7 @@ namespace Northline
             Destroy(this);
         }
 
+        bool crouchLatch;
         void ReadInput()
         {
 #if ENABLE_INPUT_SYSTEM
@@ -116,7 +117,7 @@ namespace Northline
             MatchState s=online?room.State:sim.State;
             Member me=s.players[local];
             if(kb.escapeKey.wasPressedThisFrame){TogglePause();return;}
-            if(me.staging || onMap){MapKeys(s,kb);return;}
+            if(me.staging || onMap){crouchLatch=false;MapKeys(s,kb);return;}
             if(dive>0) return;
             int wp = Mathf.Clamp(me.weapon,0,4);
             if (mouse != null)
@@ -138,6 +139,9 @@ namespace Northline
             // Send raw look angles. Only the simulation applies recoil.
             c.x = world.x; c.z = world.z; c.yaw = yaw; c.pitch = pitch;
             c.sprint = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
+            if(!me.Up)crouchLatch=false;
+            else if(kb.cKey.wasPressedThisFrame)crouchLatch=!crouchLatch;
+            c.crouch=me.Up && (crouchLatch || kb.leftCtrlKey.isPressed);
             c.aid = kb.eKey.isPressed;
             c.jump = kb.spaceKey.wasPressedThisFrame;
             c.reload = kb.rKey.wasPressedThisFrame;
@@ -496,7 +500,7 @@ namespace Northline
             {
                 Text(x+27,y+54,34,Color.white,online?"对战菜单":"暂停对战");
                 Text(x+30,y+108,15,Gold,online?"联机期间对局继续":"操作说明");
-                Text(x+30,y+141,15,Color.white,"WASD 移动     Shift 疾跑     空格 跳跃     F3 画质");
+                Text(x+30,y+141,15,Color.white,"WASD 移动   Shift 疾跑   空格 跳跃   C 蹲姿   F3 画质");
                 Text(x+30,y+170,15,Color.white,s.Sport?"左键 触碰      携旗回到己方基地得分":"左键开火  右键瞄准  R 换弹  V 切枪  按住 G 备雷，松开投掷");
                 if(!s.Sport) Text(x+30,y+199,15,Color.white,"E 救援    X 装备    Q 标记    H 请求    F 检视");
                 if(Button(x+30,y+238,436,"继续对战      Esc")) TogglePause();

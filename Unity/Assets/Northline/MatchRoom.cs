@@ -10,7 +10,7 @@ namespace Northline
     public sealed class MatchRoom : IDisposable
     {
         public const int Port=29739, Limit=5;
-        const int Version=4; // Raw aim input, host-side recoil and movement, replicated handling state.
+        const int Version=5; // Host-simulated stance on all clients.
         [Serializable] public class Roster
         {
             public bool[] present=new bool[6], ready=new bool[6];

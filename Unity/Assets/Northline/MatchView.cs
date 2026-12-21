@@ -313,7 +313,7 @@ namespace Northline
             float load=MatchState.Load[Mathf.Clamp(p.weapon,0,4)];
             float dip=Mathf.Sin(Mathf.PI*Mathf.Clamp01(p.reload/load));
             var weapon=held[i].transform;
-            weapon.localPosition=new Vector3(.019f,1.361f-.074f*dip,.125f);
+            weapon.localPosition=new Vector3(.019f,1.361f-.074f*dip-.506f*p.Low,.125f+.085f*p.Low);
             weapon.localRotation=Quaternion.Euler(7.73f+24*dip+Mathf.Clamp(p.pitch,-30,32),0,6.3f*dip);
             left[i].Reach(weapon.TransformPoint(.241f,-.247f,.298f),t.TransformDirection(-.43f,-1,.18f));
             right[i].Reach(weapon.TransformPoint(.155f,-.088f,.86f),t.TransformDirection(.43f,-1,.18f));
@@ -510,7 +510,7 @@ namespace Northline
         {
             var me=s.players[local];
             float smooth=first || !guest?1:1-Mathf.Exp(-dt*26);
-            Vector3 target=me.position+Vector3.up*(me.Up?1.63f:.57f);
+            Vector3 target=me.position+Vector3.up*(me.Up?me.EyeHeight:.57f);
             eye=first || (target-eye).sqrMagnitude>4?target:Vector3.Lerp(eye,target,
                 !me.Up || Mathf.Abs(eye.y-target.y)>.15f && !me.airborne?1-Mathf.Exp(-dt*12):smooth);
             phase+=dt*me.speed*1.25f;

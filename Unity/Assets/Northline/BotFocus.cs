@@ -37,8 +37,8 @@ namespace Northline
                 return;
             }
 
-            Vector3 chest=target.position+Vector3.up*1.06f;
-            Vector3 origin=p.position+Vector3.up*1.63f;
+            Vector3 chest=target.position+Vector3.up*(1.06f-.38f*target.Low);
+            Vector3 origin=p.position+Vector3.up*p.EyeHeight;
             float distance=(chest-origin).magnitude;
             if(!Tracks(target))
             {

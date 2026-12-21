@@ -8,7 +8,7 @@ namespace Northline
     public struct Controls
     {
         public float x,z,yaw,pitch;
-        public bool sprint,aim,fire,pressed,aid,jump,reload,kit,mark,request,swap,grenade,holdGrenade;
+        public bool crouch,sprint,aim,fire,pressed,aid,jump,reload,kit,mark,request,swap,grenade,holdGrenade;
         public int role,order,deploy; // One-based selections. Zero leaves the current selection alone.
 
         public void Append(Controls next)
@@ -49,7 +49,6 @@ namespace Northline
         readonly GameObject root;
         readonly System.Random random=new System.Random(909);
         readonly System.Random shotRandom=new System.Random(7417);
-        const float Eye=1.63f;
         public const float Tick=1/60f;
         struct Grenade { public Vector3 position, velocity; public float life; public int owner; }
         readonly List<Grenade> grenades=new List<Grenade>();
@@ -83,8 +82,8 @@ namespace Northline
             if(Application.isPlaying) UnityEngine.Object.Destroy(root); else UnityEngine.Object.DestroyImmediate(root);
         }
         static Vector3 Flat(Vector3 v) => new Vector3(v.x,0,v.z);
-        static bool Clear(Vector3 a,Vector3 b) =>
-            !Physics.Linecast(a+Vector3.up*1.45f,b+Vector3.up*1.15f,1,QueryTriggerInteraction.Ignore);
+        static bool Clear(Member a,Member b) =>
+            !Physics.Linecast(a.position+Vector3.up*(a.EyeHeight-.18f),b.position+Vector3.up*(1.15f-.38f*b.Low),1,QueryTriggerInteraction.Ignore);
 
         // The host resolves a named point on the current map; clients never supply coordinates.
         public static bool Resolve(MatchState s,Member p,int id,out Vector3 pos)
@@ -157,7 +156,7 @@ namespace Northline
             var facing=Flat(goal-point);
             if(facing.sqrMagnitude>1) p.yaw=Quaternion.LookRotation(facing).eulerAngles.y;
             var b=bodies[p.slot];
-            b.enabled=false;b.transform.position=p.position;b.enabled=true;
+            b.enabled=false;b.transform.position=p.position;b.height=1.83f;b.center=Vector3.up*.915f;b.enabled=true;
             velocity[p.slot]=Vector3.zero;
             Input[p.slot]=new Controls{yaw=p.yaw};
             think[p.slot]=0;
@@ -244,12 +243,12 @@ namespace Northline
                 {
                     if(!q.Up || q.safe>0 || d>=range) continue;
                     float interest=State.Sport?-d:BotFocus.Interest(p,q,facing,d,nav.focus.Tracks(q));
-                    if(interest>bestInterest && Clear(p.position,q.position))
+                    if(interest>bestInterest && Clear(p,q))
                     {enemy=q;closest=d;bestInterest=interest;}
                 }
                 else if(!State.Sport && d<aidRange && (!q.Up ||
                     q.request>0 && p.kit<=0 && (p.role==1 && q.health<100 || p.role==2 && q.health>=100))
-                    && !Claimed(q,k) && Clear(p.position,q.position))
+                    && !Claimed(q,k) && Clear(p,q))
                 {friend=q;aidRange=d;}
             }
             if(State.Sport)
@@ -353,7 +352,7 @@ namespace Northline
             Member target=victim[k]<0?null:State.players[victim[k]];
             if(target!=null && (!target.Up || target.safe>0 ||
                 Vector3.Distance(p.position,target.position)>Mathf.Min(41,MatchState.Limit[p.weapon]) ||
-                !Clear(p.position,target.position)))
+                !Clear(p,target)))
             {
                 victim[k]=-1;
                 target=null;
@@ -381,13 +380,13 @@ namespace Northline
                 if(slot<0) return;
                 var q=State.players[slot];
                 float d=Vector3.Distance(p.position,q.position);
-                if(d<=range && Clear(p.position,q.position) &&
+                if(d<=range && Clear(p,q) &&
                     random.NextDouble()<.57f)
                     State.Hit(p,q,100);
                 return;
             }
             // Human and AI projectiles share the same direction, body test and geometry.
-            var origin=p.position+Vector3.up*Eye;
+            var origin=p.position+Vector3.up*p.EyeHeight;
             p.shotEnd=origin+forward*range;
             p.surfaceNormal=Vector3.zero;
             if(!State.Sport && Physics.Raycast(origin,forward,out var surface,range,1,QueryTriggerInteraction.Ignore))
@@ -404,14 +403,14 @@ namespace Northline
                 if(d>=range) continue;
                 if(!State.Sport)
                 {
-                    float t=Vector3.Dot(delta+Vector3.down*.65f,forward);
+                    float t=Vector3.Dot(delta+Vector3.up*(-.65f+.56f*p.Low-.30f*q.Low),forward);
                     if(t<=0) continue;
                     var eye=origin+t*forward;
-                    var closest=q.position+Vector3.up*Mathf.Clamp(eye.y-q.position.y,.33f,1.51f);
+                    var closest=q.position+Vector3.up*Mathf.Clamp(eye.y-q.position.y,.33f,q.Height-.32f);
                     if(Vector3.Cross(closest-origin,forward).sqrMagnitude>.38f*.38f ||
                         Physics.Linecast(origin,closest,1)) continue;
                 }
-                else if(!Clear(p.position,q.position)) continue;
+                else if(!Clear(p,q)) continue;
                 hit=q;range=d;
             }
             if(hit!=null)
@@ -425,7 +424,7 @@ namespace Northline
             if(State.Sport) return;
             if(p.grenades<=0 || p.toss>0 || p.burst>0) return;
             p.grenades--;p.toss=.61f;p.reload=0;p.burst=1.15f;
-            grenades.Add(new Grenade{position=p.position+Vector3.up*1.52f,velocity=forward*15.2f+Vector3.up*4.8f,life=1.72f,owner=p.slot});
+            grenades.Add(new Grenade{position=p.position+Vector3.up*(p.EyeHeight-.11f),velocity=forward*15.2f+Vector3.up*4.8f,life=1.72f,owner=p.slot});
         }
         void Blast(Grenade g)
         {
@@ -477,7 +476,7 @@ namespace Northline
             foreach(var q in State.players)
             {
                 Vector3 v=q.position-p.position;
-                if(q.Side!=p.Side && q.Up && Vector3.Dot(v.normalized,forward)>(scope?.62f:.96f) && Clear(p.position,q.position))
+                if(q.Side!=p.Side && q.Up && Vector3.Dot(v.normalized,forward)>(scope?.62f:.96f) && Clear(p,q))
                 {q.marked=scope?9:4;found=true;}
             }
             if(found || scope) return;
@@ -525,7 +524,7 @@ namespace Northline
             {
                 if(!Human[p.slot] && steering[p.slot].assistSlot!=q.slot+1) continue;
                 if(q.staging || q.Side!=p.Side || q.Up || q.rescuer>=0 || (p.position-q.position).sqrMagnitude>9.92f ||
-                   !Clear(p.position,q.position)) continue;
+                   !Clear(p,q)) continue;
                 q.rescuer=p.slot;
                 q.revive+=dt/(p.role==1?1.65f:3.2f);
                 if(q.revive>=1)
@@ -591,10 +590,21 @@ namespace Northline
                 p.yaw=c.yaw;p.pitch=Mathf.Clamp(c.pitch,-80,80);
                 var forward=Quaternion.Euler(p.pitch,p.yaw,0)*Vector3.forward;
                 var body=bodies[i];
+                // Standing needs a clear ceiling. Keep the capsule base fixed through the blend.
+                bool low=c.crouch && !p.airborne;
+                if(!low && p.stance>0)
+                    low=Physics.CheckCapsule(p.position+Vector3.up*(p.Height-.34f),
+                        p.position+Vector3.up*1.49f,.335f,1,QueryTriggerInteraction.Ignore);
+                float previous=p.stance;
+                p.stance=Mathf.MoveTowards(previous,low?1:0,dt*(low?4.45f:3.8f));
+                bool grounded=body.isGrounded;
+                if(previous!=p.stance){body.height=p.Height;body.center=Vector3.up*(p.Height*.5f);}
+                if(p.stance>0){c.sprint=false;c.jump=false;}
                 var dir=Vector3.ClampMagnitude(new Vector3(c.x,0,c.z),1);
                 float speed=State.Sport ? (c.sprint ? 8.9f : 5.6f) : WeaponHandling.Advance(p,c,dt);
-                var motion=Vector3.MoveTowards(Flat(velocity[i]),dir*speed,dt*(body.isGrounded?43:15));
-                motion.y=body.isGrounded?(c.jump?6.35f:-2):Mathf.Max(-28,velocity[i].y-20.5f*dt);
+                speed*=1-.553f*p.Low;
+                var motion=Vector3.MoveTowards(Flat(velocity[i]),dir*speed,dt*(grounded?43:15));
+                motion.y=grounded?(c.jump?6.35f:-2):Mathf.Max(-28,velocity[i].y-20.5f*dt);
                 velocity[i]=motion;
                 var before=body.transform.position;
                 body.Move(motion*dt);
