@@ -93,7 +93,7 @@ Shader "Northline/StorySurface"
     #ifdef STORY_HAIR
      half4 strand=SAMPLE_TEXTURE2D(_ClothMap,sampler_ClothMap,i.uv);
      clip(strand.a-.32);
-     lit*=(.46+sqrt(saturate(strand.r))*1.56)*(.85+.3*facing);
+     lit*=(.415+sqrt(saturate(strand.r))*1.32)*(.79+.28*facing);
     #elif defined(STORY_JACKET)
      float seam=SAMPLE_TEXTURE2D(_ClothMap,sampler_ClothMap,i.uv).g;
      float2 f=i.cloth;
@@ -103,7 +103,9 @@ Shader "Northline/StorySurface"
      float3 fabric=lerp(float3(.9,.93,.965),float3(.018,.052,.14),navy);
      fabric+=.53*(1-smoothstep(.0007,.002,abs(badge-.026)));
      fabric+=zip*.14*step(.62,frac(186*f.y));
-     lit=fabric*(.33+.58*facing+.085*max(n.y,0)+lamp+.25*beam)*(.86+.14*dirt);
+     float seams=1-.095*(1-smoothstep(.001,.004,abs(abs(f.x)-.011)))*step(0,f.y);
+     float weave=.971+.029*sin(i.uv.y*850)*cos(i.uv.x*1050);
+     lit=fabric*(.322+.46*facing+.087*max(n.y,0)+lamp+.16*beam)*(.86+.14*dirt)*seams*weave;
     #endif
     float fog=1-exp(-distance(i.world,_WorldSpaceCameraPos)*lerp(.03,.008,_Mist.z));
     return half4(lerp(lit,float3(.25,.31,.37),fog*.81),1);

@@ -11,6 +11,7 @@ namespace Northline
         readonly Leg left, right;
         readonly float hipHeight;
         float cycle, movement;
+        public float ArmSwing => Mathf.Cos(2*Mathf.PI*cycle)*movement;
         Vector3 previous, travel;
         bool started;
         public bool Ready => hips && spine && left.Valid && right.Valid;
@@ -90,14 +91,14 @@ namespace Northline
             if(distance>.0001f)travel=Vector3.Lerp(travel,delta.normalized,1-Mathf.Exp(-22*dt)).normalized;
             float effort=Mathf.Clamp01(distance/Mathf.Max(.00001f,dt*1.24f));
             movement=Mathf.MoveTowards(movement,effort,dt*7);
-            cycle=Mathf.Repeat(cycle+distance/1.21f,1);
+            cycle=Mathf.Repeat(cycle+distance/1.12f,1);
             float sway=Mathf.Sin(2*Mathf.PI*cycle)*movement;
             float lift=(.5f-.5f*Mathf.Cos(4*Mathf.PI*cycle))*movement*.034f;
             var originalLeft=left.ankle.position;var originalRight=right.ankle.position;
-            var centre=ground+Vector3.up*(hipHeight*.545f+lift)-forward*.111f+lateral*(.026f*sway);
+            var centre=ground+Vector3.up*(hipHeight*.578f+lift)-forward*.137f+lateral*(.032f*sway);
             hips.position=Vector3.Lerp(hips.position,centre,level);
-            spine.rotation=Quaternion.AngleAxis((26+movement*4)*level,lateral)*spine.rotation;
-            if(neck)neck.rotation=Quaternion.AngleAxis(-20*level,lateral)*neck.rotation;
+            spine.rotation=Quaternion.AngleAxis((29+movement*5)*level,lateral)*spine.rotation;
+            if(neck)neck.rotation=Quaternion.AngleAxis(-23*level,lateral)*neck.rotation;
             Foot(left,actor,ground,forward,lateral,cycle,level,originalLeft);
             Foot(right,actor,ground,forward,lateral,Mathf.Repeat(cycle+.5f,1),level,originalRight);
         }
@@ -110,15 +111,15 @@ namespace Northline
             float swing=Mathf.Clamp01((phase-.5f)*2);
             float lift=Mathf.Sin(swing*Mathf.PI)*movement;
             float advance=phase<.5f?.25f-phase:Mathf.SmoothStep(-.25f,.25f,swing);
-            var goal=ground+outwards*.165f+forward*(leg.side*.097f*(1-movement))+
-                Vector3.up*(leg.sole+.078f*lift)+travel*(advance*1.21f*movement);
+            var goal=ground+outwards*.165f+forward*(.027f+leg.side*.077f*(1-movement))+
+                Vector3.up*(leg.sole+.078f*lift)+travel*(advance*1.12f*movement);
             if(phase>=.5f || movement<.1f || w<.82f || (goal-leg.planted).sqrMagnitude>.0225f)
                 leg.locked=false;
             else if(!leg.locked){leg.planted=goal;leg.locked=true;}
             if(leg.locked){goal.x=leg.planted.x;goal.z=leg.planted.z;}
-            Solve(leg.thigh,leg.knee,ankle,Vector3.Lerp(original,goal,w),forward+outwards*.48f);
+            Solve(leg.thigh,leg.knee,ankle,Vector3.Lerp(original,goal,w),forward+outwards*.365f);
             var flat=Quaternion.AngleAxis(leg.side*11,Vector3.up)*actor.rotation*leg.flat;
-            ankle.rotation=Quaternion.Slerp(sampled,Quaternion.AngleAxis(9*lift,lateral)*flat,w);
+            ankle.rotation=Quaternion.Slerp(sampled,Quaternion.AngleAxis(13*lift,lateral)*flat,w);
         }
     }
 }

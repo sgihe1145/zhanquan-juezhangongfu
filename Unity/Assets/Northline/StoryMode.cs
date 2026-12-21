@@ -263,8 +263,8 @@ namespace Northline
             view.transform.SetPositionAndRotation(s.stage.World(r.X,y,r.Z),Quaternion.Euler(pitch,yaw,tilt));
             if(b.art==2 && b.speaker!="我")
             {
-                var cameraPoint=s.stage.World(.44f,1.12f,22.58f);
-                var target=s.stage.World(1.12f,.87f,24.66f);
+                var cameraPoint=s.stage.World(.54f,1.16f,21.97f);
+                var target=s.stage.World(1.04f,1.01f,24.66f);
                 view.transform.SetPositionAndRotation(cameraPoint,Quaternion.LookRotation(target-cameraPoint));
             }
             if(b.room==Set.Classroom && b.speaker.StartsWith("王越"))

@@ -16,7 +16,6 @@ namespace Northline
             inspectingPose=true;
             tr.SetPositionAndRotation(target+offset,Quaternion.LookRotation(-offset));
             view.fieldOfView=fov;
-            yield return null;
             ScreenCapture.CaptureScreenshot(path+".png");
             yield return null;
             inspectingPose=false;
@@ -32,7 +31,7 @@ namespace Northline
             foreach(string role in new[]{"StoryLiu","StoryYue","StoryHuang","StoryMing"})
                 if(!Resources.Load<GameObject>(role))throw new System.InvalidOperationException("Missing "+role);
             PlayStory(0);
-            int images=0,stride=0;
+            int images=0,stride=0,follow=0,hand=0,hide=0,lab=0,carry=0;
             var r=story.run;
             for(int i=0;i<8000 && r.Now.action!=Act.End;i++)
             {
@@ -61,11 +60,36 @@ namespace Northline
                             yield return InspectPose(prefix+"detail_liu",story.stage.World(.41f,1.45f,3.77f),
                                 new Vector3(-.41f,.055f,-1.14f),32);
                     }
-                    if(b.action==Act.Cross && stride<18 && r.Time>.88f)
+                }
+                // One rendered frame for each fixed simulation step. These sequences are
+                // deliberately silent and do not depend on software renderer wall-clock speed.
+                if(!Application.isBatchMode && !r.Brief && r.Time>0)
+                {
+                    string frame=null;
+                    if(b.room==Set.Classroom && b.action==Act.Interact && hand<30)
                     {
-                        yield return InspectPose(prefix+"stride_"+stride.ToString("00"),
-                            story.stage.World(.45f,.655f,r.Z+3),new Vector3(-1.59f,.12f,.92f),46);
-                        stride++;
+                        float approach=Mathf.SmoothStep(0,1,hand/24f);
+                        yield return InspectPose(prefix+"hand_"+(hand++).ToString("00"),
+                            story.stage.World(.41f,1.43f,3.77f),
+                            new Vector3(-.71f+approach*.32f,.07f,-1.57f+approach*.37f),37);
+                    }
+                    if(b.action==Act.Hide && hide<42)frame="hide_"+(hide++).ToString("00");
+                    if(b.action==Act.Cross && stride<60)
+                    {
+                        float ease=Mathf.SmoothStep(0,1,r.Time*3.5f);
+                        float angle=Mathf.SmoothStep(0,1,stride/59f);
+                        var offset=new Vector3(-1.55f+.40f*angle,.12f,.98f+.62f*angle);
+                        yield return InspectPose(prefix+"stride_"+(stride++).ToString("00"),
+                            story.stage.World(.45f,.87f-.214f*ease,r.Z+3),offset,57-10*ease);
+                    }
+                    else if(b.action==Act.Cross && follow<48)frame="follow_"+(follow++).ToString("00");
+                    if(b.room==Set.Lab && b.action==Act.Interact && b.z>14 && lab<52)
+                        frame="lab_"+(lab++).ToString("00");
+                    if(b.action==Act.Carry && r.Z>28.75f && carry<38)frame="carry_"+(carry++).ToString("00");
+                    if(frame!=null)
+                    {
+                        ScreenCapture.CaptureScreenshot(prefix+frame+".png");
+                        yield return null;
                     }
                 }
                 float dx=r.GuideX-r.X,dz=r.GuideZ-r.Z;
@@ -78,6 +102,7 @@ namespace Northline
             bool ok=r.Now.action==Act.End && (Application.isBatchMode || images==10);
             CloseStory();
             if(!ok)throw new System.InvalidOperationException("Incomplete story replay at "+r.Index+" captures "+images);
+            Debug.Log($"Northline story reel 24 fps: {hand} hand, {hide} hide, {stride} stride, {follow} follow, {lab} lab, {carry} carry");
             Debug.Log("Northline story player OK: "+StoryRun.Book.Length+" beats, frames "+images);
             yield return null;
         }

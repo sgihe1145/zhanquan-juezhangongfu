@@ -84,7 +84,16 @@ namespace Northline
         void Plant(float x,float z,float scale)
         {
             var g=Model("Palm",x,z,Random(-90,90));
-            if(g)g.transform.localScale*=scale;
+            // The original FBX converter left a centimetre-to-metre scale on the mesh.
+            // Fit measured geometry so the pot stays on the floor across importer revisions.
+            if(g)
+            {
+                var bounds=g.GetComponentInChildren<Renderer>().bounds;
+                float factor=bounds.size.y>.01f?scale*2.54f/bounds.size.y:scale*.01f;
+                float sink=(bounds.min.y-g.transform.position.y)*factor;
+                g.transform.localScale*=factor;
+                g.transform.position-=Vector3.up*sink;
+            }
             Pipe(new Vector3(x,0,z),new Vector3(x,.045f,z),.51f*scale,Ink);
         }
         void Window(float x,float z,int sign)
@@ -165,6 +174,7 @@ namespace Northline
             if(room==Set.Bridge)
             {
                 Plant(1.43f,21.85f,.68f);
+                Plant(-1.46f,10.64f,.55f);
                 for(int i=0;i<6;i++)Book(Random(-1.15f,.1f),.025f+i*.002f,Random(11.4f,13.51f),i*33);
             }
             if(room==Set.Office)Plant(3.34f,9,.73f);

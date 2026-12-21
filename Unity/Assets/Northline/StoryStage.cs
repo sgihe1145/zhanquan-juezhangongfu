@@ -402,8 +402,8 @@ namespace Northline
                 bool pushing=room==Set.Lab && r.Now.z>14;
                 float wanted=wait?3.77f:Mathf.Min(StoryRun.Length(room)-1.15f,r.Z+3.0f);
                 if(room==Set.Yard)wanted=Mathf.Min(a==Act.Cover || a==Act.Brace?23.5f:24.6f,wanted);
-                if(hiding)wanted=12.57f;
-                if(pushing)wanted=Mathf.Min(14.22f,r.Z+1.4f);
+                if(hiding)wanted=12.47f;
+                if(pushing)wanted=Mathf.Min(14.14f,r.Z+1.4f);
                 float step=dt*(room==Set.Yard?5.4f:crossing?1.77f:3.6f);
                 var dest=new Vector2(hiding?3.41f:room==Set.Yard?1.65f:wait?.41f:crossing?.45f:.78f,wanted);
                 var old=new Vector2(lateral,lead);
@@ -415,7 +415,7 @@ namespace Northline
                 bool moving=speed>.08f && !hurt;
                 float desired=hiding?-104:wait?196:crossing || pushing?0:moving?Mathf.Atan2(delta.x,delta.y)*Mathf.Rad2Deg:
                     (a==Act.Cover || a==Act.Brace?15:Mathf.Atan2(r.X-lateral,r.Z-lead)*Mathf.Rad2Deg);
-                if(first){heading=desired;posture=bend?1:0;}
+                if(first){heading=desired;posture=bend && !crossing?1:0;}
                 heading=Mathf.MoveTowardsAngle(heading,desired,dt*350);
                 first=false;
                 posture=Mathf.MoveTowards(posture,bend?1:0,dt*3.85f);
@@ -435,16 +435,24 @@ namespace Northline
                     Bend("Spine",tr.right,.78f*breath);
                     if(low>0)
                     {
-                        Arms(tr,"L",.061f,-.283f,.286f,low);
-                        Arms(tr,"R",-.038f,-.21f,.345f,low);
+                        // Counter-rotate the shoulders and alternate the reaching hand with the support leg.
+                        float swing=lowPose.ArmSwing;
+                        Bend("Chest",Vector3.up,low*(swing*7+breath*1.2f));
+                        Bend("Spine",tr.forward,low*swing*2.2f);
+                        Arms(tr,"L",-.059f,-.234f-.073f*swing,.251f-.151f*swing,low);
+                        Arms(tr,"R",.057f,-.195f+.068f*swing,.297f+.133f*swing,low);
+                        Bend("HandL",tr.right,low*(-11+8*swing));
+                        Bend("HandR",tr.right,low*(-9-9*swing));
                         Bend("Neck",Vector3.up,low*(hiding?Mathf.Sin(clock*1.71f)*22:Mathf.Sin(clock*1.32f)*9));
                     }
                     if(wait)
                     {
-                        float offer=Mathf.SmoothStep(.25f,1,Mathf.Clamp01(t*2.7f));
+                        float offer=Mathf.SmoothStep(.18f,1,Mathf.Clamp01(t*1.92f));
                         Bend("Spine",tr.right,offer*14);
                         Bend("Neck",tr.right,-8*offer);
-                        Arms(tr,"R",.016f,-.112f+.025f*breath,.56f,offer);
+                        Arms(tr,"R",.045f,-.076f+.018f*breath,.549f,offer);
+                        Bend("HandR",tr.right,-28*offer);
+                        Bend("Neck",tr.up,offer*3*breath);
                         Arms(tr,"L",.056f,-.35f,.174f,offer);
                     }
                     if(pushing && lead>13.5f)
