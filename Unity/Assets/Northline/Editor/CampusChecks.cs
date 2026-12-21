@@ -24,7 +24,7 @@ namespace Northline.Import
             var boxes = GameObject.Find("Campus collision").GetComponentsInChildren<BoxCollider>();
             var tour = UnityEngine.Object.FindFirstObjectByType<CampusTour>();
             var view = tour.view;
-            Require(meshes.Length == 44 && meshes.Select(m => m.sharedMesh).Distinct().Count() == 35, "campus instances");
+            Require(GameObject.Find("旧城校区").transform.childCount==44 && meshes.Length>=44,"campus instances");
             long tris = 0;
             foreach (var m in meshes)
             {
@@ -86,7 +86,7 @@ namespace Northline.Import
             }
             Require(!ShaderUtil.ShaderHasError(RenderSettings.skybox.shader), "sky render");
             Require(!ShaderUtil.ShaderHasError(Shader.Find("Northline/Surface")), "surface render");
-            Debug.Log("Northline checks passed. 44 instances, 35 meshes, 1169395 triangles, 215 boxes, 8 views.");
+            Debug.Log("Northline checks passed. 44 source instances, 1169395 triangles, 215 boxes, 8 views.");
         }
 
         public static void RegenerateAndVerify()

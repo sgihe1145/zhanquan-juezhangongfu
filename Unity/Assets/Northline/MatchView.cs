@@ -52,6 +52,12 @@ namespace Northline
         readonly AudioClip report,notice,latch,step,hit,cloth;
         readonly int[] shots;
         readonly RunnerMotion[] motion;
+        readonly float[] poseAge;
+        readonly Plane[] cameraPlanes=new Plane[6];
+        readonly List<Mesh> props=new List<Mesh>();
+        readonly bool[] atRest=new bool[5];
+        bool updateAll;
+        float projectedScale;
         readonly GameObject[] bombs=new GameObject[4];
         // First-person feel: recoil spring, muzzle flash light + quad, shell casings, tracers.
         readonly Light muzzleLight;
@@ -107,11 +113,73 @@ namespace Northline
         static GameObject Model(string id,Transform parent)
         {
             var obj=Object.Instantiate(Resources.Load<GameObject>(id),parent,false);
+            // Student is a skin without its own clips. Unity Player requires an Animator
+            // at this exact root when sampling the non-legacy Soldier clips.
+            if(id=="Student" && !obj.TryGetComponent<Animator>(out _))obj.AddComponent<Animator>();
             foreach(var animator in obj.GetComponentsInChildren<Animator>()) animator.enabled=false;
             foreach(var animation in obj.GetComponentsInChildren<Animation>()) animation.enabled=false;
-            foreach(var renderer in obj.GetComponentsInChildren<SkinnedMeshRenderer>()) renderer.updateWhenOffscreen=true;
+            foreach(var renderer in obj.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if(id!="Student"){renderer.updateWhenOffscreen=true;continue;}
+                // Include arms and head even when the rig is lying down. Bounds are in
+                // root-bone space (the imported skeleton may use centimetres).
+                var basis=renderer.rootBone?renderer.rootBone:renderer.transform;
+                var scale=basis.lossyScale;
+                float unit=Mathf.Max(.0001f,Mathf.Min(Mathf.Abs(scale.x),Mathf.Min(Mathf.Abs(scale.y),Mathf.Abs(scale.z))));
+                renderer.updateWhenOffscreen=false;
+                renderer.localBounds=new Bounds(basis.InverseTransformPoint(obj.transform.position+Vector3.up*.93f),Vector3.one*(3.7f/unit));
+            }
             return obj;
         }
+        static Transform CopyNode(Transform src,Dictionary<Transform,Transform> nodes)
+        {
+            if(nodes.TryGetValue(src,out var copy))return copy;
+            var owner=CopyNode(src.parent,nodes);
+            copy=new GameObject(src.name).transform;
+            copy.SetParent(owner,false);
+            copy.localPosition=src.localPosition;
+            copy.localRotation=src.localRotation;
+            copy.localScale=src.localScale;
+            nodes.Add(src,copy);
+            return copy;
+        }
+
+        // All third-person equipment uses one fixed pose. Bake that pose once per match,
+        // keeping the source transforms (including importer scale corrections), not 11 skeletons.
+        GameObject StaticProp(Transform parent)
+        {
+            var source=Model("HK416",parent);
+            rifle.SampleAnimation(source,2.04f);
+            var prop=new GameObject("Shared equipment");
+            prop.transform.SetParent(parent,false);
+            var nodes=new Dictionary<Transform,Transform>{{source.transform,prop.transform}};
+            foreach(var r in source.GetComponentsInChildren<Renderer>())
+            {
+                if(!r.enabled || r.name=="Object_51" || r.sharedMaterial.name=="TEXTURA")continue;
+                var dst=CopyNode(r.transform,nodes).gameObject;
+                Mesh mesh;
+                if(r is SkinnedMeshRenderer skin)
+                {
+                    mesh=new Mesh{name="Shared "+r.name,indexFormat=skin.sharedMesh.indexFormat};
+                    skin.BakeMesh(mesh,false);
+                    mesh.RecalculateBounds();
+                    mesh.UploadMeshData(true);
+                    props.Add(mesh);
+                }
+                else mesh=r.GetComponent<MeshFilter>().sharedMesh;
+                dst.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var display=dst.AddComponent<MeshRenderer>();
+                display.sharedMaterials=r.sharedMaterials;
+                display.shadowCastingMode=r.shadowCastingMode;
+                display.receiveShadows=r.receiveShadows;
+            }
+            prop.transform.localRotation=source.transform.localRotation;
+            prop.transform.localPosition=source.transform.localPosition;
+            prop.transform.localScale=Vector3.one*.411f;
+            source.SetActive(false);Object.Destroy(source);
+            return prop;
+        }
+
         sealed class Arm
         {
             Transform shoulder,elbow,wrist;
@@ -205,7 +273,7 @@ namespace Northline
             int n=state.players.Length;
             models=new GameObject[n];rigs=new GameObject[n];held=new GameObject[n];
             left=new Arm[n];right=new Arm[n];shots=new int[n];
-            motion=new RunnerMotion[n];
+            motion=new RunnerMotion[n];poseAge=new float[n];
             lastHits=state.players[slot].hits;
             received=state.players[slot].received;
             lastEvent=state.eventCount;
@@ -274,6 +342,7 @@ namespace Northline
             foreach(var clip in Resources.LoadAll<AnimationClip>(student?"Soldier":suit)) clips[clip.name]=clip;
             foreach(var clip in clips.Values) { fallback=clip; break; }
             if(armed) rifle=Resources.LoadAll<AnimationClip>("HK416")[0];
+            GameObject template=null;
             foreach(var p in state.players)
             {
                 int i=p.slot;if(i==slot) continue;
@@ -287,11 +356,8 @@ namespace Northline
                 motion[i]=new RunnerMotion(model,i,Clip("Rest"),Clip("Walk"),Clip("Run"),air);
                 if(state.Sport) continue;
                 left[i]=new Arm(model,"L");right[i]=new Arm(model,"R");
-                var gun=held[i]=Model("HK416",t);
-                gun.transform.localScale=Vector3.one*.411f;
-                rifle.SampleAnimation(gun,2.04f);
-                foreach(var r in gun.GetComponentsInChildren<Renderer>())
-                    if(r.name=="Object_51" || r.sharedMaterial.name=="TEXTURA") r.enabled=false;
+                if(!template)held[i]=template=StaticProp(t);
+                else held[i]=Object.Instantiate(template,t,false);
             }
         }
         void Body(int i,Member p,float dt,float lerp)
@@ -306,9 +372,23 @@ namespace Northline
             t.position=snap?pos:Vector3.Lerp(t.position,pos,lerp);
             var facing=Quaternion.Euler(down?-86:0,p.yaw,0);
             t.rotation=snap?facing:Quaternion.Slerp(t.rotation,facing,1-Mathf.Exp(-dt*(down?13:21)));
-            motion[i].Pose(p,t.eulerAngles.y,dt,snap);
+            // The root, collision, aim and simulation stay full rate. Only resample the
+            // skeleton less often when it is far away or well outside the view.
+            poseAge[i]+=dt;
+            if(!snap && !down && !updateAll && !p.airborne && p.stance==0 && p.reload<=0)
+            {
+                Vector3 delta=t.position-eye;
+                float interval=0;
+                if(delta.sqrMagnitude>100 && !GeometryUtility.TestPlanesAABB(cameraPlanes,
+                    new Bounds(t.position+Vector3.up,Vector3.one*4)))
+                    interval=delta.sqrMagnitude>900?.083f:.033f;
+                else if(delta.sqrMagnitude>projectedScale*projectedScale)interval=1f/30;
+                if(poseAge[i]+.0001f<interval && (!held[i] || held[i].activeSelf))return;
+            }
+            motion[i].Pose(p,t.eulerAngles.y,poseAge[i],snap);
+            poseAge[i]=0;
             if(!held[i]) return;
-            held[i].SetActive(!down);
+            if(held[i].activeSelf==down)held[i].SetActive(!down);
             if(down) return;
             float load=MatchState.Load[Mathf.Clamp(p.weapon,0,4)];
             float dip=Mathf.Sin(Mathf.PI*Mathf.Clamp01(p.reload/load));
@@ -452,20 +532,25 @@ namespace Northline
                 kickWeight=Mathf.Min(1.28f,.95f+p.bloom*.32f);
             }
             // Animate: reload clip while reloading, shoot clip for the kick (bolt / slide / magazine), rest frame otherwise.
-            if(w==4)
+            bool idle=p.reload<=0 && (w==4?shotAge>=.123f:kickLeft<=0);
+            if(!idle || !atRest[w])
             {
-                float stamp=p.reload>0?Mathf.Lerp(8.31f,14.53f,1-p.reload/load):
-                    shotAge<.123f?Mathf.Lerp(22.05f,22.48f,shotAge/.123f):2.04f;
-                rifle.SampleAnimation(rig,stamp);
+                if(w==4)
+                {
+                    float stamp=p.reload>0?Mathf.Lerp(8.31f,14.53f,1-p.reload/load):
+                        shotAge<.123f?Mathf.Lerp(22.05f,22.48f,shotAge/.123f):2.04f;
+                    rifle.SampleAnimation(rig,stamp);
+                }
+                else if(p.reload>0 && viewClips[w+5])
+                {
+                    float u=Mathf.Clamp01(1-p.reload/load);
+                    viewClips[w+5].SampleAnimation(rig,u*viewClips[w+5].length);
+                }
+                else if(kickLeft>0 && viewClips[w])
+                    viewClips[w].SampleAnimation(rig,Mathf.Clamp01(1-kickLeft/kd)*viewClips[w].length);
+                else if(viewClips[w]) viewClips[w].SampleAnimation(rig,0f);
+                atRest[w]=idle;
             }
-            else if(p.reload>0 && viewClips[w+5])
-            {
-                float u=Mathf.Clamp01(1-p.reload/load);
-                viewClips[w+5].SampleAnimation(rig,u*viewClips[w+5].length);
-            }
-            else if(kickLeft>0 && viewClips[w])
-                viewClips[w].SampleAnimation(rig,Mathf.Clamp01(1-kickLeft/kd)*viewClips[w].length);
-            else if(viewClips[w]) viewClips[w].SampleAnimation(rig,0f);
             float sight=Mathf.SmoothStep(0,1,ads);
             float free=1-sight;
             float walk=p.speed/9f*free;
@@ -569,6 +654,9 @@ namespace Northline
             if(armed) Equipment(me,dt,examine,fired);
             UpdateEffects(dt,me);
             cloud.Update(dt);
+            updateAll=me.staging;
+            GeometryUtility.CalculateFrustumPlanes(camera,cameraPlanes);
+            projectedScale=48f*Mathf.Max(1,70f/camera.fieldOfView);
             foreach(var p in s.players)
             {
                 if(p.slot!=local)
@@ -612,6 +700,7 @@ namespace Northline
         }
         public void Dispose()
         {
+            foreach(var mesh in props)Object.Destroy(mesh);
             if(frag) Object.Destroy(frag);
             foreach(var rig in view) if(rig) Object.Destroy(rig);
             root.SetActive(false);Object.Destroy(root);

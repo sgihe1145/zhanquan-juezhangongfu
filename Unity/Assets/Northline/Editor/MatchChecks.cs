@@ -221,6 +221,7 @@ namespace Northline.Import
             var instance=UnityEngine.Object.Instantiate(prefab);
             try
             {
+                if(!instance.GetComponent<Animator>())instance.AddComponent<Animator>().enabled=false;
                 // Keep glTFast SceneObjectCreation.Always on this animation-free skin.
                 // Otherwise the importer collapses Character and breaks the shared clip paths.
                 Require(instance.transform.Find("Character/mixamorig:Hips")!=null,"Student animation root");
@@ -287,6 +288,7 @@ namespace Northline.Import
             EditorSceneManager.OpenScene(CampusBuilder.ScenePath);
             UnityEngine.Object.FindFirstObjectByType<CampusTour>().GetComponent<CharacterController>().enabled=false;
             Physics.SyncTransforms();
+            CampusBudget.Verify();
             StudentRig();
             TestCrouch("Student","Soldier","Idle","mixamorig:","LeftFoot","RightFoot");
             TestCrouch("StoryLiu","StoryLiu","Rest","","FootL","FootR");

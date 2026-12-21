@@ -21,6 +21,8 @@ namespace Northline
             public float horizontal,vertical,clock,step,exertion,flash,soundGap,fade,failClock;
             public float far;
             public Texture2D art,cast;
+            public CameraClearFlags clear;
+            public int mask;
             public readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
             public GameObject audio, hands;
             public AnimationClip handsClip;
@@ -33,6 +35,8 @@ namespace Northline
             if(story!=null || match!=null || !home || room!=null)return;
             var s=story=new Playback { silent=testing, far=view.farClipPlane,art=Resources.Load<Texture2D>("StoryFrames") };
             s.cast=Resources.Load<Texture2D>("StoryCast");
+            s.clear=view.clearFlags;s.mask=view.cullingMask;
+            StoryBackdrop(true);
             s.saved=testing?0:Mathf.Clamp(PlayerPrefs.GetInt(StoryKey,0),0,StoryRun.Titles.Length-1);
             s.latest=testing?0:Mathf.Clamp(PlayerPrefs.GetInt(StoryKey+".unlocked",0),s.saved,StoryRun.Titles.Length-1);
             s.selected=s.saved;
@@ -64,9 +68,21 @@ namespace Northline
             if(!s.silent){if(!s.score.isPlaying)s.score.Play();if(!s.pulse.isPlaying)s.pulse.Play();}
             StartBeat(true);StoryCamera(0);
         }
+        // Opaque illustrated pages cover every pixel. Do not submit a hidden campus or
+        // render its cascaded shadows underneath. Restore the original camera on exit.
+        void StoryBackdrop(bool covered)
+        {
+            bool flat=covered && story.art;
+            view.cullingMask=flat?0:story.mask;
+            view.clearFlags=flat?CameraClearFlags.SolidColor:story.clear;
+            if(!story.silent)IdleScreen(flat);
+        }
+        static bool FullPage(StoryRun.Beat b)=>b.art>=0 && (b.art!=2 || b.speaker=="我");
+
         void StartBeat(bool reset)
         {
             var s=story;var r=s.run;var b=r.Now;
+            StoryBackdrop(FullPage(b) || b.action==Act.End);
             s.soundGap=s.flash=s.failClock=0;
             if(reset)s.exertion=0;
             if(reset)
@@ -141,6 +157,7 @@ namespace Northline
             var s=story;if(s==null)return;
             s.stage?.Dispose();
             s.audio.SetActive(false);Destroy(s.audio);
+            StoryBackdrop(false);
             view.farClipPlane=s.far;story=null;
             if(showMenu)ShowHome();
         }

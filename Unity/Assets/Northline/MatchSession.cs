@@ -22,6 +22,7 @@ namespace Northline
         int reelFrame, reelShots, reelBlasts;
         int feedbackFrame;
         float benchSeconds = 20f;
+        double benchStart;
         MatchSimulation sim;
         MatchView drawing;
         MatchRoom room;
@@ -71,6 +72,7 @@ namespace Northline
             if (bench)
             {
                 shotPrefix = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "nlbench"));
+                benchStart=Time.realtimeSinceStartupAsDouble;
                 UnityEngine.Debug.Log($"NLBENCH start mode={mode} res={Screen.width}x{Screen.height} gpu={SystemInfo.graphicsDeviceName} api={SystemInfo.graphicsDeviceVersion} vsync={QualitySettings.vSyncCount} seconds={benchSeconds}");
             }
             SyncDeployment(sim.State);
@@ -321,6 +323,10 @@ namespace Northline
                 }
                 if (elapsed >= benchSeconds)
                 {
+                    // dt is clamped for simulation stability. Software rendering may take
+                    // longer than 100 ms so also report real frame throughput independently.
+                    double wall=Time.realtimeSinceStartupAsDouble-benchStart;
+                    UnityEngine.Debug.Log($"NLBENCH WALL seconds={wall:F3} fps={frames/System.Math.Max(.001,wall):F2}");
                     UnityEngine.Debug.Log($"NLBENCH DONE mode={mode} seconds={elapsed:F1} avgFps={frames / elapsed:F1} minFps1s={fpsMin:F1} simMsPerTick={(ticks > 0 ? simMs / ticks : 0):F3} worstSimMs={worstSimMs:F2} drawMsPerFrame={(drawMs / frames):F3} ticks={ticks} frames={frames} score={sim.State.score[0]}:{sim.State.score[1]} time={sim.State.time:F1} finished={sim.State.finished}");
                     if (drawing != null) { drawing.Dispose(); drawing = null; }
                     if (sim != null) { sim.Dispose(); sim = null; }

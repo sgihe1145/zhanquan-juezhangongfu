@@ -10,6 +10,7 @@ namespace Northline
     internal sealed class ImpactCloud : IDisposable
     {
         const int Max=640;
+        float remaining;
         enum Kind { Flame, Smoke, Dust, Wave, Flash, Spark, Stain }
         struct Puff
         {
@@ -79,6 +80,7 @@ namespace Northline
         float R(float min,float max)=>Mathf.Lerp(min,max,(float)random.NextDouble());
         void Spawn(Kind kind,Vector3 p,Vector3 v,float size,float life,float delay=0,float alpha=1)
         {
+            remaining=Mathf.Max(remaining,life+delay);
             pool[next]=new Puff{kind=kind,origin=p,velocity=v,radius=size,life=life,age=-delay,seed=R(.02f,7),alpha=alpha};
             next=(next+1)%Max;
         }
@@ -146,6 +148,8 @@ namespace Northline
                 l.intensity=29*Mathf.Exp(-a*24)+10*Mathf.Exp(-a*5);
                 clocks[j]+=dt;l.enabled=a<.91f;
             }
+            if(remaining<=0){if(renderer.enabled)renderer.enabled=false;return;}
+            remaining-=dt;
             vertices.Clear();tex.Clear();modes.Clear();indices.Clear();
             var right=camera.right;var up=camera.up;
             for(int j=0;j<Max;j++)

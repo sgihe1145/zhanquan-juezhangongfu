@@ -43,6 +43,17 @@ namespace Northline
         {
             body = GetComponent<CharacterController>();
             NorthlineQuality.Init();
+            // Immutable campus geometry is never used for runtime queries. Collision uses boxes.
+            // Release the CPU copy only in the player, leaving imported editor meshes editable.
+            if(!Application.isEditor)
+            {
+                var campus=GameObject.Find("旧城校区");
+                if(campus)foreach(var item in campus.GetComponentsInChildren<MeshFilter>())
+                {
+                    var mesh=item.sharedMesh;
+                    if(mesh && mesh.isReadable)mesh.UploadMeshData(true);
+                }
+            }
             ShowHome();
             var args = System.Environment.GetCommandLineArgs();
             int bench = System.Array.IndexOf(args, "-northline-bench");
@@ -120,11 +131,21 @@ namespace Northline
             Application.Quit(ok ? 0 : 1);
         }
 
+        // Bound idle work on high-refresh displays. Live play keeps the original sync
+        // setting, and MatchSession owns its own benchmark frame policy.
+        static void IdleScreen(bool idle)
+        {
+            if(!Application.isPlaying)return;
+            QualitySettings.vSyncCount=idle?0:1;
+            Application.targetFrameRate=idle?30:144;
+        }
+
         public void ShowHome()
         {
             if (room != null) { room.Dispose(); room = null; }
             screen = 0; status = "";
             home = true;
+            IdleScreen(true);
             location = 0;
             paused = false;
             if (Application.isPlaying) Lock(false);
@@ -155,6 +176,7 @@ namespace Northline
         {
             if (id < 0 || id >= Eyes.Length) return;
             home = paused = false;
+            IdleScreen(false);
             shot = id;
             if (Application.isPlaying) Lock(true);
             if (id != 0) Place(id);

@@ -31,6 +31,7 @@ namespace Northline
             foreach(string role in new[]{"StoryLiu","StoryYue","StoryHuang","StoryMing"})
                 if(!Resources.Load<GameObject>(role))throw new System.InvalidOperationException("Missing "+role);
             PlayStory(0);
+            bool recording=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-northline-story-reel")>=0;
             int images=0,stride=0,follow=0,hand=0,hide=0,lab=0,carry=0;
             var r=story.run;
             for(int i=0;i<8000 && r.Now.action!=Act.End;i++)
@@ -63,7 +64,7 @@ namespace Northline
                 }
                 // One rendered frame for each fixed simulation step. These sequences are
                 // deliberately silent and do not depend on software renderer wall-clock speed.
-                if(!Application.isBatchMode && !r.Brief && r.Time>0)
+                if(recording && !Application.isBatchMode && !r.Brief && r.Time>0)
                 {
                     string frame=null;
                     if(b.room==Set.Classroom && b.action==Act.Interact && hand<30)

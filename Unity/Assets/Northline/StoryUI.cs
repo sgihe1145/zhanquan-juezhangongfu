@@ -152,7 +152,7 @@ namespace Northline
             if(inspectingPose)return;
             if(s.cover){StoryMenu(w,h);return;}
             var r=s.run;var b=r.Now;
-            if(b.art>=0 && (b.art!=2 || b.speaker=="我"))StoryStill(b.art,w,h);
+            if(FullPage(b))StoryStill(b.art,w,h);
             if(b.action==Act.End)
             {
                 RectAt(0,0,w,h,Night);

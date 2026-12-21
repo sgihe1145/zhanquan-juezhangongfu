@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace Northline.Import
 {
-    public static class CampusBuilder
+    public static partial class CampusBuilder
     {
         const string Folder = "Assets/Generated";
         public const string ScenePath = Folder + "/WinterCourt.unity";
@@ -139,37 +139,6 @@ namespace Northline.Import
 
         static Vector3 Vec(float[] a, int i = 0) => new Vector3(a[i], a[i+1], a[i+2]);
 
-        static Mesh CreateMesh(DistrictSource.Part[] parts, int index)
-        {
-            int count = parts.Sum(p => p.Position.Length / 3);
-            var vertices = new Vector3[count];
-            var normals = new Vector3[count];
-            var colors = new Color[count];
-            var uv = new Vector2[count];
-            int offset = 0;
-            foreach (var p in parts)
-                for (int i = 0; i < p.UV.Length / 2; i++, offset++)
-                {
-                    vertices[offset] = Vec(p.Position, 3*i);
-                    normals[offset] = Vec(p.Normal, 3*i);
-                    colors[offset] = new Color(p.Color[3*i], p.Color[3*i+1], p.Color[3*i+2], 1);
-                    uv[offset] = new Vector2(p.UV[2*i], p.UV[2*i+1]);
-                }
-            var mesh = new Mesh {
-                name = "District_" + index, indexFormat = IndexFormat.UInt32,
-                vertices = vertices, normals = normals, colors = colors, uv = uv, subMeshCount = parts.Length
-            };
-            offset = 0;
-            for (int i = 0; i < parts.Length; i++)
-            {
-                mesh.SetTriangles(parts[i].Triangles, i, false, offset);
-                offset += parts[i].Position.Length / 3;
-            }
-            mesh.RecalculateBounds();
-            mesh.RecalculateTangents();
-            return Store(mesh, mesh.name + ".asset");
-        }
-
         public static void Generate()
         {
             var source = new DistrictSource(Root);
@@ -195,11 +164,20 @@ namespace Northline.Import
                 obj.transform.localPosition = Vec(n.Position);
                 var q = n.Rotation;
                 obj.transform.localRotation = new Quaternion(q[0], q[1], q[2], q[3]);
-                obj.AddComponent<MeshFilter>().sharedMesh = meshes[n.Mesh];
-                var renderer = obj.AddComponent<MeshRenderer>();
-                renderer.sharedMaterials = source.Meshes[n.Mesh].Select(p => materials[p.Finish]).ToArray();
-                if (n.Name == "City silhouette" || n.Name == "Apartment district" || n.Name == "Civic spire")
-                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+                foreach(var section in meshes[n.Mesh])
+                {
+                    var go=obj;
+                    if(meshes[n.Mesh].Length>1)
+                    {
+                        go=new GameObject(section.mesh.name);
+                        go.transform.SetParent(obj.transform,false);
+                    }
+                    go.AddComponent<MeshFilter>().sharedMesh=section.mesh;
+                    var renderer=go.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterials=section.finishes.Select(key=>materials[key]).ToArray();
+                    if (n.Name == "City silhouette" || n.Name == "Apartment district" || n.Name == "Civic spire")
+                        renderer.shadowCastingMode = ShadowCastingMode.Off;
+                }
             }
             var colliders = new GameObject("Campus collision");
             foreach (var b in source.Boxes)
