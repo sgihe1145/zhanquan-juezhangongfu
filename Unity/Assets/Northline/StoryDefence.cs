@@ -55,7 +55,7 @@ namespace Northline
             Task(0,Shot.Gate,Action.Walk,"跟随巡逻队走到半开的铁门",2.8f,28.85f,0),
             Cut(0,Shot.Street,"我","车门全开着。街上一个人也看不见。走在最前面的两个队员刚跨过门槛。",5.6f),
             Cut(0,Shot.Ambush,"才盛杰","隐蔽！是伏击！！",2.9f,Sound.Shots),
-            Task(0,Shot.Down,Action.Brace,"伏在砖垛后面",1.05f,28.4f,2.15f,"我","才盛杰一把将我拽了回来。砖屑落了满脸。",Sound.Crack),
+            Task(0,Shot.Down,Action.Brace,"伏在砖垛后面",1.27f,26.65f,2.15f,"我","才盛杰一把将我拽了回来。砖屑落了满脸。",Sound.Crack),
             Cut(0,Shot.Count,"我","再数一遍。曲以达、才盛杰、我，还有一个捂着胳膊的队员。最前面那两个人没能回来。",7.1f),
             Cut(0,Shot.Covering,"曲以达","快撤回四号院！我掩护！",3.7f,Sound.Shots),
             Cut(0,Shot.Wounded,"才盛杰","走！往回撤！",3.1f,Sound.Crack),
@@ -117,7 +117,7 @@ namespace Northline
             {
                 case Shot.Patrol:SetPosition(11.5f,-5.5f);break;
                 case Shot.Gate:SetPosition(7.4f,6.35f);break;
-                case Shot.Down:SetPosition(.98f,28.4f);break;
+                case Shot.Down:SetPosition(Now.x,Now.z);break;
                 case Shot.Support:SetPosition(1.2f,28.35f,true);break;
                 case Shot.Withdraw:SetPosition(4.2f,26.25f);break;
                 case Shot.Alarm:case Shot.Salvo:case Shot.Shelter:SetPosition(.1f,7.44f);break;

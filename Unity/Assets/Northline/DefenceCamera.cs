@@ -19,8 +19,11 @@ namespace Northline
         }
         void CloseUp(Camera view,Performer actor,Vector3 offset,float fov,float amount)
         {
-            var focus=Local(actor.head)-Vector3.up*.113f;
-            Frame(view,focus+offset*(1-.104f*amount),focus,fov);
+            // The head pivot is at the base of the skull. Keep the hair inside
+            // the letterbox even at the tight end of the move.
+            var focus=Local(actor.head)+Vector3.up*.041f;
+            var aside=Vector3.Cross(Vector3.up,-offset).normalized*Mathf.Sign(offset.x)*.14f;
+            Frame(view,focus+offset*(1-.065f*amount),focus+aside,fov);
         }
         public void DirectDefence(Camera view,StoryRun r,float yaw,float pitch,float clock,float step,float crouch,float flash,float dt)
         {
@@ -52,38 +55,44 @@ namespace Northline
                 case Shot.Street:
                     Frame(view,Pos(3.04f,1.58f,28.24f+1.26f*progress),Pos(2.8f,1.032f,35.76f),58);break;
                 case Shot.Ambush:
-                    Frame(view,Vector3.Lerp(Pos(3.12f,1.44f,29.3f),Pos(1.03f,.81f,28.58f),Ease(t,.04f,.79f)),
-                        toGate+Pos(0,-.51f,2.1f),68,-10*Ease(t,0,.56f));break;
+                    // Pull back through the centre of the opening before moving
+                    // left. A straight diagonal cuts the iron leaf and Qu's shoulder.
+                    float pull=Ease(t,.04f,.79f);
+                    Frame(view,Pos(3.12f-1.85f*Ease(t,.24f,.68f),1.44f-.48f*pull,29.3f-2.65f*pull),
+                        toGate+Pos(0,-.51f,2.1f),65,-8*pull);break;
                 case Shot.Count:
-                    Frame(view,Pos(.88f,1.04f,27.32f),Pos(3.65f,.894f,27.86f),57);break;
+                    Frame(view,Pos(.98f,1.13f,25.69f),Pos(2.96f,.95f,27.61f),66);break;
                 case Shot.Covering:
                     CloseUp(view,qu,Pos(.7f,.173f,-1.54f),41,progress);break;
                 case Shot.Wounded:
-                    Frame(view,Pos(2.69f,1.32f,25.96f),Pos(4.72f,.862f,26.77f),44);break;
+                    Frame(view,Pos(3.05f,1.37f,24.74f),Pos(4.72f,.97f,26.77f),41);break;
                 case Shot.Alarm:
                     Frame(view,Pos(1.83f,1.39f,5.52f),Pos(2.14f,1.47f,23.33f),45-5*progress);break;
                 case Shot.Gun:
-                    Frame(view,Pos(-.31f,1.67f,6.7f+.271f*progress),Pos(-2.03f,1.26f,8.52f),43);break;
+                    Frame(view,Pos(.34f,1.65f,5.11f+.41f*progress),Pos(-2.04f,1.19f,7.41f),44);break;
                 case Shot.Shout:
                     CloseUp(view,qu,Pos(-.679f,.043f,-1.55f),39,progress);break;
                 case Shot.Quiet:
-                    Frame(view,Pos(.057f,1.27f,5.83f),Pos(-.39f,1.29f,7.33f),56);break;
+                    Frame(view,Pos(-.81f,1.33f,5.33f),Pos(1.19f,1.39f,7.55f),43);break;
                 case Shot.Rotors:
                     Frame(view,Pos(.19f,1.48f,6.04f),Vector3.Lerp(Pos(-2.85f,1.7f,9),
-                        Pos(-5.07f,11.41f,19.27f),Ease(t,.33f,3.89f)),53);break;
+                        Pos(-1.02f,11.41f,20.01f),Ease(t,.33f,3.89f)),53);break;
                 case Shot.Above:
-                    Frame(view,Pos(.11f,1.37f,7.24f),setParts["Aircraft"].localPosition,48-3*progress,3);break;
+                    Frame(view,Pos(.11f,1.37f,7.24f),setParts["Aircraft"].localPosition-Vector3.forward*.48f,54-5*progress,2);break;
                 case Shot.Veteran:
-                    Frame(view,Pos(.03f,1.45f-.97f*Ease(t,.63f,.8f),7.65f),Pos(-.63f,1.22f,6.72f),
-                        64,7*Ease(t,.51f,.51f));break;
+                    float drop=Ease(t,.64f,.93f);
+                    var soldier=background[4];
+                    var target=soldier.head?Local(soldier.head):Pos(-.48f,1.15f,6.76f);
+                    Frame(view,Pos(.58f,1.42f-1.02f*drop,8.21f+.17f*drop),
+                        target-Vector3.up*.09f,54+6*drop,9*drop);break;
                 case Shot.Blast:
-                    Frame(view,Pos(.056f,.26f,6.47f),Pos(-1.39f,2.63f,8.72f),73,15+2*progress);break;
+                    Frame(view,Pos(.71f,.32f,6.19f),Pos(-1.36f,1.85f,9.13f),71,12+2*progress);break;
                 case Shot.Ring:
-                    Frame(view,Pos(.13f,.198f,7.48f),Pos(-2.33f,.9f+progress,10.68f),76,22-11*progress);break;
+                    Frame(view,Pos(.73f,.216f,6.18f),Pos(-1.98f,1.13f+progress,10.68f),73,19-10*progress);break;
                 case Shot.Loss:
-                    Frame(view,Pos(.44f,1.094f+.228f*progress,7.49f),Pos(-.99f,.371f,6.37f),54,4);break;
+                    Frame(view,Pos(.44f,1.094f+.228f*progress,7.49f),Pos(-1.06f,.37f,5.96f),48,3);break;
                 case Shot.Tracks:
-                    Frame(view,Pos(.02f,.947f+.35f*progress,7.22f),toGate-Vector3.up*.31f,31-6*progress);break;
+                    Frame(view,Pos(.79f,1.22f+.54f*progress,6.91f),toGate-Vector3.up*.18f,36-8*progress);break;
                 case Shot.NoMatch:
                     Frame(view,Pos(.034f,.974f,6.53f),Pos(1.64f,.943f,6.75f),42);break;
                 case Shot.Chief:
@@ -99,30 +108,30 @@ namespace Northline
                 case Shot.Basketball:
                     CloseUp(view,qu,Pos(-1.61f,.035f,-1.24f),38,progress);break;
                 case Shot.Cornered:
-                    Frame(view,Pos(-1.09f,1.51f,3.53f),Pos(1.31f,1.87f,19.53f),39-8*progress);break;
+                    Frame(view,Pos(-.49f,1.88f,2.29f),Pos(.82f,1.74f,17.55f),49-6*progress);break;
                 case Shot.Breach:
-                    Frame(view,Pos(.46f,1.32f,1.88f),Pos(Mathf.Lerp(-14,-6.48f,Ease(t,.65f,3.14f)),1.48f,4.82f),
-                        43+11*progress,2);break;
+                    Frame(view,Pos(1.75f+.53f*progress,1.17f+.56f*progress,6.59f),
+                        Pos(Mathf.Lerp(-14,-6.48f,Ease(t,.65f,3.14f)),1.53f,4.81f),39+9*progress,2);break;
                 case Shot.Reply:
                     Frame(view,Pos(-10.42f+progress*1.081f,2.87f,1.15f),Pos(-3.73f,1.94f,10.23f),48-7*progress);break;
                 case Shot.Li:case Shot.Fan:
-                    var face=id==Shot.Li?li:fan;
-                    Vector3 at=Local(face.head)-Vector3.up*.165f;
-                    Frame(view,at+Pos(1.6f-.21f*progress,.18f,1.574f),at,36);break;
+                    bool wave=id==Shot.Li;
+                    Vector3 at=Local((wave?li:fan).head)-Vector3.up*(wave?.028f:.101f);
+                    Frame(view,at+Pos(1.83f-.18f*progress,.25f,1.72f),at,40);break;
                 case Shot.Hit:
                     Frame(view,Pos(1.51f,1.56f,-7.41f),relief+Vector3.up*1.536f,36-4*progress);break;
                 case Shot.Jump:
-                    Frame(view,Pos(-.79f,1.51f,-2.31f),Pos(-5.88f,2.311f-1.01f*progress,3.26f),43);break;
+                    Frame(view,Pos(-.79f,1.39f,-2.39f),Pos(-5.88f,2.64f-1.33f*Ease(t,.74f,1.6f),3.26f),44);break;
                 case Shot.Wreck:
                     Frame(view,Pos(1.33f,1.44f,-6.55f),Pos(-5.36f,1.62f-progress,2.63f),40-7*progress,4);break;
                 case Shot.Pair:
-                    Frame(view,Pos(-3.72f,1.49f,-1.73f),Pos(-5.59f,.85f+.37f*Ease(t,.29f,2.11f),.53f),39);break;
+                    Frame(view,Pos(-4.91f,1.38f,-2.13f+.31f*progress),Pos(-5.59f,.91f+.36f*Ease(t,.29f,2.11f),.53f),41);break;
                 case Shot.Lift:
                     Frame(view,Pos(-2.73f,1.184f,-.79f),Pos(3.72f,1.11f,-6.67f),24);break;
                 case Shot.Hall:
                     Frame(view,Pos(1.42f,.93f,-10.74f-1.41f*progress),Pos(-3.68f,2.04f,2.67f),54,2);break;
                 case Shot.Five:
-                    Frame(view,Pos(1.45f,1.42f,-9.36f-.35f*progress),Pos(1.42f,.931f,-12.51f),58);break;
+                    Frame(view,Pos(1.47f,1.02f,-8.96f-.25f*progress),Pos(1.43f,.61f,-12.62f),54);break;
                 case Shot.Watch:
                     var wrist=Local(li.hand);
                     Frame(view,wrist+Pos(-.45f,.281f,.423f),wrist,39-8*progress);break;
@@ -147,7 +156,14 @@ namespace Northline
                     }
                     if(id==Shot.Salvo || id==Shot.Down)tilt=flash*8;
                     if(id==Shot.Entrance){tilt=2.21f*bob;eye.y-=.16f;}
-                    if(id==Shot.Help || id==Shot.Support)eye.y-=.23f;
+                    if(id==Shot.Help || id==Shot.Support)
+                    {
+                        // Follow the lifting motion without taking mouse control.
+                        float rise=Ease(r.Progress,0,r.Now.duration);
+                        eye.y-=.28f*(1-rise);
+                        pitch-=rise*13;
+                        if(r.Near)eye-=Quaternion.Euler(0,yaw,0)*Vector3.forward*.19f;
+                    }
                     view.fieldOfView=id==Shot.Entrance?74:68;
                     view.transform.SetPositionAndRotation(root.transform.TransformPoint(eye),
                         Quaternion.Euler(pitch-flash*14,yaw,tilt));

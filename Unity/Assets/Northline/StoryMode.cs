@@ -155,9 +155,10 @@ namespace Northline
                 if(Vector2.Distance(target,new Vector2(r.X,r.Z))>.25f)
                     s.horizontal=Mathf.Atan2(target.x-r.X,target.y-r.Z)*Mathf.Rad2Deg;
                 if(b.action==Act.Hide)s.horizontal=-53;
-                if(s.second && r.Fixed)s.horizontal=b.shot==Shot.Down?13:0;
+                if(s.second && r.Fixed)s.horizontal=b.shot==Shot.Down?17:0;
                 s.vertical=b.action==Act.Aid?36:b.action==Act.Hide?11:3;
                 if(b.shot==Shot.PickUp)s.vertical=36;
+                if(b.shot==Shot.Help || b.shot==Shot.Support)s.vertical=16;
                 if(b.shot==Shot.Shelter)s.vertical=-27;
                 if(b.shot==Shot.Rise)s.vertical=24;
             }

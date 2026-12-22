@@ -102,6 +102,24 @@ namespace Northline
             Foot(left,actor,ground,forward,lateral,cycle,level,originalLeft);
             Foot(right,actor,ground,forward,lateral,Mathf.Repeat(cycle+.5f,1),level,originalRight);
         }
+        // A rest on the floor has a different support point from a crouch.
+        // Both heels and the pelvis stay put while the upper body breathes.
+        public void Sit(Transform actor,float stagger)
+        {
+            if(!Ready)return;
+            var front=actor.forward;var side=actor.right;
+            hips.position=actor.position+Vector3.up*(hipHeight*.175f);
+            int sign=Vector3.Dot(left.thigh.position-right.thigh.position,side)<0?-1:1;
+            SeatedHeel(left,actor,side*sign,.67f+stagger);
+            SeatedHeel(right,actor,-side*sign,.67f-stagger);
+        }
+        static void SeatedHeel(Leg leg,Transform actor,Vector3 outwards,float reach)
+        {
+            var goal=actor.position+actor.forward*reach+outwards*.175f+Vector3.up*(leg.sole+.015f);
+            Solve(leg.thigh,leg.knee,leg.ankle,goal,Vector3.up+outwards*.28f);
+            leg.ankle.rotation=Quaternion.AngleAxis(-Mathf.Lerp(9,49,Mathf.InverseLerp(.46f,.85f,reach)),actor.right)
+                *actor.rotation*leg.flat;
+        }
         void Foot(Leg leg,Transform actor,Vector3 ground,Vector3 forward,Vector3 lateral,float phase,float w,Vector3 original)
         {
             var ankle=leg.ankle;

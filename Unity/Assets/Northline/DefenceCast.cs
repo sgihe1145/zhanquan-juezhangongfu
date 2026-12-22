@@ -9,7 +9,7 @@ namespace Northline
         Performer qu,cai,li,fan;
         sealed class Extra
         {
-            public Transform root,upper,elbow,hand;
+            public Transform root,upper,elbow,hand,head;
             public GameObject model;
             public float phase;
             public GroundedPose legs;
@@ -60,6 +60,7 @@ namespace Northline
                     if(bone.name=="mixamorig:RightArm")a.upper=bone;
                     if(bone.name=="mixamorig:RightForeArm")a.elbow=bone;
                     if(bone.name=="mixamorig:RightHand")a.hand=bone;
+                    if(bone.name=="mixamorig:Head")a.head=bone;
                 }
                 var block=new MaterialPropertyBlock();
                 var tint=i>=5?new Color(.49f,.52f,.57f):new Color(.71f,.72f,.47f);
@@ -177,9 +178,12 @@ namespace Northline
             else if(id<=Shot.Support)
             {
                 bool alert=id>=Shot.Ambush;
-                qp=alert?Pos(1.22f,0,28.7f):Pos(2.04f,0,29.09f);
+                // The gate opens inward. Qu steps back alongside its inner tip,
+                // keeping the retreat lane clear for the first-person camera.
+                float dodge=id==Shot.Ambush?Ease(t,0,.46f):alert?1:0;
+                qp=Vector3.Lerp(Pos(2.04f,0,29.09f),Pos(.49f,0,27.73f),dodge);
                 cp=id>=Shot.Wounded?Pos(5.12f,0,26.92f):Pos(4.75f,0,28.73f);
-                qa=id==Shot.Covering?157:12;ca=id>=Shot.Wounded?-129:-28;
+                qa=id==Shot.Covering?157:alert?36:12;ca=id>=Shot.Wounded?-129:-28;
                 ql=cl=alert?1:0;
                 if(id==Shot.Ambush)ql=cl=Ease(t,0,.58f);
                 armed=alert;
@@ -218,11 +222,11 @@ namespace Northline
                 if(id==Shot.Veteran)
                 {
                     float a=Ease(t,.22f,1.16f);
-                    var elder=Crowd(4,Pos(-1.28f+.97f*a,.05f,7.24f-.56f*a),80,0,42*a);
-                    elder.Reach(World(.05f,1.17f,7.03f),Ease(t,.11f,.67f));
+                    var elder=Crowd(4,Pos(-1.85f+.93f*a,.02f,6.98f-.61f*a),52,0,52*a);
+                    elder.Reach(World(.53f,1.22f-.61f*a,7.81f),Ease(t,.11f,.67f));
                 }
                 if(id>=Shot.Blast && id<=Shot.Tracks)
-                    Crowd(4,Pos(-1.72f,.274f,6.02f),68,0,84);
+                    Crowd(4,Pos(-1.72f,.274f,5.38f),68,0,84);
                 if(id>=Shot.Alarm && id<=Shot.Shout)for(int i=5;i<9;i++)
                 {
                     float depth=id==Shot.Salvo?26.65f-r.Progress*1.97f:id==Shot.Shout?15+2*t:27;
@@ -271,7 +275,12 @@ namespace Northline
                         qp=Vector3.Lerp(qp,Pos(-5.87f,0,.59f),travel);
                         qa=-37+travel*138;ql=Ease(travel,.73f,.27f);
                     }
-                    if(id==Shot.Pair||id==Shot.Lift)ql=id==Shot.Pair?1-Ease(t,.27f,2.17f):0;
+                    if(id==Shot.Pair||id==Shot.Lift)
+                    {
+                        var k=id==Shot.Pair?Ease(t,.27f,2.17f):1;
+                        ql=1-k;qa=101+37*k;
+                        qp.z+=.06f*k;
+                    }
                 }
                 if(id==Shot.Entrance)
                 {
@@ -285,8 +294,8 @@ namespace Northline
                 }
                 if(id>=Shot.Hall)
                 {
-                    qp=Pos(.098f,.021f,-13.55f);cp=Pos(2.86f,0,-11.23f);
-                    qa=68;ca=-74;ql=cl=1;
+                    qp=Pos(-.033f,.016f,-13.81f);cp=Pos(2.924f,.016f,-11.73f);
+                    qa=65;ca=-58;ql=cl=0;
                 }
             }
             Perform(qu,qp,qa,ql,clock,dt);Perform(cai,cp,ca,cl,clock+.376f,dt);
@@ -300,7 +309,15 @@ namespace Northline
                 cai.head.rotation=Quaternion.AngleAxis(-34,cai.body.right)*cai.head.rotation;
             }
             if(id==Shot.Basketball)BendOver(qu,10+Mathf.Sin(clock*4)*2);
-            if(id>=Shot.Hall){BendOver(qu,11);BendOver(cai,16);}
+            if(id>=Shot.Hall)
+            {
+                qu.legs.Sit(qu.body,.157f);cai.legs.Sit(cai.body,-.12f);
+                BendOver(qu,13);BendOver(cai,26);
+                qu.Reach(qu.body.TransformPoint(Pos(.19f,.45f,.36f)),1);
+                qu.ReachLeft(qu.body.TransformPoint(Pos(-.22f,.16f,.08f)),1);
+                cai.Reach(cai.body.TransformPoint(Pos(.18f,.35f,.35f)),1);
+                cai.ReachLeft(cai.body.TransformPoint(Pos(-.14f,.54f,.42f)),1);
+            }
             if(id>=Shot.Yard && id<=Shot.Shout)
             {
                 var officer=Crowd(3,leader,id<=Shot.Orders?137:16);
@@ -337,16 +354,21 @@ namespace Northline
             }
             if(shot==Shot.Jump)
             {
-                float a=Ease(t,.35f,1.93f),b=Ease(t,.7f,1.94f);
-                lp=Vector3.Lerp(left,Pos(-4.738f,.12f,2.22f),a)+Vector3.up*(3.6f*a*(1-a));
-                fp=Vector3.Lerp(right,Pos(-6.26f,.12f,2.06f),b)+Vector3.up*(4*b*(1-b));
-                ly=145;fy=161;ll=Ease(a,.6f,.24f);fl=Ease(b,.57f,.29f);
+                // Stagger the exits and follow a constant-gravity arc. The knees
+                // compress at takeoff and again as the feet meet the ground.
+                float a=Mathf.Clamp01((t-.47f)/.94f),b=Mathf.Clamp01((t-.91f)/.97f);
+                lp=Vector3.Lerp(left,Pos(-4.738f,.02f,2.22f),a)+Vector3.up*(4.905f*.94f*.94f*a*(1-a));
+                fp=Vector3.Lerp(right,Pos(-6.26f,.02f,2.06f),b)+Vector3.up*(4.905f*.97f*.97f*b*(1-b));
+                ly=145;fy=161;
+                ll=.41f*Ease(t,.12f,.3f)*(1-Ease(a,0,.23f))+.26f*Mathf.Sin(a*Mathf.PI)+Ease(t,1.37f,.18f);
+                fl=.4f*Ease(t,.54f,.3f)*(1-Ease(b,0,.23f))+.25f*Mathf.Sin(b*Mathf.PI)+Ease(t,1.85f,.18f);
+                fall=.78f*Ease(t,1.34f,.38f);
             }
             if(shot==Shot.Wreck)
             {
-                float a=Ease(t,.03f,1.19f),b=Ease(t,.1f,1.246f);
-                lp=Vector3.Lerp(Pos(-4.738f,.12f,2.22f),groundLi,a)+Vector3.up*(2.64f*a*(1-a));
-                fp=Vector3.Lerp(Pos(-6.26f,.12f,2.06f),groundFan,b)+Vector3.up*(2.99f*b*(1-b));
+                float a=Mathf.Clamp01((t-.04f)/.71f),b=Mathf.Clamp01((t-.12f)/.79f);
+                lp=Vector3.Lerp(Pos(-4.738f,.02f,2.22f),groundLi,a)+Vector3.up*(2.47f*a*(1-a));
+                fp=Vector3.Lerp(Pos(-6.26f,.02f,2.06f),groundFan,b)+Vector3.up*(3.06f*b*(1-b));
                 ly=149;fy=-97;ll=fl=1;fall=.94f;
             }
             if(shot>=Shot.TurnBack)
@@ -355,6 +377,11 @@ namespace Northline
                 ll=shot==Shot.TurnBack?1:shot==Shot.Help?1-Ease(r.Progress,0,2.15f):0;
                 fl=shot<Shot.Pair?1:shot==Shot.Pair?1-Ease(t,.27f,2.17f):0;
                 fall=.9f;
+                if(shot==Shot.Pair || shot==Shot.Lift)
+                {
+                    float u=shot==Shot.Pair?Ease(t,.27f,2.17f):1;
+                    fy=Mathf.Lerp(238,156,u);fp.z+=.192f*u;
+                }
             }
             if(shot==Shot.Entrance)
             {
@@ -369,11 +396,19 @@ namespace Northline
             }
             if(shot>=Shot.Hall)
             {
-                lp=Pos(2.874f,.012f,-13.57f);ly=-58;
-                fp=Pos(.143f,0,-12.32f);fy=76;ll=fl=1;fall=.44f;
+                lp=Pos(2.935f,.016f,-13.68f);ly=-58;
+                fp=Pos(-.048f,.016f,-11.84f);fy=76;ll=fl=0;fall=.44f;
             }
             Perform(li,lp,ly,ll,clock+.146f,dt);
             Perform(fan,fp,fy,fl,clock+.751f,dt);
+            if(shot>=Shot.Hall)
+            {
+                fan.legs.Sit(fan.body,.127f);li.legs.Sit(li.body,-.154f);
+                fan.head.rotation=Quaternion.AngleAxis(13,fan.body.right)*fan.head.rotation;
+                li.head.rotation=Quaternion.AngleAxis(16,li.body.right)*li.head.rotation;
+            }
+            if(shot==Shot.Pair || shot==Shot.Entrance || shot==Shot.Lift)
+                fan.chest.rotation=Quaternion.AngleAxis(-13,fan.body.forward)*fan.chest.rotation;
             BendOver(fan,8+14*fall);
             BendOver(li,3+17*fall+Mathf.Sin(clock*4.7f)*2);
             Tablet();
@@ -382,6 +417,12 @@ namespace Northline
                 var point=li.head.position+li.body.right*(.39f+.095f*Mathf.Sin(clock*8))+
                     Vector3.up*(.22f+.068f*Mathf.Sin(clock*6))+li.body.forward*.21f;
                 LinkArm(li,point,Ease(t,.2f,.57f));
+            }
+            if(shot==Shot.Jump)
+            {
+                float brace=Ease(t,.4f,.3f)*(1-Ease(t,1.44f,.36f));
+                li.Reach(li.chest.position+li.body.right*.6f+Vector3.up*.12f,brace);
+                li.ReachLeft(li.chest.position-li.body.right*.58f+li.body.forward*.21f,brace);
             }
             if(shot==Shot.Help)
                 LinkArm(li,World(r.X,1.16f,r.Z),1-ll);

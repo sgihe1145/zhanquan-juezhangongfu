@@ -137,7 +137,7 @@ namespace Northline
             if(!flying)return;
             float rise=shot==Shot.Rotors?Ease(t,1.35f,3.02f):1;
             float leave=shot==Shot.Loss?Ease(t,0,5):0;
-            Vector3 air=Vector3.Lerp(Pos(-22,5.8f,32),Pos(-5.13f,12.6f,18.81f),rise)+
+            Vector3 air=Vector3.Lerp(Pos(-22,5.8f,32),Pos(-.96f,12.6f,19.83f),rise)+
                 Pos(Mathf.Sin(clock*.65f)*.8f,.26f*Mathf.Cos(clock*1.7f),0)+Pos(-21,12,21)*leave;
             Quaternion axis=Quaternion.Euler(4+Mathf.Sin(clock),113-68*leave,-6+Mathf.Sin(clock*1.37f)*3);
             helicopter.localPosition=air;helicopter.localRotation=axis;
@@ -173,18 +173,18 @@ namespace Northline
                 {
                     Burn(-4.2f,.2f,10.32f,1.45f,arrival);
                     Burn(8.11f,.14f,8.65f,1.69f,arrival);
-                    Burn(1.2f,.21f,13.65f,.9f,arrival);
+                    Burn(-1.72f,.21f,13.65f,.69f,arrival);
                 }
                 if(shot>=Shot.Stop)
                 {
-                    Burn(3.83f,.57f,16.78f,1.98f,arrival);
+                    Burn(4.23f,.75f,16.78f,1.23f,arrival);
                     Burn(1.46f,.74f,23.96f,1.94f,arrival);
                     Burn(-7.31f,1.02f,28.27f,1.88f,arrival);
                 }
                 if(shot>Shot.Reply || (shot==Shot.Reply && t>.45f))Burn(-4.32f,1.9f,19.3f,2.51f,false);
                 if(fire)
                 {
-                    Burn(-8.16f,1.68f,4.64f,2.39f,arrival);
+                    Burn(-8.16f,1.68f,4.64f,1.73f,arrival);
                     if(shot>=Shot.Wreck)Burn(-5.71f,1.41f,4.62f,2.19f,arrival);
                 }
             }
