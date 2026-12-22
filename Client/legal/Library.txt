@@ -28,6 +28,12 @@ Tools/Library/237d3.glb. Reposed, fitted, rigged and added team colours, piping
 and fabric details in Godot. The school-inspired outfit is not an official uniform.
 The names and marks belong to their respective owners.
 
+DefenceSet and DefenceLight. Original staged courtyard, vehicles, set pieces,
+and baked lighting for chapter two. The first-person sleeves and hands adapt
+StoryQu from the same sources above. DefenceCover is a render of the original
+scene with the adapted actors. DefenceSign uses the project font. The wind,
+rotor, tracks, fire, ring, rumble and watch cues are procedural recordings.
+
 Separate optional character in the playable distribution:
 Vanguard / Mixamo, via the Three.js r180 Soldier.glb example.
 https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf

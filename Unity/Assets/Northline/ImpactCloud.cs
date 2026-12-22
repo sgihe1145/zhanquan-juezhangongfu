@@ -32,6 +32,7 @@ namespace Northline
         readonly Light[] lights=new Light[3];
         readonly float[] clocks={2,2,2};
         int next,lightIndex;
+        readonly float floorY;
 
         static Texture2D Turbulence()
         {
@@ -59,13 +60,17 @@ namespace Northline
             return texture;
         }
 
-        public ImpactCloud(Transform parent,Camera view)
+        public ImpactCloud(Transform parent,Camera view,float floorY=0)
         {
+            this.floorY=floorY;
             camera=view.transform;
             noise=Turbulence();
             material=new Material(Resources.Load<Shader>("Plume")){mainTexture=noise};
             var go=new GameObject("Impact cloud");
             go.transform.SetParent(parent,false);
+            // Particle vertices are world space in Plume. Keep Unity bounds in that
+            // same space when the story stage lives high above the match scene.
+            if(floorY!=0)go.transform.position=Vector3.zero;
             mesh=new Mesh{name="Transient debris"};mesh.MarkDynamic();
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
             renderer=go.AddComponent<MeshRenderer>();
@@ -84,6 +89,14 @@ namespace Northline
             pool[next]=new Puff{kind=kind,origin=p,velocity=v,radius=size,life=life,age=-delay,seed=R(.02f,7),alpha=alpha};
             next=(next+1)%Max;
         }
+        // A persistent story fire reuses the impact pool. No collision or match events.
+        public void Smoulder(Vector3 p,float width,float age=0)
+        {
+            Vector3 drift=new Vector3(R(-.5f,.78f),R(1.01f,2.19f),R(-.49f,.49f));
+            Spawn(Kind.Smoke,p,drift*width,width*R(.91f,1.49f),4.15f,-age,.86f);
+            if(age<.9f)Spawn(Kind.Flame,p+Vector3.up*.24f*width,drift*.61f*width,
+                width*R(.57f,1.023f),1.38f,-age,.88f);
+        }
         public void Strike(Vector3 p,Vector3 normal)
         {
             p+=normal*.036f;
@@ -98,8 +111,8 @@ namespace Northline
         public void Detonate(Vector3 p)
         {
             bool full=NorthlineQuality.Mode>0;
-            Vector3 floor=new Vector3(p.x,.047f,p.z);
-            if(p.y<1.6f)
+            Vector3 floor=new Vector3(p.x,floorY+.047f,p.z);
+            if(p.y<floorY+1.6f)
             {
                 Spawn(Kind.Stain,floor,Vector3.zero,2.04f,5,0,.77f);
                 Spawn(Kind.Wave,floor,Vector3.zero,6.9f,1.04f,.01f,.78f);
@@ -168,7 +181,7 @@ namespace Northline
                     case Kind.Spark:
                         float drag=Mathf.Exp(-a*2.16f);
                         pos+=v*((1-drag)/2.16f)+Vector3.down*6*a*a;
-                        if(pos.y<.02f) continue;
+                        if(pos.y<floorY+.02f) continue;
                         var trail=v*drag-Vector3.up*12*a;
                         y=Vector3.ProjectOnPlane(trail,camera.forward);
                         x=Vector3.Cross(y,camera.forward).normalized;

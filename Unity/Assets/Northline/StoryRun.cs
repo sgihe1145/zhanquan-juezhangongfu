@@ -3,11 +3,11 @@ using System;
 namespace Northline
 {
     // A self-contained single player timeline. No network slots, scoring or match damage.
-    public sealed class StoryRun
+    public sealed partial class StoryRun
     {
-        public enum Set { Lesson, Classroom, Stairs, Bridge, Lab, Office, Yard, Van }
-        public enum Action { Film, Hear, Walk, Interact, Hide, Cross, Struggle, Distract, Escape, Cover, Brace, Aid, Carry, Farewell, End }
-        public enum Sound { None, Bell, Blast, Boots, Radio, Glass, Knock, Clang, Shots, Crack, Door, Chime }
+        public enum Set { Lesson, Classroom, Stairs, Bridge, Lab, Office, Yard, Van, Perimeter }
+        public enum Action { Film, Hear, Walk, Interact, Hide, Cross, Struggle, Distract, Escape, Cover, Brace, Aid, Carry, Farewell, Defend, Free, Resist, Escort, End }
+        public enum Sound { None, Bell, Blast, Boots, Radio, Glass, Knock, Clang, Shots, Crack, Door, Chime, Ring, Alarm, Rotor, Tracks, Fire, Wind, Rumble }
         public sealed class Beat
         {
             public readonly int part, art;
@@ -16,12 +16,13 @@ namespace Northline
             public readonly string speaker, line, goal;
             public readonly float x,z,duration;
             public readonly Sound sound;
+            public readonly Shot shot;
             public bool Scene => action==Action.Film || action==Action.Hear;
             public Beat(int part, Set room, Action action,string speaker,string line,string goal,
-                float x,float z,float duration,int art,Sound sound)
+                float x,float z,float duration,int art,Sound sound,Shot shot=Shot.None)
             {
                 this.part=part;this.room=room;this.action=action;this.speaker=speaker;this.line=line;
-                this.goal=goal;this.x=x;this.z=z;this.duration=duration;this.art=art;this.sound=sound;
+                this.goal=goal;this.x=x;this.z=z;this.duration=duration;this.art=art;this.sound=sound;this.shot=shot;
             }
         }
         public static readonly string[] Titles={"晴空霹雳","烟雾中的猎杀者","断梯与器材室","西侧连廊","教务处","二号院","红肠与格瓦斯"};
@@ -103,7 +104,7 @@ namespace Northline
         };
 
         public int Index {get;private set;}
-        public Beat Now => Book[Index];
+        public Beat Now => Script[Index];
         public float X {get;private set;}
         public float Z {get;private set;}
         public float Time {get;private set;}
@@ -115,31 +116,39 @@ namespace Northline
         public bool Assist;
         // Let the player read the objective and the line before starting any movement or countdown.
         public bool Brief {get;private set;}
-        public float GuideX => Now.room==Set.Stairs && X>2.3f && Now.x<0 ? 1.7f :
+        public float GuideX => Second?PathX:Now.room==Set.Stairs && X>2.3f && Now.x<0 ? 1.7f :
             Now.action==Action.Carry && Z<27.55f ? 1.94f : Now.x;
-        public float GuideZ => Now.room==Set.Stairs && X>2.3f && Now.x<0 ? 11.5f :
+        public float GuideZ => Second?PathZ:Now.room==Set.Stairs && X>2.3f && Now.x<0 ? 11.5f :
             Now.action==Action.Carry && Z<27.55f ? (X<1.45f && Z<25.55f?24.9f:28.6f) : Now.z;
         public float Distance => (float)Math.Sqrt((Now.x-X)*(Now.x-X)+(Now.z-Z)*(Now.z-Z));
-        public bool Near => Now.action==Action.Farewell || Distance<=(Now.room==Set.Stairs && Now.x>3 ? .46f : 1.55f);
+        public bool Near => Fixed || Distance<=(Second?(Now.action==Action.Aid || Now.action==Action.Interact?.99f:1.11f):(Now.room==Set.Stairs && Now.x>3 ? .46f : 1.55f));
         public float Scan => Now.z-6+5.3f*(float)Math.Sin(Time*1.33f);
         public static int StartOf(int part) => Array.FindIndex(Book,b=>b.part==part);
-        public StoryRun(int part=0) { Enter(StartOf(Math.Max(0,Math.Min(part,Titles.Length-1))),true); }
+        public StoryRun(int part=0,bool second=false)
+        {
+            Second=second;
+            int n=Math.Max(0,Math.Min(part,Sections.Length-1));
+            Enter(Array.FindIndex(Script,b=>b.part==n),true);
+        }
         void Enter(int index,bool reset)
         {
-            bool transition=reset || Now.room!=Book[index].room;
+            bool transition=reset || Now.room!=Script[index].room;
             Index=index;
-            Brief=!Now.Scene && Now.action!=Action.End && Now.action!=Action.Farewell;
+            Brief=!Now.Scene && Now.action!=Action.End && Now.action!=Action.Farewell && (!Second || Now.line.Length>0);
             Time=Progress=Alert=0;
-            if(transition){X=0;Z=1;Low=false;}
+            if(Second)PlaceDefence();
+            else if(transition){X=0;Z=1;Low=false;}
         }
         public void Retry()
         {
+            // Chapter two has a local retry before each timed action, including the
+            // fixed-point struggle. Reconstruct the set at that shot without losing a section.
             var room=Now.room;
-            Enter(Array.FindIndex(Book,b=>b.room==room),true);
+            Enter(Second?Index:Array.FindIndex(Book,b=>b.room==room),true);
         }
         public void Next()
         {
-            if(Index+1<Book.Length) Enter(Index+1,false);
+            if(Index+1<Script.Length) Enter(Index+1,false);
         }
         static float Clamp(float x,float lo,float hi) => Math.Max(lo,Math.Min(x,hi));
         // Corridor bounds and furniture footprints, in the same local metres as StoryStage.
@@ -156,6 +165,7 @@ namespace Northline
         }
         void Move(float x,float z)
         {
+            if(Second){MoveDefence(x,z);return;}
             float w=Width(Now.room);
             float nextZ=Clamp(Z+z,.1f,Length(Now.room)-.5f);
             if(Now.room==Set.Stairs)
@@ -189,11 +199,10 @@ namespace Northline
                 if((advance && Time>.25f) || (auto && Time>=b.duration)) Next();
                 return;
             }
-            if(toggleLow) Low=!Low;
-            bool still=b.action==Action.Hide || b.action==Action.Cover || b.action==Action.Brace || b.action==Action.Farewell;
-            if(!still)
+            if(toggleLow && b.action!=Action.Escort && b.action!=Action.Free && b.action!=Action.Resist)Low=!Low;
+            if(!Fixed)
             {
-                float speed=b.action==Action.Carry?1.87f:Low?1.68f:sprint?5.45f:3.45f;
+                float speed=b.action==Action.Carry||b.action==Action.Escort?1.87f:Low?1.68f:sprint?5.45f:3.45f;
                 Move(right*speed*dt,forward*speed*dt);
             }
             bool risk=false,working=false;
@@ -207,6 +216,12 @@ namespace Northline
                     risk=Time>6 && !interact;working=Near && interact;break;
                 case Action.Escape:risk=Time>6;break;
                 case Action.Cover:working=fire;break;
+                case Action.Free:working=interact;break;
+                case Action.Resist:working=interact;risk=Time>2.7f && !working;break;
+                case Action.Defend:
+                    working=WantsLow?Low:!Low && fire;
+                    risk=(WantsLow && !Low) || (!WantsLow && !working && Time>2.8f);
+                    break;
                 default:working=Near && interact;break;
             }
             if(!Assist)
@@ -214,7 +229,7 @@ namespace Northline
             if(Failed){Failures++;return;}
             if(b.duration==0){if(Near)Next();return;}
             if(working) Progress+=dt;
-            else if(b.action!=Action.Hide && b.action!=Action.Cover) Progress=Math.Max(0,Progress-dt*.66f);
+            else if(b.action!=Action.Hide && b.action!=Action.Cover && b.action!=Action.Defend) Progress=Math.Max(0,Progress-dt*.66f);
             if(Progress>=b.duration) Next();
         }
     }

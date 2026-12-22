@@ -280,6 +280,12 @@ namespace Northline
         {
             room=s;
             root=new GameObject("Story | "+s);
+            if(s==Set.Perimeter)
+            {
+                root.transform.position=new Vector3(0,1200,0);
+                BuildDefence();
+                return;
+            }
             var p=GameObject.CreatePrimitive(PrimitiveType.Cube);
             cube=p.GetComponent<MeshFilter>().sharedMesh;
             p.SetActive(false);Object.Destroy(p);
@@ -437,6 +443,7 @@ namespace Northline
         public void Dispose()
         {
             root.SetActive(false);Object.Destroy(root);
+            ReleaseDefence();
             wardrobe.Dispose();
             foreach(var batch in staticMeshes)Object.Destroy(batch);
             foreach(var m in palette.Values) Object.Destroy(m);

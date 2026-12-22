@@ -5,6 +5,7 @@ Shader "Northline/StoryCharacter"
   _MainTex("Shared atlas",2D)="white" {}
   _Studio("Studio framing",Vector)=(.5,.1,1,1)
   _Silver("Silver strands",Float)=0
+  _Weather("Ash, fire, shock",Vector)=(0,0,0,0)
  }
  SubShader
  {
@@ -22,7 +23,7 @@ Shader "Northline/StoryCharacter"
    TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
    CBUFFER_START(UnityPerMaterial)
     float _Silver;
-    float4 _Studio;
+    float4 _Studio, _Weather;
    CBUFFER_END
    struct V
    {
@@ -79,6 +80,9 @@ Shader "Northline/StoryCharacter"
      half soft=saturate(dot(n,normalize(eye+key)));
      color=skin*(.46+.65*light)+.018*pow(soft,22)+.026*rim*rim;
     #endif
+    half side=saturate(.45-.55*n.x);
+    color*=lerp(half3(1,1,1),half3(.65,.62,.59),_Weather.x);
+    color+=color*(half3(.84,.27,.052)*side*_Weather.y+_Weather.z*.52);
     return half4(color,1);
    }
    ENDHLSL

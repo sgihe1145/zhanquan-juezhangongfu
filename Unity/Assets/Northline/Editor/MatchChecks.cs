@@ -293,7 +293,7 @@ namespace Northline.Import
             TestCrouch("Student","Soldier","Idle","mixamorig:","LeftFoot","RightFoot");
             TestCrouch("StoryLiu","StoryLiu","Rest","","FootL","FootR");
             StoryChecks.Verify();
-            Debug.Log("Northline story OK: seven sections, retry and manual reading");
+            Debug.Log("Northline story OK: 2 chapters, 11 sections, manual and automatic reading, retries and assist");
             Rules();
             Weapons();
             BotChecks.Verify();

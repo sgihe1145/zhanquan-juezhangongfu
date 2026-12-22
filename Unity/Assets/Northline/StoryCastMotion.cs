@@ -11,9 +11,14 @@ namespace Northline
         sealed class Performer
         {
             public GameObject model;
-            public Transform body,head,chest,upper,elbow,hand;
+            public Transform body,head,chest,upper,elbow,hand,left,fore,palm;
             public GroundedPose legs;
             public float phase;
+            public void ReachLeft(Vector3 position,float weight)
+            {
+                var outward=Vector3.Dot(left.position-body.position,body.right)<0?-body.right:body.right;
+                GroundedPose.Solve(left,fore,palm,position,outward-Vector3.up*1.4f,weight);
+            }
             public void Reach(Vector3 position,float weight)
             {
                 var outward=Vector3.Dot(upper.position-body.position,body.right)<0?-body.right:body.right;
@@ -30,6 +35,7 @@ namespace Northline
             var bones=new Dictionary<string,Transform>();
             foreach(var node in model.GetComponentsInChildren<Transform>(true))bones[node.name]=node;
             var a=new Performer{model=model,body=model.transform,head=bones["Head"],chest=bones["Chest"],
+                left=bones["ArmL"],fore=bones["ForearmL"],palm=bones["HandL"],
                 upper=bones["ArmR"],elbow=bones["ForearmR"],hand=bones["HandR"],legs=new GroundedPose(model,rest)};
             wardrobe.Fit(model);
             model.SetActive(false);return a;
@@ -46,8 +52,10 @@ namespace Northline
             float distance=visible?Vector3.Distance(where,a.body.localPosition):0;
             a.body.localPosition=where;
             a.body.localRotation=Quaternion.Euler(0,yaw,0);
-            a.phase=Mathf.Repeat(a.phase+distance/1.82f,1);
-            if(distance>.001f && distance<.5f && low<.15f && walk)walk.SampleAnimation(a.model,a.phase*walk.length);
+            bool fast=room==Set.Perimeter && dt>0 && distance>4.18f*dt && run;
+            a.phase=Mathf.Repeat(a.phase+distance/(fast?3.18f:1.82f),1);
+            var stride=fast?run:walk;
+            if(distance>.001f && distance<.5f && low<.15f && stride)stride.SampleAnimation(a.model,a.phase*stride.length);
             else if(rest)rest.SampleAnimation(a.model,Mathf.Repeat(time,rest.length));
             a.legs.Apply(a.body,a.body.rotation,low,dt,!visible);
             a.chest.rotation=Quaternion.AngleAxis(Mathf.Sin(time*3)*.72f,a.body.right)*a.chest.rotation;

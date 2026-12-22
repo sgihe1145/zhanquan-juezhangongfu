@@ -6,12 +6,15 @@ using UnityEngine.InputSystem;
 using Set=Northline.StoryRun.Set;
 using Act=Northline.StoryRun.Action;
 using Sound=Northline.StoryRun.Sound;
+using Shot=Northline.StoryRun.Shot;
 
 namespace Northline
 {
     public sealed partial class CampusTour
     {
         const string StoryKey="Northline.BrokenAfternoon.v1";
+        const string DefenceKey="Northline.Defence.v1";
+        const string LastChapter="Northline.Story.Last";
         sealed class Playback
         {
             public StoryRun run;
@@ -19,15 +22,20 @@ namespace Northline
             public StoryGallery gallery;
             public bool cover=true, paused, automatic, accessible, silent, finished;
             public int selected, latest, log, saved;
+            public bool second;
+            public string Key=>second?DefenceKey:StoryKey;
+            public string[] Sections=>second?StoryRun.DefenceTitles:StoryRun.Titles;
+            public string Title=>second?"血肉防线":"破碎的午后";
+            public string Number=>second?"02":"01";
             public float horizontal,vertical,clock,step,exertion,flash,soundGap,fade,failClock;
             public float far;
-            public Texture2D art,cast;
+            public Texture2D art,cast,defenceArt;
             public CameraClearFlags clear;
             public int mask;
             public readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
             public GameObject audio, hands;
             public AnimationClip handsClip;
-            public AudioSource score,pulse,fx;
+            public AudioSource score,pulse,fx,motor;
             public bool Locked => !cover && !paused && run!=null && run.Now.action!=Act.End;
         }
         Playback story;
@@ -38,22 +46,58 @@ namespace Northline
             s.cast=Resources.Load<Texture2D>("StoryPortraits");
             s.clear=view.clearFlags;s.mask=view.cullingMask;
             StoryBackdrop(true);
-            s.saved=testing?0:Mathf.Clamp(PlayerPrefs.GetInt(StoryKey,0),0,StoryRun.Titles.Length-1);
-            s.latest=testing?0:Mathf.Clamp(PlayerPrefs.GetInt(StoryKey+".unlocked",0),s.saved,StoryRun.Titles.Length-1);
-            s.selected=s.saved;
-            s.finished=!testing && PlayerPrefs.GetInt(StoryKey+".finished",0)>0;
-            s.audio=new GameObject("Chapter one | mix");
+            s.audio=new GameObject("Story | mix");
             s.audio.transform.SetParent(view.transform,false);
             s.score=s.audio.AddComponent<AudioSource>();s.pulse=s.audio.AddComponent<AudioSource>();s.fx=s.audio.AddComponent<AudioSource>();
-            s.score.loop=s.pulse.loop=true;
+            s.motor=s.audio.AddComponent<AudioSource>();
+            s.score.loop=s.pulse.loop=s.motor.loop=true;
             foreach(Sound cue in System.Enum.GetValues(typeof(Sound)))
-                if(cue!=Sound.None) s.clips[cue.ToString()]=Resources.Load<AudioClip>("Story"+cue);
+                if(cue!=Sound.None && cue<=Sound.Chime) s.clips[cue.ToString()]=Resources.Load<AudioClip>("Story"+cue);
             s.clips["step"]=Resources.Load<AudioClip>("step");
             s.clips["Engine"]=Resources.Load<AudioClip>("StoryEngine");
             s.score.clip=s.clips["Chime"];s.score.volume=.32f;
             s.pulse.clip=Resources.Load<AudioClip>("StoryPulse");s.pulse.volume=0;
             if(!s.silent){s.score.Play();s.pulse.Play();}
+            SelectChapter(!testing && PlayerPrefs.GetInt(LastChapter,0)==2);
             Lock(false);
+        }
+        void SelectChapter(bool second)
+        {
+            var s=story;
+            s.second=second;
+            int last=s.Sections.Length-1;
+            s.saved=s.silent?0:Mathf.Clamp(PlayerPrefs.GetInt(s.Key,0),0,last);
+            s.latest=s.silent?0:Mathf.Clamp(PlayerPrefs.GetInt(s.Key+".unlocked",0),s.saved,last);
+            s.selected=s.saved;
+            s.finished=!s.silent && PlayerPrefs.GetInt(s.Key+".finished",0)>0;
+            if(second && !s.defenceArt)s.defenceArt=Resources.Load<Texture2D>("DefenceCover");
+        }
+        void SavePart()
+        {
+            var s=story;
+            if(s.silent)return;
+            s.saved=s.run.Now.part;s.latest=Mathf.Max(s.latest,s.saved);
+            PlayerPrefs.SetInt(LastChapter,s.second?2:1);
+            PlayerPrefs.SetInt(s.Key,s.saved);
+            PlayerPrefs.SetInt(s.Key+".unlocked",s.latest);
+            PlayerPrefs.Save();
+        }
+        void NextChapter()
+        {
+            SelectChapter(true);
+            PlayStory(story.selected);
+        }
+        void ChapterMenu()
+        {
+            var s=story;
+            s.stage?.Dispose();s.stage=null;s.run=null;
+            s.paused=false;s.cover=true;
+            if(s.hands)s.hands.SetActive(false);
+            s.motor.Stop();s.fx.Stop();s.pulse.Stop();
+            s.score.clip=s.clips["Chime"];s.score.volume=.32f;
+            s.pulse.volume=0;s.pulse.pitch=1;
+            if(!s.silent){s.score.Play();s.pulse.Play();}
+            StoryBackdrop(true);SelectChapter(s.second);Lock(false);
         }
         void Cue(Sound sound,float volume=.74f)
         {
@@ -64,9 +108,12 @@ namespace Northline
         {
             var s=story;
             CloseGallery();
-            s.run=new StoryRun(part){Assist=s.accessible};
+            if(s.second && !s.clips.ContainsKey("Wind"))
+                foreach(Sound cue in System.Enum.GetValues(typeof(Sound)))
+                    if(cue>Sound.Chime)s.clips[cue.ToString()]=Resources.Load<AudioClip>("Story"+cue);
+            s.run=new StoryRun(part,s.second){Assist=s.accessible};
             s.cover=s.paused=false;s.log=0;
-            s.fx.Stop();SetPausedAudio(false);Lock(true);
+            s.fx.Stop();s.motor.Stop();SetPausedAudio(false);Lock(true);
             if(!s.silent){if(!s.score.isPlaying)s.score.Play();if(!s.pulse.isPlaying)s.pulse.Play();}
             StartBeat(true);StoryCamera(0);
         }
@@ -92,32 +139,32 @@ namespace Northline
                 s.stage?.Dispose();s.stage=null;
                 s.clock=s.step=s.horizontal=s.vertical=0;
                 if(b.room!=Set.Lesson && b.room!=Set.Van)s.stage=new StoryStage(b.room);
-                view.farClipPlane=b.room==Set.Yard?s.far:65;
+                view.farClipPlane=s.second?145:b.room==Set.Yard?s.far:65;
                 s.fade=.55f;
-                var clip=s.clips[b.room==Set.Van?"Engine":"Chime"];
+                var clip=s.clips[s.second?"Wind":b.room==Set.Van?"Engine":"Chime"];
                 if(s.score.clip!=clip)
                 {
                     s.score.clip=clip;if(!s.silent)s.score.Play();
                 }
-                if(!s.silent)
-                {
-                    s.saved=b.part;s.latest=Mathf.Max(s.latest,b.part);
-                    PlayerPrefs.SetInt(StoryKey,b.part);PlayerPrefs.SetInt(StoryKey+".unlocked",s.latest);
-                    PlayerPrefs.Save();
-                }
             }
+            if(reset || (s.second && (r.Index==0 || r.Script[r.Index-1].part!=b.part)))SavePart();
+            if(s.second)DefenceCue(s,b);
             if(!b.Scene && b.action!=Act.End && b.action!=Act.Farewell)
             {
                 Vector2 target=Destination(r);
                 if(Vector2.Distance(target,new Vector2(r.X,r.Z))>.25f)
                     s.horizontal=Mathf.Atan2(target.x-r.X,target.y-r.Z)*Mathf.Rad2Deg;
                 if(b.action==Act.Hide)s.horizontal=-53;
+                if(s.second && r.Fixed)s.horizontal=b.shot==Shot.Down?13:0;
                 s.vertical=b.action==Act.Aid?36:b.action==Act.Hide?11:3;
+                if(b.shot==Shot.PickUp)s.vertical=36;
+                if(b.shot==Shot.Shelter)s.vertical=-27;
+                if(b.shot==Shot.Rise)s.vertical=24;
             }
             if(b.action==Act.End)
             {
-                Lock(false);s.finished=true;s.score.Stop();s.pulse.Stop();
-                if(!s.silent){PlayerPrefs.SetInt(StoryKey+".finished",1);PlayerPrefs.Save();}
+                Lock(false);s.finished=true;s.score.Stop();s.pulse.Stop();s.motor.Stop();
+                if(!s.silent){PlayerPrefs.SetInt(s.Key+".finished",1);PlayerPrefs.Save();}
             }
             if(s.hands)s.hands.SetActive(b.action==Act.Cover);
             if(b.action==Act.Cover && !s.hands)
@@ -135,14 +182,14 @@ namespace Northline
                     foreach(var skin in s.hands.GetComponentsInChildren<SkinnedMeshRenderer>())skin.updateWhenOffscreen=true;
                 }
             }
-            if(!r.Brief) Cue(b.sound);
+            if(!r.Brief)Cue(b.sound);
         }
         static Vector2 Destination(StoryRun r) => new Vector2(r.GuideX,r.GuideZ);
         void SetPausedAudio(bool pausedAudio)
         {
             var s=story;if(s.silent)return;
-            if(pausedAudio){s.pulse.Pause();s.score.Pause();s.fx.Pause();}
-            else {s.pulse.UnPause();s.score.UnPause();s.fx.UnPause();}
+            if(pausedAudio){s.pulse.Pause();s.score.Pause();s.fx.Pause();s.motor.Pause();}
+            else {s.pulse.UnPause();s.score.UnPause();s.fx.UnPause();s.motor.UnPause();}
         }
         void PauseStory()
         {
@@ -169,7 +216,7 @@ namespace Northline
             story.accessible=!story.accessible;
             if(story.run!=null)story.run.Assist=story.accessible;
         }
-        void UpdateStory(Vector2 move,Vector2 look,bool sprint,bool enter,bool space,bool escape,bool helpKey,bool retry)
+        void UpdateStory(Vector2 move,Vector2 look,bool sprint,bool enter,bool space,bool escape,bool helpKey,bool retry,int chapterKey)
         {
             var s=story;
             if(s.silent)return;
@@ -205,6 +252,7 @@ namespace Northline
             if(s.cover)
             {
                 if(escape)CloseStory();
+                else if(chapterKey==1 || chapterKey==2)SelectChapter(chapterKey==2);
                 else if(enter || space)PlayStory(s.selected);
                 else if(prev||next)s.selected=Mathf.Clamp(s.selected+(prev?-1:1),0,s.latest);
                 return;
@@ -218,7 +266,8 @@ namespace Northline
             }
             if(s.run.Now.action==Act.End)
             {
-                if(escape||enter)CloseStory();
+                if(escape)CloseStory();
+                else if(enter){if(!s.second)NextChapter();else ChapterMenu();}
                 else if(retry)PlayStory(0);
                 return;
             }
@@ -243,7 +292,7 @@ namespace Northline
             {
                 s.horizontal+=look.x;
                 s.vertical=Mathf.Clamp(s.vertical-look.y,-62,72);
-                if(b.action==Act.Cover) {s.horizontal=Mathf.Clamp(Mathf.DeltaAngle(0,s.horizontal),-22,18);s.vertical=Mathf.Clamp(s.vertical,-17,18);}
+                if(b.action==Act.Cover || b.action==Act.Defend) {s.horizontal=Mathf.Clamp(Mathf.DeltaAngle(0,s.horizontal),-22,18);s.vertical=Mathf.Clamp(s.vertical,-17,18);}
             }
             var dir=Quaternion.Euler(0,s.horizontal,0)*Vector3.ClampMagnitude(new Vector3(move.x,0,move.y),1);
             float x=r.X,z=r.Z;
@@ -264,7 +313,7 @@ namespace Northline
                 s.soundGap=r.Low?.55f:sprint?.27f:.39f;
                 if(!s.silent && s.clips["step"])s.fx.PlayOneShot(s.clips["step"],r.Low?.11f:.34f);
             }
-            if(!r.Brief && b.action==Act.Cover && fire && s.soundGap<=0)
+            if(!r.Brief && r.ReturningFire && fire && s.soundGap<=0)
             {
                 s.flash=.14f;s.soundGap=.345f;Cue(Sound.Shots,.67f);
             }
@@ -272,8 +321,9 @@ namespace Northline
             {
                 Cue(Sound.Boots,.48f);s.soundGap=3.12f;
             }
-            s.score.volume=b.room==Set.Van?.48f:b.room==Set.Lesson?.37f:.23f;
-            s.pulse.volume=b.room==Set.Lesson||b.room==Set.Van ? 0 : .19f+r.Alert*.48f+(b.room==Set.Yard?.2f:0);
+            if(s.second)DefenceMix(s,dt);
+            else s.score.volume=b.room==Set.Van?.48f:b.room==Set.Lesson?.37f:.23f;
+            if(!s.second)s.pulse.volume=b.room==Set.Lesson||b.room==Set.Van ? 0 : .19f+r.Alert*.48f+(b.room==Set.Yard?.2f:0);
             s.pulse.pitch=1+r.Alert*.52f;
             s.exertion=Mathf.MoveTowards(s.exertion,r.Low || b.action==Act.Aid?1:0,dt*4.45f);
             StoryCamera(dt);
@@ -282,6 +332,11 @@ namespace Northline
         {
             var s=story;var r=s.run;var b=r.Now;
             if(s.stage==null)return;
+            if(r.Second)
+            {
+                s.stage.DirectDefence(view,r,s.horizontal,s.vertical,s.clock,s.step,s.exertion,s.flash,r.Brief?0:dt);
+                return;
+            }
             float t=r.Time;
             bool outside=b.room==Set.Yard, hit=b.sound==Sound.Blast;
             float bob=Mathf.Sin(s.step*4.73f);

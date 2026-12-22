@@ -13,6 +13,12 @@
 
 `windows` 模式会在进入第一章前打开人物档案，轮流加载八个角色，切换站立、行走、跑步和镜头距离，检查共享材质、校服例外、刘浩翔眼镜的父节点及返回章节后的相机状态。日志中查找 `Northline gallery OK` 和 `Northline story player OK`。可在 Player-logs 压缩包中查看 `player/nlbench_cast_Story*.png` 与 `player/nlbench_stride_Story*.png`。
 
+### 第二章检查
+
+`StoryChecks.Verify` 从四个小节分别检查三种时间步长，覆盖说明页、手动和自动翻页、限时重试、辅助、撤退路径、掩护姿态及楼门通行。日志中的 `Northline story OK` 包含两章共 11 节的检查。
+
+Windows 启动自检在第一章结束后运行 `DefencePlayerCheck`，检查独立选章、暂停回顾、脚本资源、分段掩护、折返救援、五人进楼和退回章节页。搜索 `Northline defence player OK`。在 Player-logs 的 player 目录按文件名排列 `nlbench_defence_*.png` 即可按剧情顺序查看各节画面。Windows 使用软件渲染，不能用来判断玩家显卡的实际帧率。
+
 ## 许可证与额度
 
 在仓库 **Settings → Secrets and variables → Actions → New repository secret** 中配置。不要通过聊天或源码传递凭据。此工作流固定使用 GameCI Unity Builder 6.0.1 和 CLI v0.1.83，采用其 [账户激活流程](https://github.com/game-ci/cli/blob/v0.1.83/dist/platforms/ubuntu/steps/activate.sh)。使用符合 Unity 条款且有可用席位的账户。

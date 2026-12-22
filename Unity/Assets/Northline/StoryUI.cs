@@ -1,6 +1,7 @@
 using UnityEngine;
 using static Northline.FieldUI;
 using Act=Northline.StoryRun.Action;
+using Shot=Northline.StoryRun.Shot;
 using Set=Northline.StoryRun.Set;
 using Sound=Northline.StoryRun.Sound;
 
@@ -11,6 +12,21 @@ namespace Northline
         static readonly Color Night=new Color(.022f,.035f,.051f), Ice=new Color(.58f,.83f,.91f);
         static string Instruction(StoryRun r)
         {
+            if(r.Second)
+            {
+                switch(r.Now.shot)
+                {
+                    case Shot.Salvo:
+                        if(r.Brief)return "按住左键掩护，看到提示时用 C 切换蹲姿。";
+                        if(r.WantsLow)return r.Low?"保持低姿，等这一阵过去":"按 C 蹲下，避开冲击！";
+                        return r.Low?"按 C 站起，再按住左键":"按住鼠标左键    /    掩护同伴";
+                    case Shot.Grapple:return "按住 E 撑住，不要松手。";
+                    case Shot.Rise:return "按住 E 撑起身体。";
+                    case Shot.Entrance:return "用 WASD 扶着他进门，走到楼道里。";
+                    case Shot.Withdraw:return "沿标记退回沙袋后方，从缺口穿过。";
+                    case Shot.TurnBack:return "按住 Shift，跟着曲以达回去救人！";
+                }
+            }
             switch(r.Now.action)
             {
                 case Act.Hide:return "按 C 蹲下，保持 10 秒。脚步停下前别站起来。";
@@ -31,7 +47,7 @@ namespace Northline
         {
             var s=story;
             for(int i=s.log+step;i>=0 && i<=s.run.Index;i+=step)
-                if(StoryRun.Book[i].line.Length>0){s.log=i;break;}
+                if(s.run.Script[i].line.Length>0){s.log=i;break;}
         }
         // Four stills on one atlas. Sample a little inside each frame to avoid seams.
         void StoryStill(int tile,float w,float h)
@@ -45,48 +61,63 @@ namespace Northline
         void StoryMenu(float w,float h)
         {
             var s=story;
-            StoryStill(s.selected<1?0:s.selected<5?1:s.selected==5?2:3,w,h);
-            Gradient(new Rect(0,0,w*.88f,h),Night);
-            Gradient(new Rect(0,0,795,h),new Color(.01f,.022f,.04f,.91f));
-            float x=70,y=h*.5f-293;
-            RectAt(x,y,62,4,Amber);
-            TextAt(x,y+15,16,Amber,"战 犬     /     单 人 剧 情                                     01");
-            TextAt(x-4,y+54,55,Color.white,"破碎的午后");
-            TextAt(x,y+145,18,Color.white,"哈尔滨，秋末。你只是一个还没下课的学生。");
-            TextAt(x,y+179,17,Pale,"和刘浩翔一起活下来，去二号院找撤离点。");
-            TextAt(x,y+230,15,Ice,"第 "+(s.selected+1)+" 节    /    "+StoryRun.Titles[s.selected]);
-            for(int i=0;i<StoryRun.Titles.Length;i++)
+            if(s.second && s.defenceArt)GUI.DrawTexture(new Rect(0,0,w,h),s.defenceArt,ScaleMode.ScaleAndCrop);
+            else StoryStill(s.selected<1?0:s.selected<5?1:s.selected==5?2:3,w,h);
+            Gradient(new Rect(0,0,w*.92f,h),Night);
+            Gradient(new Rect(0,0,790,h),new Color(.01f,.022f,.04f,.96f));
+            float x=Mathf.Max(56,w*.055f),y=h*.5f-314;
+            RectAt(x,y,53,4,Amber);
+            TextAt(x,y+11,15,Amber,"战 犬     /     单 人 剧 情");
+            for(int j=0;j<2;j++)
             {
-                float a=x+i*62;
-                bool open=i<=s.latest;
-                RectAt(a,y+272,55,38,i==s.selected?Amber:Night);
-                TextAt(a,y+276,15,i==s.selected?Navy:open?Color.white:Rule,"0"+(i+1),55,TextAnchor.MiddleCenter);
-                if(open && GUI.Button(new Rect(a,y+272,55,38),GUIContent.none,GUIStyle.none))s.selected=i;
+                bool current=s.second==(j==1);
+                float a=x+219*j;
+                var rect=new Rect(a,y+55,209,44);
+                bool hover=rect.Contains(Event.current.mousePosition);
+                Panel(rect,current?new Color(.19f,.26f,.30f,.91f):hover?Navy:Night);
+                if(current)RectAt(a,y+96,209,3,Amber);
+                TextAt(a+14,y+62,16,current?Amber:Pale,j==0?"1    破碎的午后":"2    血肉防线");
+                if(GUI.Button(rect,GUIContent.none,GUIStyle.none) && !current){SelectChapter(j==1);return;}
             }
-            if(MenuAction(x,y+331,427,56,s.selected==0?"从头开始":s.selected==s.saved?"继续剧情":"重玩本节","Enter",true))
+            TextAt(x-2,y+111,49,Color.white,s.Title);
+            TextAt(x,y+190,18,Color.white,s.second?"同一个下午，另一支六人巡逻队。":"哈尔滨，秋末。数学课还没上完。");
+            TextAt(x,y+221,17,Pale,s.second?"跟着曲以达和才盛杰走到后门，回四号院接应同伴。":"和刘浩翔一起活下来，去二号院找撤离点。");
+            TextAt(x,y+266,16,Ice,"第 "+(s.selected+1)+" 节    /    "+s.Sections[s.selected]);
+            TextAt(x+280,y+266,14,s.finished?Amber:Pale,s.finished?"本章已完成":"<   选节   >",148,TextAnchor.MiddleRight);
+            float cell=(428+6f)/s.Sections.Length;
+            for(int i=0;i<s.Sections.Length;i++)
+            {
+                float a=x+i*cell;
+                bool open=i<=s.latest;
+                RectAt(a,y+307,cell-6,38,i==s.selected?Amber:Night);
+                TextAt(a,y+311,15,i==s.selected?Navy:open?Color.white:Rule,"0"+(i+1),cell-6,TextAnchor.MiddleCenter);
+                if(open && GUI.Button(new Rect(a,y+307,cell-6,38),GUIContent.none,GUIStyle.none))s.selected=i;
+            }
+            if(MenuAction(x,y+365,428,54,s.selected==0?"从头开始":s.selected==s.saved && !s.finished?"继续剧情":"重玩本节","Enter",true))
             {PlayStory(s.selected);return;}
-            if(MenuAction(x,y+398,207,44,s.automatic?"自动翻页":"手动翻页","T"))s.automatic=!s.automatic;
-            if(MenuAction(x+217,y+398,210,44,s.accessible?"辅助开":"辅助关","H"))ToggleAssist();
-            if(MenuAction(x,y+453,207,44,"人物档案","Tab")){OpenGallery();return;}
-            if(MenuAction(x+217,y+453,210,44,"返回首页","Esc")){CloseStory();return;}
-            TextAt(x,y+512,14,Pale,s.accessible?"辅助已开启，潜行暴露和限时段落不会失败。":"按节自动存档。按 Esc 暂停，回看对白或重试。");
-            TextAt(x,y+547,14,Amber,"虚构反战故事，包含突发声响、闪光及同伴离世情节。");
+            if(MenuAction(x,y+431,207,44,s.automatic?"自动翻页":"手动翻页","T"))s.automatic=!s.automatic;
+            if(MenuAction(x+218,y+431,210,44,s.accessible?"辅助开":"辅助关","H"))ToggleAssist();
+            if(MenuAction(x,y+486,207,44,"人物档案","Tab")){OpenGallery();return;}
+            if(MenuAction(x+218,y+486,210,44,"返回首页","Esc")){CloseStory();return;}
+            TextAt(x,y+550,14,Pale,s.accessible?"辅助已开启，暴露和限时段落不会失败。":"每章独立存档。按 Esc 暂停，可回看对白、选章或重试。");
+            TextAt(x,y+584,14,Amber,"虚构反战故事，包含突发声响、闪光及同伴离世情节。");
         }
         void PausedStory(float w,float h)
         {
             var s=story;float x=(w-800)/2,y=(h-466)/2;
             RectAt(0,0,w,h,new Color(.012f,.021f,.027f,.74f));
             RectAt(x,y,800,466,Night);RectAt(x,y,98,4,Amber);
-            TextAt(x+36,y+25,26,Color.white,"暂停    /    "+StoryRun.Titles[s.run.Now.part]);
-            TextAt(x+36,y+83,15,Amber,"对白回顾    ·    "+StoryRun.Book[s.log].speaker);
-            StoryText(x+36,y+120,728,StoryRun.Book[s.log].line,20);
+            TextAt(x+36,y+25,26,Color.white,"暂停    /    "+s.run.Sections[s.run.Now.part]);
+            TextAt(x+36,y+83,15,Amber,"对白回顾    ·    "+s.run.Script[s.log].speaker);
+            StoryText(x+36,y+120,728,s.run.Script[s.log].line,20);
             if(MenuAction(x+36,y+196,185,43,"上一句","<"))History(-1);
             if(MenuAction(x+231,y+196,185,43,"下一句",">"))History(1);
             if(MenuAction(x+36,y+258,350,48,"继续剧情","Esc",true)){ResumeStory();return;}
             if(MenuAction(x+396,y+258,368,48,"从本节开始","R")){PlayStory(s.run.Now.part);return;}
             if(MenuAction(x+36,y+318,350,44,s.automatic?"自动翻页":"手动翻页","T"))s.automatic=!s.automatic;
             if(MenuAction(x+396,y+318,368,44,s.accessible?"辅助开":"辅助关","H"))ToggleAssist();
-            if(MenuAction(x+36,y+375,728,48,"返回首页    ·    已保存到本节开头",""))CloseStory();
+            if(MenuAction(x+36,y+375,350,48,"选择章节","")){ChapterMenu();return;}
+            if(MenuAction(x+396,y+375,368,48,"返回首页    ·    已保存到本节开头",""))CloseStory();
         }
         void StoryText(float x,float y,float width,string text,int size)
         {
@@ -105,7 +136,7 @@ namespace Northline
         void Objective(float w,float h,StoryRun r)
         {
             float x=w/2,y=h/2;
-            bool fixedTask=r.Now.action==Act.Hide || r.Now.action==Act.Cover || r.Now.action==Act.Brace;
+            bool fixedTask=r.Fixed;
             if(!fixedTask && !r.Near && story.stage!=null)
             {
                 var dest=Destination(r);
@@ -135,17 +166,48 @@ namespace Northline
             RectAt(x-310,h-108,620,60,Navy);
             TextAt(x-305,h-94,18,Color.white,action,610,TextAnchor.MiddleCenter);
             if(r.Now.duration>0)RectAt(x-310,h-52,620*Mathf.Clamp01(r.Progress/r.Now.duration),4,Amber);
+            if(r.Now.action==Act.Defend)
+            {
+                for(int i=0;i<3;i++)
+                {
+                    float step=i==0?0:i==1?2.4f:3.9f;
+                    float end=i==0?2.4f:i==1?3.9f:6;
+                    float start=x-190+i*128;
+                    bool active=r.Progress>=step && r.Progress<end;
+                    RectAt(start,h-207,124,34,active?Amber:Navy);
+                    TextAt(start,h-205,15,active?Night:r.Progress>=end?Ice:Pale,
+                        i==0?"掩护":i==1?"蹲下":"继续掩护",124,TextAnchor.MiddleCenter);
+                }
+            }
             if(r.Now.action!=Act.Farewell)
             {
                 RectAt(x-2,y-2,4,4,Color.white);
-                RectAt(32,h-98,115,38,Navy);TextAt(42,h-94,15,Ice,r.Low?"蹲姿   C":"站立   C",100);
+                if(r.Now.action!=Act.Escort && r.Now.action!=Act.Resist && r.Now.action!=Act.Free)
+                {
+                    RectAt(32,h-98,115,38,Navy);TextAt(42,h-94,15,Ice,r.Low?"蹲姿   C":"站立   C",100);
+                }
                 if(r.Alert>.02f)
                 {
                     RectAt(x-160,h-168,320,46,Night);
-                    TextAt(x-160,h-161,16,Amber,"危险    /    "+(r.Now.action==Act.Cross||r.Now.action==Act.Hide?"按 C 蹲下":"尽快完成目标"),320,TextAnchor.MiddleCenter);
+                    TextAt(x-160,h-161,16,Amber,"危险    /    "+(r.Now.action==Act.Cross||r.Now.action==Act.Hide||r.Now.action==Act.Brace||r.WantsLow?"按 C 蹲下":r.Now.action==Act.Resist?"按住 E":"尽快完成目标"),320,TextAnchor.MiddleCenter);
                     RectAt(x-160,h-126,320*r.Alert,4,new Color(1,.28f,.13f));
                 }
             }
+        }
+        void DefenceOverlay(StoryRun r,float w,float h)
+        {
+            var shot=r.Now.shot;
+            if(shot==Shot.Ring || shot==Shot.Rise)
+            {
+                float opacity=shot==Shot.Ring?.78f-.55f*Mathf.Clamp01(r.Time/3):.22f*(1-r.Progress/r.Now.duration);
+                RectAt(0,0,w,h,new Color(.54f,.52f,.44f,opacity));
+            }
+            float shade=shot==Shot.Grapple?.59f:shot==Shot.Entrance?.32f:.16f;
+            var tone=new Color(.015f,.022f,.027f,shade);
+            Gradient(new Rect(0,0,.19f*w,h),tone);
+            Gradient(new Rect(.81f*w,0,.19f*w,h),tone,true);
+            if(shot==Shot.Watch && r.Time>4.5f)
+                RectAt(0,0,w,h,new Color(Night.r,Night.g,Night.b,Mathf.SmoothStep(0,1,(r.Time-4.5f)*.42f)));
         }
         void StoryGui(float w,float h)
         {
@@ -159,16 +221,20 @@ namespace Northline
             {
                 RectAt(0,0,w,h,Night);
                 float cx=w/2,cy=h/2;
-                TextAt(cx-300,cy-116,16,Amber,"第 一 章    /    完",600,TextAnchor.MiddleCenter);
-                TextAt(cx-300,cy-68,40,Color.white,"破碎的午后",600,TextAnchor.MiddleCenter);
-                if(MenuAction(cx-209,cy+50,199,51,"重玩本章","R"))PlayStory(0);
-                else if(MenuAction(cx,cy+50,209,51,"返回首页","Enter",true))CloseStory();
+                TextAt(cx-300,cy-150,16,Amber,s.second?"第 二 章    /    完":"第 一 章    /    完",600,TextAnchor.MiddleCenter);
+                TextAt(cx-300,cy-110,40,Color.white,s.Title,600,TextAnchor.MiddleCenter);
+                if(!s.second)TextAt(cx-360,cy-39,17,Pale,"同一个下午，在四号院的另一边……",720,TextAnchor.MiddleCenter);
+                if(MenuAction(cx-216,cy+26,432,53,s.second?"回到章节选择":"下一章    /    血肉防线","Enter",true))
+                {if(s.second)ChapterMenu();else NextChapter();return;}
+                if(MenuAction(cx-216,cy+91,210,46,"重玩本章","R"))PlayStory(0);
+                else if(MenuAction(cx+6,cy+91,210,46,"返回首页","Esc"))CloseStory();
                 return;
             }
             if(s.paused){PausedStory(w,h);return;}
+            if(r.Second)DefenceOverlay(r,w,h);
             if(b.sound==Sound.Blast && r.Time<1.7f)
             {
-                RectAt(0,0,w,h,new Color(.98f,.92f,.78f,Mathf.Clamp01(1-r.Time*.94f)));
+                RectAt(0,0,w,h,new Color(.98f,.92f,.78f,Mathf.Clamp01((s.second?.72f:1)-r.Time*.94f)));
                 RectAt(0,0,w,h,new Color(.023f,.031f,.04f,.72f*Mathf.Sin(Mathf.PI*r.Time/1.7f)));
             }
             if(s.flash>0)RectAt(0,0,w,h,new Color(1,.63f,.25f,s.flash*.52f));
@@ -177,8 +243,8 @@ namespace Northline
             if(r.Failed)
             {
                 RectAt(0,0,w,h,new Color(.015f,.028f,.053f,.92f));
-                TextAt(w/2-320,h/2-50,30,Color.white,r.Now.action==Act.Brace?"没能及时伏低":"被发现了",640,TextAnchor.MiddleCenter);
-                TextAt(w/2-320,h/2+10,17,Amber,"正在回到本场景开头     /     H 开启无失败辅助",640,TextAnchor.MiddleCenter);
+                TextAt(w/2-320,h/2-50,30,Color.white,r.Now.action==Act.Brace?"没能及时伏低":r.Now.action==Act.Defend?"防线没能守住":r.Now.action==Act.Resist?"没能撑住":"被发现了",640,TextAnchor.MiddleCenter);
+                TextAt(w/2-320,h/2+10,17,Amber,r.Second?"正在回到这段行动前    /    H 开启无失败辅助":"正在回到本场景开头     /     H 开启无失败辅助",640,TextAnchor.MiddleCenter);
                 return;
             }
             bool reading=r.Brief||b.Scene;
@@ -186,7 +252,7 @@ namespace Northline
             float y=reading?69:34;
             Gradient(new Rect(0,y-12,625,reading?57:100),Navy);
             RectAt(37,y,3,reading?29:65,Amber);
-            TextAt(55,y,16,Amber,"01   /   0"+(b.part+1)+"      "+StoryRun.Titles[b.part]+"    ·    "+StoryRun.Places[(int)b.room]);
+            TextAt(55,y,16,Amber,s.Number+"   /   0"+(b.part+1)+"      "+r.Sections[b.part]+"    ·    "+r.Place);
             if(!reading)TextAt(55,y+31,21,Color.white,b.goal);
             if(!reading)
             {

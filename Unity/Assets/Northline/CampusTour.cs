@@ -309,7 +309,7 @@ namespace Northline
             if (fullscreen) Screen.fullScreen = !Screen.fullScreen;
             if(story!=null)
             {
-                UpdateStory(move,look,sprint,enter,jump,escape,hostKey,roleKey);
+                UpdateStory(move,look,sprint,enter,jump,escape,hostKey,roleKey,requested);
                 return;
             }
             if (help) showInfo = !showInfo;

@@ -87,6 +87,12 @@ namespace Northline
             }
         }
 
+        public void Weather(float ash,float fire,float flash)
+        {
+            var response=new Vector4(ash,fire,flash,0);
+            foreach(var m in fabrics.Values)m.SetVector("_Weather",response);
+        }
+
         public void Dispose()
         {
             foreach(var material in fabrics.Values)Object.Destroy(material);
