@@ -54,7 +54,6 @@ namespace Northline
         readonly RunnerMotion[] motion;
         readonly float[] poseAge;
         readonly Plane[] cameraPlanes=new Plane[6];
-        readonly List<Mesh> props=new List<Mesh>();
         readonly bool[] atRest=new bool[5];
         bool updateAll;
         float projectedScale;
@@ -131,55 +130,6 @@ namespace Northline
             }
             return obj;
         }
-        static Transform CopyNode(Transform src,Dictionary<Transform,Transform> nodes)
-        {
-            if(nodes.TryGetValue(src,out var copy))return copy;
-            var owner=CopyNode(src.parent,nodes);
-            copy=new GameObject(src.name).transform;
-            copy.SetParent(owner,false);
-            copy.localPosition=src.localPosition;
-            copy.localRotation=src.localRotation;
-            copy.localScale=src.localScale;
-            nodes.Add(src,copy);
-            return copy;
-        }
-
-        // All third-person equipment uses one fixed pose. Bake that pose once per match,
-        // keeping the source transforms (including importer scale corrections), not 11 skeletons.
-        GameObject StaticProp(Transform parent)
-        {
-            var source=Model("HK416",parent);
-            rifle.SampleAnimation(source,2.04f);
-            var prop=new GameObject("Shared equipment");
-            prop.transform.SetParent(parent,false);
-            var nodes=new Dictionary<Transform,Transform>{{source.transform,prop.transform}};
-            foreach(var r in source.GetComponentsInChildren<Renderer>())
-            {
-                if(!r.enabled || r.name=="Object_51" || r.sharedMaterial.name=="TEXTURA")continue;
-                var dst=CopyNode(r.transform,nodes).gameObject;
-                Mesh mesh;
-                if(r is SkinnedMeshRenderer skin)
-                {
-                    mesh=new Mesh{name="Shared "+r.name,indexFormat=skin.sharedMesh.indexFormat};
-                    skin.BakeMesh(mesh,false);
-                    mesh.RecalculateBounds();
-                    mesh.UploadMeshData(true);
-                    props.Add(mesh);
-                }
-                else mesh=r.GetComponent<MeshFilter>().sharedMesh;
-                dst.AddComponent<MeshFilter>().sharedMesh=mesh;
-                var display=dst.AddComponent<MeshRenderer>();
-                display.sharedMaterials=r.sharedMaterials;
-                display.shadowCastingMode=r.shadowCastingMode;
-                display.receiveShadows=r.receiveShadows;
-            }
-            prop.transform.localRotation=source.transform.localRotation;
-            prop.transform.localPosition=source.transform.localPosition;
-            prop.transform.localScale=Vector3.one*.411f;
-            source.SetActive(false);Object.Destroy(source);
-            return prop;
-        }
-
         sealed class Arm
         {
             Transform shoulder,elbow,wrist;
@@ -342,7 +292,6 @@ namespace Northline
             foreach(var clip in Resources.LoadAll<AnimationClip>(student?"Soldier":suit)) clips[clip.name]=clip;
             foreach(var clip in clips.Values) { fallback=clip; break; }
             if(armed) rifle=Resources.LoadAll<AnimationClip>("HK416")[0];
-            GameObject template=null;
             foreach(var p in state.players)
             {
                 int i=p.slot;if(i==slot) continue;
@@ -356,8 +305,11 @@ namespace Northline
                 motion[i]=new RunnerMotion(model,i,Clip("Rest"),Clip("Walk"),Clip("Run"),air);
                 if(state.Sport) continue;
                 left[i]=new Arm(model,"L");right[i]=new Arm(model,"R");
-                if(!template)held[i]=template=StaticProp(t);
-                else held[i]=Object.Instantiate(template,t,false);
+                var gun=held[i]=Model("HK416",t);
+                gun.transform.localScale=Vector3.one*.411f;
+                rifle.SampleAnimation(gun,2.04f);
+                foreach(var r in gun.GetComponentsInChildren<Renderer>())
+                    if(r.name=="Object_51" || r.sharedMaterial.name=="TEXTURA") r.enabled=false;
             }
         }
         void Body(int i,Member p,float dt,float lerp)
@@ -700,7 +652,6 @@ namespace Northline
         }
         public void Dispose()
         {
-            foreach(var mesh in props)Object.Destroy(mesh);
             if(frag) Object.Destroy(frag);
             foreach(var rig in view) if(rig) Object.Destroy(rig);
             root.SetActive(false);Object.Destroy(root);
