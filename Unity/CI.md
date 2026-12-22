@@ -9,6 +9,10 @@
 | `windows` | 通过以上检查后，在同次编辑器运行中生成并上传 64 位 Windows 包，再由 Windows 虚拟机通过 Direct3D 11 WARP 软件渲染启动两次 | 检查启动、对局、截图、退出码和异常。运行记录的 Artifacts 提供 Windows 包和日志，保留 1 天 |
 | `retest` | 在 `prior_run` 填入本仓库 main 分支上一次手动 windows 运行的数字 ID，例如链接中 `/runs/` 后的数字。运行 check，跳过编辑器，复测尚未过期的 Windows 包 | 运行摘要会列出被测包的提交。复测只验证该版本。修改游戏源码后应重新运行 windows |
 
+### 剧情角色检查
+
+`windows` 模式会在进入第一章前打开人物档案，轮流加载八个角色，切换站立、行走、跑步和镜头距离，检查共享材质、校服例外、刘浩翔眼镜的父节点及返回章节后的相机状态。日志中查找 `Northline gallery OK` 和 `Northline story player OK`。可在 Player-logs 压缩包中查看 `player/nlbench_cast_Story*.png` 与 `player/nlbench_stride_Story*.png`。
+
 ## 许可证与额度
 
 在仓库 **Settings → Secrets and variables → Actions → New repository secret** 中配置。不要通过聊天或源码传递凭据。此工作流固定使用 GameCI Unity Builder 6.0.1 和 CLI v0.1.83，采用其 [账户激活流程](https://github.com/game-ci/cli/blob/v0.1.83/dist/platforms/ubuntu/steps/activate.sh)。使用符合 Unity 条款且有可用席位的账户。

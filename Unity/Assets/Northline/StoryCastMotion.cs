@@ -7,7 +7,7 @@ namespace Northline
 {
     internal sealed partial class StoryStage
     {
-        const int CastSkin=0xfedac9;
+        readonly StoryWardrobe wardrobe=new StoryWardrobe();
         sealed class Performer
         {
             public GameObject model;
@@ -21,57 +21,23 @@ namespace Northline
             }
         }
         Performer yue,huang,ming;
-        void Garment(Transform bone,float x,float y,float z,float w,float d,float h,int color,float tilt=0)
+        Performer Cast(int index)
         {
-            var t=Box(x,y,z,w,d,h,color);
-            t.SetParent(bone,false);t.localRotation=Quaternion.Euler(-7,tilt,0);
-        }
-        Performer Cast(string name,float size)
-        {
-            var model=Model(name,0,0,0);
+            var role=StoryRoster.Roles[index];
+            var model=Model(role.resource,0,0,0);
             if(!model)return null;
-            model.transform.localScale=Vector3.one*size;
+            model.transform.localScale=Vector3.one*role.scale;
             var bones=new Dictionary<string,Transform>();
             foreach(var node in model.GetComponentsInChildren<Transform>(true))bones[node.name]=node;
             var a=new Performer{model=model,body=model.transform,head=bones["Head"],chest=bones["Chest"],
                 upper=bones["ArmR"],elbow=bones["ForearmR"],hand=bones["HandR"],legs=new GroundedPose(model,rest)};
-            foreach(var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            {
-                var mats=skin.sharedMaterials;
-                for(int i=0;i<mats.Length;i++)
-                    if(mats[i] && mats[i].name=="CrewSkin")mats[i]=Paint(CastSkin,false);
-                skin.sharedMaterials=mats;
-            }
-            // Local +Z runs up the spine. Webbing and buckles follow the chest through bends.
-            bool leader=name=="StoryYue";
-            for(int i=-1;i<=1;i+=2)
-            {
-                Garment(a.chest,.136f*i,-.112f,.067f,.051f,.039f,.342f,leader?Ink:0x453f32,i*7);
-                Garment(a.chest,.132f*i,-.141f,.066f,.058f,.016f,.052f,Metal,i*7);
-                Garment(a.chest,.132f*i,-.152f,.066f,.04f,.009f,.03f,Ink,i*7);
-            }
-            if(leader)
-            {
-                Garment(a.head,-.093f,-.018f,.118f,.017f,.04f,.038f,Ink);
-                Garment(a.head,-.085f,-.064f,.1f,.006f,.094f,.006f,Ink);
-            }
-            else
-            {
-                Garment(a.chest,0,.154f,.025f,.338f,.137f,.364f,0x383d35);
-                Garment(a.chest,0,.238f,.01f,.284f,.055f,.22f,0x4e5340);
-                if(name=="StoryHuang")
-                {
-                    Garment(a.chest,.09f,-.169f,-.018f,.146f,.049f,.123f,0x742f25);
-                    Garment(a.chest,.09f,-.197f,-.018f,.022f,.006f,.082f,Chalk);
-                    Garment(a.chest,.09f,-.196f,-.018f,.082f,.006f,.022f,Chalk);
-                }
-            }
+            wardrobe.Fit(model);
             model.SetActive(false);return a;
         }
         void BuildPerformers(Set s)
         {
-            if(s==Set.Classroom)yue=Cast("StoryYue",.916f);
-            if(s==Set.Yard){ming=Cast("StoryMing",.986f);huang=Cast("StoryHuang",.963f);}
+            if(s==Set.Classroom)yue=Cast(0);
+            if(s==Set.Yard){ming=Cast(2);huang=Cast(1);}
         }
         void Perform(Performer a,Vector3 where,float yaw,float low,float time,float dt)
         {

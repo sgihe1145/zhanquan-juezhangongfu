@@ -21,6 +21,66 @@ namespace Northline
             inspectingPose=false;
             tr.SetPositionAndRotation(pos,rot);view.fieldOfView=lens;
         }
+        IEnumerator CheckGallery(string prefix)
+        {
+            var pos=view.transform.position;var rot=view.transform.rotation;
+            int mask=view.cullingMask;float far=view.farClipPlane,lens=view.fieldOfView;
+            var clear=view.clearFlags;
+            foreach(string map in new[]{"StoryCast","StoryUniform","StoryFaces","StoryStrands"})
+                if(!Resources.Load<Texture2D>(map))throw new System.InvalidOperationException("Missing "+map);
+            var shader=Resources.Load<Shader>("StoryCharacter");
+            if(!shader || !shader.isSupported)throw new System.InvalidOperationException("Story shader unavailable");
+            OpenGallery();
+            var gallery=story.gallery;
+            for(int i=0;i<StoryRoster.Roles.Length;i++)
+            {
+                var role=StoryRoster.Roles[i];
+                gallery.Select(i);
+                gallery.Tick(.19f,i%2==0?0:21);
+                bool uniform=false,face=false,hair=false,frames=false;
+                foreach(var t in gallery.Model.GetComponentsInChildren<Transform>(true))
+                    if(t.name=="Spectacles" && t.parent && t.parent.name=="Head")frames=true;
+                foreach(var skin in gallery.Model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    foreach(var m in skin.sharedMaterials)
+                    {
+                        if(!m || !m.shader || m.shader.name=="Hidden/InternalErrorShader")
+                            throw new System.InvalidOperationException("Invalid material on "+role.resource);
+                        if(m.shader!=shader || !m.mainTexture)continue;
+                        uniform|=m.name=="CampusUniform";
+                        face|=m.name=="StoryFace" || m.name=="CrewSkin" || m.name=="LiuSkin";
+                        hair|=m.name=="NightHair" || m.name=="SilverHair";
+                    }
+                if(!hair || !face || uniform!=(role.resource!="StoryYue") ||
+                    frames!=(role.resource=="StoryLiu") || StoryRoster.Speaker(role.name)!=i)
+                    throw new System.InvalidOperationException("Costume mismatch on "+role.resource+
+                        " jacket="+uniform+" face="+face+" hair="+hair+" loose frames="+frames);
+                if(!Application.isBatchMode)
+                {
+                    yield return null;
+                    ScreenCapture.CaptureScreenshot(prefix+"cast_"+role.resource+".png");
+                    yield return null;
+                }
+                for(int pose=0;pose<3;pose++)
+                {
+                    gallery.NextMotion();
+                    gallery.Tick(.23f,pose==0?52:25);
+                    if(!Application.isBatchMode && ((i==5 && pose==0)||(i==7 && pose==1)))
+                    {
+                        yield return null;
+                        ScreenCapture.CaptureScreenshot(prefix+"stride_"+role.resource+".png");
+                        yield return null;
+                    }
+                }
+                gallery.Zoom();
+            }
+            CloseGallery();
+            if(view.cullingMask!=mask || view.clearFlags!=clear || !Mathf.Approximately(view.farClipPlane,far)
+                || !Mathf.Approximately(view.fieldOfView,lens) || view.transform.position!=pos ||
+                Quaternion.Angle(view.transform.rotation,rot)>.1f || !story.cover || story.run!=null)
+                throw new System.InvalidOperationException("Story cover state was not restored");
+            Debug.Log("Northline gallery OK: "+StoryRoster.Roles.Length+" characters, 3 motions, camera restored");
+        }
+
         // Only called by -northline-verify. Pump real runtime input paths without touching player saves.
         IEnumerator StoryPlayerCheck(string prefix)
         {
@@ -28,8 +88,7 @@ namespace Northline
             if(!story.art || !story.cast || !Resources.Load<Texture2D>("StorySigns") || !Resources.Load<GameObject>("Palm") || !Resources.Load<Shader>("StorySurface") || !Resources.Load<GameObject>("Desk")
                 || !story.pulse.clip || story.clips.ContainsValue(null))
                 throw new System.InvalidOperationException("Missing story assets");
-            foreach(string role in new[]{"StoryLiu","StoryYue","StoryHuang","StoryMing"})
-                if(!Resources.Load<GameObject>(role))throw new System.InvalidOperationException("Missing "+role);
+            yield return CheckGallery(prefix);
             PlayStory(0);
             bool recording=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-northline-story-reel")>=0;
             int images=0,stride=0,follow=0,hand=0,hide=0,lab=0,carry=0;

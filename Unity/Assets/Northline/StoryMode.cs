@@ -16,6 +16,7 @@ namespace Northline
         {
             public StoryRun run;
             public StoryStage stage;
+            public StoryGallery gallery;
             public bool cover=true, paused, automatic, accessible, silent, finished;
             public int selected, latest, log, saved;
             public float horizontal,vertical,clock,step,exertion,flash,soundGap,fade,failClock;
@@ -34,7 +35,7 @@ namespace Northline
         {
             if(story!=null || match!=null || !home || room!=null)return;
             var s=story=new Playback { silent=testing, far=view.farClipPlane,art=Resources.Load<Texture2D>("StoryFrames") };
-            s.cast=Resources.Load<Texture2D>("StoryCast");
+            s.cast=Resources.Load<Texture2D>("StoryPortraits");
             s.clear=view.clearFlags;s.mask=view.cullingMask;
             StoryBackdrop(true);
             s.saved=testing?0:Mathf.Clamp(PlayerPrefs.GetInt(StoryKey,0),0,StoryRun.Titles.Length-1);
@@ -62,6 +63,7 @@ namespace Northline
         void PlayStory(int part)
         {
             var s=story;
+            CloseGallery();
             s.run=new StoryRun(part){Assist=s.accessible};
             s.cover=s.paused=false;s.log=0;
             s.fx.Stop();SetPausedAudio(false);Lock(true);
@@ -155,6 +157,7 @@ namespace Northline
         void CloseStory(bool showMenu=true)
         {
             var s=story;if(s==null)return;
+            CloseGallery();
             s.stage?.Dispose();
             s.audio.SetActive(false);Destroy(s.audio);
             StoryBackdrop(false);
@@ -176,14 +179,27 @@ namespace Northline
             bool use=k.eKey.isPressed;
             bool fire=Mouse.current!=null && Mouse.current.leftButton.isPressed;
             bool click=Mouse.current!=null && Mouse.current.leftButton.wasPressedThisFrame;
+            bool roster=k.tabKey.wasPressedThisFrame, motion=k.rKey.wasPressedThisFrame;
             bool autoKey=k.tKey.wasPressedThisFrame;
             bool prev=k.leftArrowKey.wasPressedThisFrame,next=k.rightArrowKey.wasPressedThisFrame;
 #else
             bool low=Input.GetKeyDown(KeyCode.C)||Input.GetKeyDown(KeyCode.LeftControl);
             bool use=Input.GetKey(KeyCode.E),fire=Input.GetMouseButton(0),click=Input.GetMouseButtonDown(0);
+            bool roster=Input.GetKeyDown(KeyCode.Tab), motion=Input.GetKeyDown(KeyCode.R);
             bool autoKey=Input.GetKeyDown(KeyCode.T);
             bool prev=Input.GetKeyDown(KeyCode.LeftArrow),next=Input.GetKeyDown(KeyCode.RightArrow);
 #endif
+            if(s.gallery!=null)
+            {
+                if(escape||roster){CloseGallery();return;}
+                if(prev||next)s.gallery.Select(s.gallery.Index+(prev?-1:1));
+                if(space)s.gallery.Zoom();
+                if(motion)s.gallery.NextMotion();
+                float delta=Time.unscaledDeltaTime;
+                s.gallery.Tick(delta,move.x*107*delta-(fire?look.x*2:0));
+                return;
+            }
+            if(s.cover && roster){OpenGallery();return;}
             if(helpKey)ToggleAssist();
             if(autoKey)s.automatic=!s.automatic;
             if(s.cover)

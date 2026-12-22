@@ -324,13 +324,12 @@ namespace Northline
             foreach(var pair in palette)
             {
                 int key=pair.Key&0xffffff;
-                float kind=key==Glass?1:key==Tile && pair.Key==Tile?2:key==Maple||key==Wood?3:key==Signs?4:key==CastSkin?5:0;
+                float kind=key==Glass?1:key==Tile && pair.Key==Tile?2:key==Maple||key==Wood?3:key==Signs?4:0;
                 var mat=pair.Value;
                 mat.SetVector("_Room",new Vector4(halfWidth,kind,StoryRun.Length(room),s==Set.Yard?1:0));
                 mat.SetTexture("_Vista",panorama);
                 mat.SetTexture("_SurfaceTex",kind==2?tile:grime);
                 if(kind==4)mat.SetTexture("_ClothMap",signs);
-                if(kind==5)mat.SetTexture("_ClothMap",Resources.Load<Texture2D>("StoryCast"));
             }
             if(s!=Set.Yard)
             {

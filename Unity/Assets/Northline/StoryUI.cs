@@ -67,7 +67,8 @@ namespace Northline
             {PlayStory(s.selected);return;}
             if(MenuAction(x,y+398,207,44,s.automatic?"自动翻页":"手动翻页","T"))s.automatic=!s.automatic;
             if(MenuAction(x+217,y+398,210,44,s.accessible?"辅助开":"辅助关","H"))ToggleAssist();
-            if(MenuAction(x,y+453,427,44,"返回首页","Esc")){CloseStory();return;}
+            if(MenuAction(x,y+453,207,44,"人物档案","Tab")){OpenGallery();return;}
+            if(MenuAction(x+217,y+453,210,44,"返回首页","Esc")){CloseStory();return;}
             TextAt(x,y+512,14,Pale,s.accessible?"辅助已开启，潜行暴露和限时段落不会失败。":"按节自动存档。按 Esc 暂停，回看对白或重试。");
             TextAt(x,y+547,14,Amber,"虚构反战故事，包含突发声响、闪光及同伴离世情节。");
         }
@@ -150,6 +151,7 @@ namespace Northline
         {
             var s=story;
             if(inspectingPose)return;
+            if(s.gallery!=null){GalleryGui(w,h);return;}
             if(s.cover){StoryMenu(w,h);return;}
             var r=s.run;var b=r.Now;
             if(FullPage(b))StoryStill(b.art,w,h);
@@ -195,13 +197,13 @@ namespace Northline
             }
             RectAt(0,h-197,w,145,new Color(.016f,.034f,.047f,.91f));
             float left=Mathf.Max(60,w*.09f);
-            int portrait=b.speaker.StartsWith("王越")?0:b.speaker=="黄梓轩"?1:b.speaker=="王鸣谦"?2:b.speaker=="刘浩翔"?3:-1;
+            int portrait=StoryRoster.Speaker(b.speaker);
             if(s.cast && portrait>=0)
             {
                 float x=left-22;
                 RectAt(x-3,h-182,117,117,Night);
                 GUI.DrawTextureWithTexCoords(new Rect(x,h-179,111,111),s.cast,
-                    new Rect((portrait%2)*.5f+.004f,(portrait<2?.5f:0)+.004f,.492f,.492f));
+                    StoryRoster.Portrait(portrait));
                 RectAt(x,h-68,111,3,Amber);
                 left+=115;
             }

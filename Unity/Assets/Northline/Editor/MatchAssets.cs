@@ -32,8 +32,8 @@ namespace Northline.Import
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/Generated","Resources");
             CheckMaterials("Assets/Northline/Resources/Soldier.glb");
             CheckMaterials("Assets/Northline/Resources/Student.glb");
-            foreach(string role in new[]{"StoryLiu","StoryYue","StoryHuang","StoryMing"})
-                CheckMaterials("Assets/Northline/Resources/"+role+".glb");
+            foreach(var role in StoryRoster.Roles)
+                CheckMaterials("Assets/Northline/Resources/"+role.resource+".glb");
             var paths = new[] { "art/Courier.glb", "art/Varsity.glb", "interior/Desk.glb", "interior/Palm.glb",
                 "surfaces/WinterSky1.png", "interior/tile_diff.jpg", "world/dirty_concrete_diff.jpg",
                 "equipment/HK416.glb", "equipment/Frag.glb", "equipment/Compact.glb", "equipment/Scout.glb", "equipment/Pistol.glb",

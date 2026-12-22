@@ -215,9 +215,6 @@ namespace Northline
             }
             Box(0,1.8f,44.87f,.03f,1.32f,.11f,Ink);
             Box(0,.52f,44.69f,2.45f,.18f,.51f,Ink);
-            glasses=Spectacles(root.transform);
-            glasses.localPosition=new Vector3(1.48f,.04f,24);
-            glasses.localRotation=Quaternion.Euler(-3,24,5);
         }
         Transform head,frames;
         readonly Dictionary<string,Transform> rig=new Dictionary<string,Transform>();
@@ -237,49 +234,7 @@ namespace Northline
                 tr.right*(Vector3.Dot(shoulder.position-tr.position,tr.right)<0?-1:1)-tr.up*1.5f-tr.forward*.2f,weight);
         }
         bool canPose;
-        Mesh frameMesh;
         Vector3 headSize;
-        // One black acetate frame shared by the animated face and the dropped prop.
-        // Shape it in local metres with Y up, temples extending along -Z.
-        Transform Spectacles(Transform parent)
-        {
-            if(!frameMesh)
-            {
-                var segments=new List<CombineInstance>();
-                System.Action<Vector3,Vector3,float> bar=(a,b,w)=>
-                {
-                    var direction=b-a;
-                    segments.Add(new CombineInstance {
-                        mesh=cube,transform=Matrix4x4.TRS((a+b)*.5f,Quaternion.FromToRotation(Vector3.forward,direction),
-                            new Vector3(w,w,direction.magnitude+w*.5f))
-                    });
-                };
-                for(int side=-1;side<=1;side+=2)
-                {
-                    var prev=Vector3.zero;
-                    for(int j=0;j<=40;j++)
-                    {
-                        float t=j*Mathf.PI/20, u=Mathf.Cos(t), v=Mathf.Sin(t);
-                        float x=.038f+.030f*Mathf.Sign(u)*Mathf.Sqrt(Mathf.Abs(u));
-                        float y=.021f*Mathf.Sign(v)*Mathf.Sqrt(Mathf.Abs(v));
-                        var point=new Vector3(side*(x+y*.07f),y,.004f-x*x*2.55f);
-                        if(j!=0)bar(prev,point,y>.01f?.0041f:.0028f);
-                        prev=point;
-                    }
-                    bar(new Vector3(side*.068f,.01f,-.008f),new Vector3(side*.081f,.013f,-.05f),.0045f);
-                    bar(new Vector3(side*.081f,.013f,-.05f),new Vector3(side*.087f,.01f,-.132f),.004f);
-                    bar(new Vector3(side*.087f,.01f,-.132f),new Vector3(side*.083f,-.012f,-.154f),.004f);
-                }
-                bar(new Vector3(-.009f,.007f,.004f),new Vector3(.009f,.007f,.004f),.004f);
-                frameMesh=new Mesh {name="Black frames"};
-                frameMesh.CombineMeshes(segments.ToArray());
-            }
-            var tform=new GameObject("Spectacles").transform;
-            tform.SetParent(parent,false);
-            tform.gameObject.AddComponent<MeshFilter>().sharedMesh=frameMesh;
-            tform.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Paint(0x090a0e,false);
-            return tform;
-        }
         Quaternion[] sampled;
         void BlendWalk(AnimationClip clip,float amount)
         {
@@ -296,7 +251,7 @@ namespace Northline
         void FitCompanion()
         {
             // Keep the shared rig, clips and multiplayer prefab unmodified.
-            companion.transform.localScale=Vector3.one*.954f;
+            companion.transform.localScale=Vector3.one*StoryRoster.Roles[3].scale;
             lowPose=new GroundedPose(companion,rest);
             foreach(var bone in companion.GetComponentsInChildren<Transform>())
                 rig[bone.name]=bone;
@@ -308,31 +263,18 @@ namespace Northline
             if(head)
             {
                 headSize=Vector3.Scale(head.localScale,new Vector3(1.025f,1,1.015f));
-                frames=Spectacles(head);
-                // In the Varsity bind pose head-local +Z points up, -Y points forward.
-                frames.localPosition=new Vector3(0,-.137f,.143f);
-                frames.localScale=new Vector3(1.11f,1.045f,1.04f);
-                frames.localRotation=Quaternion.Euler(90,0,0)*Quaternion.AngleAxis(-4,Vector3.forward);
-            }
-            foreach(var r in companion.GetComponentsInChildren<SkinnedMeshRenderer>())
-            {
-                var materials=r.sharedMaterials;
-                for(int i=0;i<materials.Length;i++)
+                rig.TryGetValue("Spectacles",out frames);
+                if(room==Set.Yard && frames)
                 {
-                    var original=materials[i];
-                    if(!original || (original.name!="Hair" && original.name!="Warmup"))continue;
-                    bool isHair=original.name=="Hair";
-                    var material=Paint(isHair?0xd2d4d5:0xe3ebfb,false);
-                    var source=original.HasProperty("baseColorTexture") ? original.GetTexture("baseColorTexture") : original.mainTexture;
-                    if(source)
-                    {
-                        material.SetTexture("_ClothMap",source);
-                        material.EnableKeyword(isHair?"STORY_HAIR":"STORY_JACKET");
-                    }
-                    materials[i]=material;
+                    // Use the same frame mesh for the loose prop. Origin is at the bridge.
+                    glasses=Object.Instantiate(frames,root.transform,false);
+                    glasses.localPosition=new Vector3(1.48f,.04f,24);
+                    glasses.localRotation=Quaternion.Euler(-3,24,5);
+                    glasses.localScale=companion.transform.localScale;
+                    glasses.gameObject.SetActive(false);
                 }
-                r.sharedMaterials=materials;
             }
+            wardrobe.Fit(companion);
         }
         public StoryStage(Set s)
         {
@@ -495,7 +437,7 @@ namespace Northline
         public void Dispose()
         {
             root.SetActive(false);Object.Destroy(root);
-            if(frameMesh)Object.Destroy(frameMesh);
+            wardrobe.Dispose();
             foreach(var batch in staticMeshes)Object.Destroy(batch);
             foreach(var m in palette.Values) Object.Destroy(m);
         }

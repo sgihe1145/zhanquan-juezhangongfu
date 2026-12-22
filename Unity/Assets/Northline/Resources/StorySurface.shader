@@ -20,7 +20,6 @@ Shader "Northline/StorySurface"
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
-   #pragma multi_compile_local _ STORY_HAIR STORY_JACKET
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    TEXTURE2D(_ClothMap); SAMPLER(sampler_ClothMap);
    TEXTURE2D(_SurfaceTex); SAMPLER(sampler_SurfaceTex);
@@ -28,10 +27,10 @@ Shader "Northline/StorySurface"
    CBUFFER_START(UnityPerMaterial)
     float4 _Tint, _Mist, _Room, _Contact;
    CBUFFER_END
-   struct V { float4 clip:SV_POSITION;float3 world:TEXCOORD0;float3 norm:TEXCOORD1;float2 uv:TEXCOORD2;float2 cloth:TEXCOORD3; };
-   V vert(float4 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 uv2:TEXCOORD1)
+   struct V { float4 clip:SV_POSITION;float3 world:TEXCOORD0;float3 norm:TEXCOORD1;float2 uv:TEXCOORD2;};
+   V vert(float4 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0)
    {
-    V o;o.uv=uv;o.cloth=uv2;o.world=TransformObjectToWorld(p.xyz);
+    V o;o.uv=uv;o.world=TransformObjectToWorld(p.xyz);
     o.norm=TransformObjectToWorldNormal(n);o.clip=TransformWorldToHClip(o.world);return o;
    }
    float pane(float a,float b)
@@ -75,7 +74,6 @@ Shader "Northline/StorySurface"
     if(kind==3)base*=.82+.18*sin(uv.y*186+4*detail+12*grain)+grain*.22;
     if(kind>=4)base=SAMPLE_TEXTURE2D(_ClothMap,sampler_ClothMap,i.uv).rgb;
     float3 lit=base*(lerp(diffuse*ao+lamp,.64+facing.xxx,_Mist.z)*dirt+_Tint.a);
-    if(kind==5)lit=base*(.77+.38*facing+.22*lamp);
     if(kind==2 && n.y>.8)
     {
      float2 seam=abs(frac(uv/.78+.5)-.5);
@@ -90,23 +88,6 @@ Shader "Northline/StorySurface"
      float occlusion=(1-.71*soft*_Contact.z)*(.57+.43*smoothstep(.07,.74,_Room.x-abs(p.x)));
      lit=(stone*(bounced+lamp)+reflection)*occlusion;
     }
-    #ifdef STORY_HAIR
-     half4 strand=SAMPLE_TEXTURE2D(_ClothMap,sampler_ClothMap,i.uv);
-     clip(strand.a-.32);
-     lit*=(.415+sqrt(saturate(strand.r))*1.32)*(.79+.28*facing);
-    #elif defined(STORY_JACKET)
-     float seam=SAMPLE_TEXTURE2D(_ClothMap,sampler_ClothMap,i.uv).g;
-     float2 f=i.cloth;
-     float zip=(1-smoothstep(.005,.009,abs(f.x)))*step(0,f.y);
-     float badge=distance(f,float2(.105,1.355));
-     float navy=max(max(zip,smoothstep(.035,.2,seam)),1-smoothstep(.032,.034,badge));
-     float3 fabric=lerp(float3(.9,.93,.965),float3(.018,.052,.14),navy);
-     fabric+=.53*(1-smoothstep(.0007,.002,abs(badge-.026)));
-     fabric+=zip*.14*step(.62,frac(186*f.y));
-     float seams=1-.095*(1-smoothstep(.001,.004,abs(abs(f.x)-.011)))*step(0,f.y);
-     float weave=.971+.029*sin(i.uv.y*850)*cos(i.uv.x*1050);
-     lit=fabric*(.322+.46*facing+.087*max(n.y,0)+lamp+.16*beam)*(.86+.14*dirt)*seams*weave;
-    #endif
     float fog=1-exp(-distance(i.world,_WorldSpaceCameraPos)*lerp(.03,.008,_Mist.z));
     return half4(lerp(lit,float3(.25,.31,.37),fog*.81),1);
    }
