@@ -1,4 +1,4 @@
-name: Attach tested Windows build to a draft
+name: Attach verified players to a draft
 on:
   workflow_dispatch:
     inputs:
@@ -6,6 +6,10 @@ on:
         description: Successful Unity windows run ID on main
         type: string
         required: true
+      apk_run:
+        description: Optional Android build run ID on main
+        type: string
+        default: ''
       tag:
         description: Existing draft tag targeting the same full commit SHA
         type: string
@@ -30,6 +34,7 @@ jobs:
       - name: Verify successful main build and download the unchanged artifact
         env:
           GH_TOKEN: ${{ github.token }}
+          APK_RUN: ${{ inputs.apk_run }}
           RUN_ID: ${{ inputs.run }}
           TAG: ${{ inputs.tag }}
         run: |
@@ -40,7 +45,22 @@ jobs:
           sha=$(jq -er 'select(.conclusion=="success" and .head_branch=="main" and .path==".github/workflows/unity-checks.yml" and .event=="workflow_dispatch")|.head_sha' <<<"$info")
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
           draft=$(gh release view "$TAG" --json isDraft,targetCommitish,assets)
-          jq -e --arg sha "$sha" '.isDraft and .targetCommitish==$sha and (.assets|length==0)' <<<"$draft"
+          target=$sha
+          if [[ -n "$APK_RUN" ]]; then
+            [[ "$APK_RUN" =~ ^[0-9]+$ ]]
+            target=$(gh api "$repo/actions/runs/$APK_RUN" | jq -er --arg repo "$GITHUB_REPOSITORY" 'select(.head_branch=="main" and .head_repository.full_name==$repo and .event=="workflow_dispatch" and .path==".github/workflows/android.yml")|.head_sha')
+            git merge-base --is-ancestor "$sha" "$target"
+            git diff --exit-code "$sha" "$target" -- Unity/Assets/Northline/{MatchRoom,InternetRoom,MatchSimulation,MatchState}.cs
+            mobile=$(gh api "$repo/actions/runs/$APK_RUN/artifacts" | jq -ec --arg name "Android-$target" '.artifacts[]|select(.name==$name and (.expired|not))')
+            apkid=$(jq -er .id <<<"$mobile")
+            checksum=$(jq -er .digest <<<"$mobile")
+            gh api "$repo/actions/artifacts/$apkid/zip" > mobile.zip
+            echo "${checksum#sha256:}  mobile.zip" | sha256sum -c -
+            unzip -p mobile.zip Northline-Android-arm64.apk > Northline-Android-arm64.apk
+            unzip -tq Northline-Android-arm64.apk
+            unzip -Z1 Northline-Android-arm64.apk | grep -Fx lib/arm64-v8a/libil2cpp.so
+          fi
+          jq -e --arg sha "$target" '.isDraft and .targetCommitish==$sha and (.assets|length==0)' <<<"$draft"
           art=$(gh api "$repo/actions/runs/$RUN_ID/artifacts" | jq -ec --arg name "Windows-$sha" '.artifacts[]|select(.name==$name and (.expired|not))')
           id=$(jq -er .id <<<"$art")
           digest=$(jq -er .digest <<<"$art")
@@ -50,9 +70,15 @@ jobs:
       - name: Include player instructions and original credits
         run: |
           git cat-file -e "$BUILD_SHA^{commit}" || exit 1
-          python Unity/tools/package-windows.py player.zip Northline-Chapter2-Windows-x64.zip "$BUILD_SHA"
+          python Unity/tools/package-windows.py player.zip Northline-Windows-x64.zip "$BUILD_SHA"
       - name: Attach only to the unpublished draft
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-        run: gh release upload "$TAG" Northline-Chapter2-Windows-x64.zip sha256.txt
+        run: |
+          files=(Northline-Windows-x64.zip sha256.txt)
+          if [[ -s Northline-Android-arm64.apk ]]; then
+            sha256sum Northline-Android-arm64.apk >> sha256.txt
+            files+=(Northline-Android-arm64.apk)
+          fi
+          gh release upload "$TAG" "${files[@]}"
