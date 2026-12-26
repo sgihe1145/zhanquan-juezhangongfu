@@ -143,6 +143,35 @@ namespace Northline.Import
             Require(!MatchSimulation.Resolve(s,p,9,out _),"squad under fire");
             Debug.Log("Northline match deployment OK");
         }
+        static void CheckInvites()
+        {
+            using var host=MatchRoom.Remote(GameMode.Conquest,0,1,null,true);
+            using var guest=MatchRoom.Remote(GameMode.Conquest,0,2,host.Code,true);
+            host.Punch(guest.Code);
+            bool confirmed=false;
+            var time=System.Diagnostics.Stopwatch.StartNew();
+            while(time.ElapsedMilliseconds<8000)
+            {
+                host.Pump(.025f);guest.Pump(.025f);
+                if(guest.Slot>=0 && !confirmed){guest.ToggleReady();confirmed=true;}
+                if(host.CanStart){host.Begin();host.State.time=1;}
+                if(host.State!=null)
+                {
+                    if(guest.State!=null)
+                        guest.Submit(guest.State.players[guest.Slot].staging?
+                            new Controls{role=3,deploy=1}:new Controls{crouch=true,yaw=67});
+                    host.Simulation.Step();
+                    if(guest.State!=null)
+                    {
+                        var p=guest.State.players[guest.Slot];
+                        if(!p.staging && p.Low>.95f && p.role==2 && Mathf.Abs(p.yaw-67)<.1f)
+                        {Debug.Log("NLLINK KCP invite OK");return;}
+                    }
+                }
+                System.Threading.Thread.Sleep(3);
+            }
+            throw new InvalidDataException("Invite failed, slot="+guest.Slot);
+        }
         static void Network(int side,GameMode mode)
         {
             using var host=MatchRoom.Host(mode,side,1,true);
@@ -301,6 +330,7 @@ namespace Northline.Import
             Network(0,GameMode.Conquest);
             Network(1,GameMode.Breakthrough);
             Network(0,GameMode.Flags);
+            CheckInvites();
             var routes=new CampusRoutes(GameObject.Find("Campus collision").GetComponentsInChildren<BoxCollider>());
             foreach(GameMode mode in Enum.GetValues(typeof(GameMode)))
             using(var sim=new MatchSimulation(mode))

@@ -131,6 +131,25 @@ jobs:
           run-id: ${{ steps.source.outputs.id }}
           name: Windows-${{ steps.source.outputs.sha }}
           path: player
+      - name: Verify a real Windows host and a second player process
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $exe=(Resolve-Path 'player/战犬：决战工附.exe').Path
+          function Start-Link($role) {
+            $log=Join-Path $PWD.Path "$role.log"
+            $argsList="-batchmode -nographics -runInBackground -silent-crashes -northline-${role}check -logFile `"$log`""
+            return Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList $argsList -PassThru
+          }
+          $owner=Start-Link 'host'
+          for($i=0;$i -lt 60;$i++){
+            if ((Test-Path 'host.log') -and (Select-String 'NLLINK LISTEN' 'host.log' -Quiet)){break}
+            Start-Sleep -Seconds 1
+          }
+          $guest=Start-Link 'join'
+          if (!$guest.WaitForExit(125000) -or !$owner.WaitForExit(20000)) {throw "Link timeout"}
+          Select-String 'NLLINK' -Path 'host.log','join.log'
+          if (!(Select-String 'NLLINK HOST OK' 'host.log' -Quiet) -or !(Select-String 'NLLINK GUEST OK' 'join.log' -Quiet)){throw "Network check failed"}
       - name: Check camera and walking in the rendered Windows player
         shell: pwsh
         run: |
@@ -180,6 +199,8 @@ jobs:
         with:
           name: Player-logs-${{ github.run_id }}
           path: |
+            host.log
+            join.log
             startup.log
             render.log
             player/nlbench*.png

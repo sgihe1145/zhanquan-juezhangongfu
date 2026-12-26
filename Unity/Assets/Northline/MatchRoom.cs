@@ -35,11 +35,13 @@ namespace Northline
         sealed class Link : IDisposable
         {
             readonly Socket socket;
+            readonly InternetRoom.Channel channel;
+            public Link(InternetRoom.Channel transport){channel=transport;}
             readonly byte[] buffer;
             int received,sent;
             byte[] pending;
             public float idle;
-            public bool Available => pending==null;
+            public bool Available => channel!=null?channel.Writable:pending==null;
             public Link(Socket s,int limit)
             {
                 socket=s;socket.NoDelay=true;socket.Blocking=false;
@@ -49,6 +51,7 @@ namespace Northline
             {
                 if(!Available) return;
                 string json=JsonUtility.ToJson(value);
+                if(channel!=null){channel.Send(json);return;}
                 int length=Encoding.UTF8.GetByteCount(json);
                 pending=new byte[length+4];
                 BitConverter.GetBytes(IPAddress.HostToNetworkOrder(length)).CopyTo(pending,0);
@@ -57,6 +60,7 @@ namespace Northline
             }
             public void Pump(float dt,Action<string> read)
             {
+                if(channel!=null){channel.Pump(read);return;}
                 idle+=dt;
                 if(idle>10) throw new TimeoutException();
                 try
@@ -85,7 +89,7 @@ namespace Northline
                 }
                 catch(SocketException ex) when(ex.SocketErrorCode==SocketError.WouldBlock) {}
             }
-            public void Dispose() => socket.Dispose();
+            public void Dispose(){socket?.Dispose();channel?.Dispose();}
         }
 
         readonly Link[] peers=new Link[6];
@@ -103,7 +107,24 @@ namespace Northline
         public MatchSimulation Simulation { get; private set; }
         MatchState received;
         public MatchState State => Hosting?Simulation?.State:received;
-        public bool Hosting => server!=null;
+        InternetRoom internet;
+        public bool Hosting => server!=null || (internet!=null && hostingNet);
+        bool hostingNet;
+        public bool Internet=>internet!=null;
+        public string Code=>internet?.Ticket;
+        public bool NoAddress=>internet!=null && internet.Unavailable;
+        public void Punch(string value)=>internet.Punch(value);
+        public static MatchRoom Remote(GameMode mode,int side,int role,string code=null,bool test=false)
+        {
+            var r=new MatchRoom{Mode=mode,role=role,hostingNet=code==null};
+            r.internet=new InternetRoom(code,test);
+            if(code==null)
+            {
+                r.Slot=side;r.Seats.present[side]=r.Seats.ready[side]=true;r.Seats.role[side]=role;
+            }
+            else r.uplink=new Link(r.internet.lanes[0]);
+            return r;
+        }
         public bool Ready => ready;
         public bool CanStart
         {
@@ -159,6 +180,18 @@ namespace Northline
             for(int i=0;i<6;i++) Seats.ready[i]=i==Slot;
             round++;sendIn=0;
         }
+        int InternetSeat()
+        {
+            if(State!=null || Seats.Count>=Limit)return -1;
+            for(int i=1;i<Limit;i++)
+            {
+                int slot=i^Slot;
+                if(Seats.present[slot])continue;
+                Seats.present[slot]=true;Seats.ready[slot]=false;sendIn=0;
+                return slot;
+            }
+            return -1;
+        }
         void Accept()
         {
             if(!server.Pending()) return;
@@ -202,15 +235,31 @@ namespace Northline
             if(!packet.playing) packet.state=null;
             else if(packet.state==null || packet.state.mode!=packet.mode ||
                 packet.state.players?.Length!=(packet.mode==GameMode.Flags?6:12)) throw new FormatException();
+            if(packet.playing)
+            {
+                var st=packet.state;
+                for(int i=0;i<st.players.Length;i++)
+                {
+                    var p=st.players[i];
+                    if(p==null || p.slot!=i || p.weapon<0 || p.weapon>4 || p.role<0 || p.role>3 ||
+                        p.mag?.Length!=5 || p.pool?.Length!=5)throw new FormatException();
+                }
+            }
             if(round!=packet.round) {ready=false;pending=default;round=packet.round;}
             Slot=packet.slot;Mode=packet.mode;Seats=packet.roster;received=packet.state;
         }
         public void Pump(float dt)
         {
             sendIn-=dt;
+            if(internet!=null)
+            {
+                internet.Poll(InternetSeat);
+                if(Hosting)for(int i=0;i<6;i++)
+                    if(peers[i]==null && internet.lanes[i]!=null)peers[i]=new Link(internet.lanes[i]);
+            }
             if(Hosting)
             {
-                Accept();
+                if(server!=null)Accept();
                 for(int i=0;i<6;i++)
                 {
                     var peer=peers[i];if(peer==null) continue;
@@ -223,11 +272,12 @@ namespace Northline
                     catch(Exception)
                     {
                         peer.Dispose();peers[i]=null;
+                        if(internet!=null)internet.lanes[i]=null;
                         Seats.present[i]=Seats.ready[i]=false;
                         if(Simulation!=null){Simulation.Human[i]=false;Simulation.Input[i]=default;}
                     }
                 }
-                if(sendIn<=0) sendIn=State==null?.15f:1/20f;
+                if(sendIn<=0) sendIn=State==null?.15f:Internet?1/15f:1/20f;
                 return;
             }
             if(uplink==null)
@@ -249,7 +299,7 @@ namespace Northline
         {
             Simulation?.Dispose();Simulation=null;
             foreach(var link in peers) link?.Dispose();
-            uplink?.Dispose();joining?.Dispose();server?.Stop();
+            uplink?.Dispose();joining?.Dispose();server?.Stop();internet?.Dispose();
         }
     }
 }
