@@ -128,9 +128,7 @@ namespace Northline
                 Diamond(x,y,p==me?8:5,c);
                 if(p==me)
                 {
-                    Vector2 v=new Vector2(x,y);
-                    var heading=Quaternion.Euler(0,yaw,0)*Vector3.forward;
-                    FieldUI.Stroke(v,v+new Vector2(heading.x,-heading.z)*14,2,c);
+                    Stroke(new Vector2(x,y),yaw,4,12,2,c);
                 }
             }
         }
@@ -153,7 +151,7 @@ namespace Northline
             RectAt(cx-185,75,370,34,Shadow);
             Text(cx-185,80,17,armed?Warning:Gold,task,370,Middle);
             Gradient(new Rect(0,18,306,69),Ink);
-            Text(26,25,19,MatchView.Team(me.Side),(attack?"进攻":"防守")+"    /    折翼之盾");
+            Text(26,25,19,me.Side==0?Ice:Ember,(attack?"进攻":"防守")+"    /    折翼之盾");
             Text(26,55,14,Pale,"双层馆     "+(DefusalHall.Below(me.position)?"地下层":"场馆层")+"     TAB  战绩");
             if(table){RoundTable(s,cx,cy);return;}
             if(shop){ShopPanel(cx,cy,me,r);return;}

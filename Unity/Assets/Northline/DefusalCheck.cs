@@ -21,6 +21,8 @@ namespace Northline
             r.left=.01f;
             for(int i=0;i<20 && r.phase==DefusalRound.Phase.Buy;i++)yield return null;
             if(r.phase!=DefusalRound.Phase.Live)throw new System.Exception("defusal startup");
+            ScreenCapture.CaptureScreenshot(prefix+"spawn.png");
+            yield return null;yield return null;
             for(int site=0;site<2;site++)
             {
                 var body=GameObject.Find("Body 0").GetComponent<CharacterController>();

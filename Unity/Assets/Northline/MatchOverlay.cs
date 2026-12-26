@@ -14,8 +14,8 @@ namespace Northline
         void Diamond(float x,float y,float size,Color c)
         {
             var old=GUI.matrix;
-            GUIUtility.RotateAroundPivot(45,new Vector2(x,y));
-            RectAt(x-size/2,y-size/2,size,size,c);
+            GUI.matrix=old*Matrix4x4.TRS(new Vector3(x,y,0),Quaternion.Euler(0,0,45),Vector3.one);
+            RectAt(-size/2,-size/2,size,size,c);
             GUI.matrix=old;
         }
 

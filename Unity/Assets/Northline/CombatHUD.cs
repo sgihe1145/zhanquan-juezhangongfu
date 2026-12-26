@@ -17,8 +17,8 @@ namespace Northline
         static void Stroke(Vector2 center,float angle,float radius,float length,float width,Color color)
         {
             var saved=GUI.matrix;
-            GUIUtility.RotateAroundPivot(angle,center);
-            Panel(new Rect(center.x-width*.5f,center.y-radius-length,width,length),color);
+            GUI.matrix=saved*Matrix4x4.TRS(center,Quaternion.Euler(0,0,angle),Vector3.one);
+            Panel(new Rect(-width*.5f,-radius-length,width,length),color);
             GUI.matrix=saved;
         }
 

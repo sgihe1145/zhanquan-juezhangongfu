@@ -47,8 +47,8 @@ Shader "Northline/RelayHall"
                         c-=.082*max(seam(uv.x*5,.012),seam(end,.0015));
                         c+=.02*sin(uv.x*260+sin(uv.y*4)+row);
                         float2 court=abs(uv-float2(6,0));
-                        float line=min(abs(max(court.x-12,court.y-20)),min(court.y,abs(length(court)-3)));
-                        c=lerp(c,float3(.98,.94,.84),1-smoothstep(.055,.055+fwidth(line),line));
+                        float courtMark=min(abs(max(court.x-12,court.y-20)),min(court.y,abs(length(court)-3)));
+                        c=lerp(c,float3(.98,.94,.84),1-smoothstep(.055,.055+fwidth(courtMark),courtMark));
                         float2 wall=abs(float2(p.x,abs(p.z)-19))-float2(4,.5);
                         c*=.68+.32*saturate(length(max(wall,0))*.72);
                     }
