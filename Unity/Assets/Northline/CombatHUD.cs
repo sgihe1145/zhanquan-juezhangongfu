@@ -107,7 +107,8 @@ namespace Northline
             Text(left+20,y0+45,16,Color.white,detail);
             Bar(left+19,y0+75,444,7,rescue?me.revive:me.down/(s.Sport?4:9),accent);
             string hint=s.Sport?"倒计时结束后自动返回基地":rescue?Actor(me.rescuer)+$"    救援进度 {me.revive:P0}":
-                (me.down>7?"等待救援    /    倒计时结束后打开部署地图":"空格  放弃救援并选择部署点");
+                (me.down>=7?"等待救援    /    倒计时结束后打开部署地图":
+                 MobilePad.Active?"等待救援，或点下方重新部署":"空格  放弃救援并选择部署点");
             Text(left+20,y0+92,15,new Color(.81f,.87f,.91f),hint);
         }
     }

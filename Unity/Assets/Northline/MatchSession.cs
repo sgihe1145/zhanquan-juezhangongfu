@@ -466,7 +466,6 @@ namespace Northline
         }
         void Text(float x, float y, int size, Color color, string value, float width = 900f, TextAnchor anchor = TextAnchor.MiddleLeft)
         {
-            if(MobilePad.Active)value=MobilePad.Hint(value);
             label.fontSize = size; label.alignment = anchor; label.normal.textColor = color;
             GUI.Label(new Rect(x, y, width, size * 1.4f), value, label);
         }
@@ -489,6 +488,9 @@ namespace Northline
 
         void OnGUI()
         {
+            // MobilePad samples touches in Update and accepts taps only on Repaint.
+            // Skip IMGUI layout and pointer passes, including deployment physics queries.
+            if(MobilePad.Active && Event.current.type!=EventType.Repaint)return;
             if (bench && !ViewModelTest && !feedbackTest && !reel && !deploymentTest && hudFrame!=Time.frameCount) return;
             MatchState state = online ? (room != null ? room.State : null) : (sim != null ? sim.State : null);
             if (state == null) return;

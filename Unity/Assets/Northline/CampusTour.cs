@@ -525,6 +525,9 @@ namespace Northline
 
         void OnGUI()
         {
+            // MobilePad samples touches in Update and accepts taps only on Repaint.
+            // Skip IMGUI layout and pointer passes, including deployment physics queries.
+            if(MobilePad.Active && Event.current.type!=EventType.Repaint)return;
             if (!showInfo && !home && !paused) return;
             if (label == null) label = new GUIStyle(GUI.skin.label) {
                 font = font, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(0,0,0,0)

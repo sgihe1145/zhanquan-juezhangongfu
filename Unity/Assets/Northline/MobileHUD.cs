@@ -48,6 +48,11 @@ namespace Northline
         static readonly Color Friendly=new Color(.25f,.8f,1);
         static Texture2D radar;
         readonly Rect[] pins=new Rect[3];
+        readonly int[] pinMetres={-1,-1,-1};
+        readonly string[] pinText=new string[3];
+        const float ArcDiameter=226f;
+        // Include padding for diagonal bearings. Keep labels fixed as damage cues fade.
+        const float DangerRadius=ArcDiameter*.56f;
 
         // The radar shares its orientation with the deployment camera: +Z right, +X down.
         static Vector2 RadarPoint(Vector3 v)=>new Vector2(18+(68+v.z)*1.1f,18+(71+v.x)*1.1f);
@@ -110,7 +115,7 @@ namespace Northline
                 Gradient(new Rect(w*.83f,0,w*.17f,h),red,true);
                 var old=GUI.matrix;
                 GUIUtility.RotateAroundPivot(Mathf.DeltaAngle(yaw,me.damageBearing),new Vector2(cx,cy));
-                MobilePad.Icon(15,cx,cy,226,new Color(1,.08f,.04f,opacity));
+                MobilePad.Icon(15,cx,cy,ArcDiameter,new Color(1,.08f,.04f,opacity));
                 GUI.matrix=old;
                 if(me.Up)
                 {
@@ -153,7 +158,10 @@ namespace Northline
 
         void Objectives(MatchState s,Member me,float w,float h,bool scoped)
         {
-            int used=0;
+            int used=0,inside=-1;
+            if(!s.Sport)
+                for(int j=0;j<3;j++)
+                    if((!s.Assault || j==s.stage) && MatchState.Inside(me,j)){inside=j;break;}
             for(int i=0;i<(s.Sport?1:3);i++)
             {
                 if(s.Assault && i!=s.stage)continue;
@@ -162,7 +170,7 @@ namespace Northline
                 Vector3 pos=s.Sport?(carrying?MatchState.Bases[me.Side]:s.flags[other]):MatchState.Nodes[i];
                 string symbol=s.Sport?(carrying?"家":"旗"):Letters[i];
                 Color tone=s.Sport?Gold:OwnerTint(s.owner[i]);
-                if(!s.Sport && MatchState.Inside(me,i))
+                if(i==inside)
                 {
                     int allies=0,enemies=0;
                     foreach(var p in s.players)if(MatchState.Inside(p,i))
@@ -183,21 +191,27 @@ namespace Northline
                 float x=Mathf.Clamp(v.x*w,39,w-39),y=(1-v.y)*h;
                 if(y>h*.66f)continue;
                 // Lift the label, never move the actual projected anchor or cover the reticle.
-                float top=Mathf.Clamp(y-83,151,h*.5f-113);
+                float dx=Mathf.Abs(x-w*.5f);
+                bool central=dx<DangerRadius+34;
+                float limit=h*.5f-(central?DangerRadius:44);
+                float top=Mathf.Clamp(y-83,151,limit-59);
                 if(x<311)top=Mathf.Max(top,174);
                 for(int j=0;j<used;j++)
-                    if(Mathf.Abs(x-pins[j].x)<68 && Mathf.Abs(top-pins[j].y)<51)
-                    {top=pins[j].y-53;j=-1;}
-                if(top<111 || x<311 && top<165 || top<147 && Mathf.Abs(x-w/2)<185 ||
+                    if(Mathf.Abs(x-pins[j].x)<68 && Mathf.Abs(top-pins[j].y)<59)
+                    {top=pins[j].y-59;j=-1;}
+                if(top<111 || x<311 && top<165 || top<147 && dx<210 ||
+                   inside>=0 && dx<168 && top<201 ||
                    MobilePad.Expanded && x>w-425 && top<226)continue;
                 pins[used++]=new Rect(x,top,0,0);
-                float finish=Mathf.Min(y,h*.5f-44);
+                float finish=Mathf.Min(y,limit);
                 if(finish>top+51)RectAt(x-1,top+51,2,finish-top-51,new Color(1,1,1,.52f));
                 Diamond(x,top+15,26,Shadow);
                 Diamond(x,top+15,22,tone);
                 Text(x-18,top+2,19,Navy,symbol,36,Middle);
                 RectAt(x-30,top+33,60,22,Shadow);
-                Text(x-30,top+32,16,Color.white,$"{Vector3.Distance(pos,me.position):F0}m",60,Middle);
+                int distance=Mathf.RoundToInt(Vector3.Distance(pos,me.position));
+                if(pinMetres[i]!=distance){pinMetres[i]=distance;pinText[i]=distance+"m";}
+                Text(x-30,top+32,16,Color.white,pinText[i],60,Middle);
             }
         }
 

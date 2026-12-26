@@ -22,7 +22,7 @@ namespace Northline
         static int held,pressed,released,stamp=-1;
         static bool tap;
         static float w,h,scale;
-        public static bool Active=>Application.isMobilePlatform;
+        public static readonly bool Active=Application.isMobilePlatform;
         public static Vector2 Move {get;private set;}
         public static Vector2 Look {get;private set;}
         public static bool Sprint=>Move.sqrMagnitude>.92f;
@@ -154,7 +154,9 @@ namespace Northline
                 var v=p-starts[i];v.y=-v.y;
                 Move=v.sqrMagnitude<36?Vector2.zero:Vector2.ClampMagnitude(v/91,1);
             }
-            if(k==Key.Look || k==Key.Fire || k==Key.Aim || k==Key.Grenade)
+            // The secondary trigger is fire-only. Finger drift must not move the right thumb's aim.
+            bool leftTrigger=k==Key.Fire && mode==Page.Match && starts[i].x<w*.5f;
+            if(!leftTrigger && (k==Key.Look || k==Key.Fire || k==Key.Aim || k==Key.Grenade))
                 Look+=new Vector2(delta.x,-delta.y)*.169f;
         }
         public static void Sample(Page page)
@@ -251,7 +253,6 @@ namespace Northline
         public static string Hint(string value)
         {
             if(string.IsNullOrEmpty(value))return value;
-            if(value.Contains("空格  放弃救援"))return "等待救援，或点下方重新部署";
             if(value.Contains("（K 切换）"))return value.Replace("（K 切换）","");
             if(value.StartsWith("WASD"))return "左侧滑动移动，右侧滑动转向";
             if(value.Contains("1–4 切换兵种"))return "点兵种切换    /    按住投掷，松手投出";
@@ -295,6 +296,14 @@ namespace Northline
             if(!Sprint || !Held(Key.Fire) || Down(Key.Fire) || Look.x<=0 || Look.y>=0)throw new System.Exception("Multitouch");
             Input(1,Vector2.zero,false,true,false);
             if(!Up(Key.Fire))throw new System.Exception("Touch release");
+            Reset();
+            Frame(Page.Match,1280,720);
+            Input(0,new Vector2(102,268),true,false,false);
+            Input(0,new Vector2(140,298),false,false,false);
+            if(!Held(Key.Fire) || Look.sqrMagnitude!=0)throw new System.Exception("Left trigger drift");
+            Input(1,new Vector2(730,315),true,false,false);
+            Input(1,new Vector2(774,315),false,false,false);
+            if(Look.x<=0 || Look.y!=0)throw new System.Exception("Independent touch aim");
             Frame(Page.Down,1280,720);
             canGiveUp=true;Layout();
             Input(0,new Vector2(640,575),true,false,false);
