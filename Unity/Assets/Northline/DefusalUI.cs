@@ -148,7 +148,7 @@ namespace Northline
             Text(cx-94,48,12,Pale,"第 "+r.number+" 回合   /   先胜 7 局",188,Middle);
             Text(cx+74,18,28,Ember,s.score[1].ToString(),60,Middle);
             Text(cx+120,22,17,Ember,"橙  "+orange+" 人",78,End);
-            string task=r.phase==Phase.Buy?"准备阶段   ·   B  购买":armed?(attack?"守住 ":"拆除 ")+Letters[r.site]+" 区装置":
+            string task=r.phase==Phase.Result?r.reason:r.phase==Phase.Buy?"准备阶段   ·   B  购买":armed?(attack?"守住 ":"拆除 ")+Letters[r.site]+" 区装置":
                 !attack?"防守 A、B 两区":r.carrier==local?"你携带装置   ·   进入目标区按住 E":r.carrier<0?"装置掉落   ·   靠近拾取":"护送 "+Actor(r.carrier)+" 安装装置";
             RectAt(cx-185,75,370,34,Shadow);
             Text(cx-185,80,17,armed?Warning:Gold,task,370,Middle);

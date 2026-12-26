@@ -412,6 +412,22 @@ namespace Northline.Import
             BotChecks.Verify();
             Deployment();
             Defusal();
+            using(var trial=new MatchSimulation(GameMode.Defusal))
+            {
+                var match=trial.State;
+                var round=match.mission;
+                for(int tick=0;tick<120000 && !match.finished;tick++)
+                {
+                    if(round.phase==DefusalRound.Phase.Buy || round.phase==DefusalRound.Phase.Result)
+                        round.left=.01f;
+                    var before=round.phase;
+                    trial.Step();
+                    if(before!=round.phase && round.phase==DefusalRound.Phase.Result)
+                        Debug.Log($"NLDEF bot round={round.number} site={round.site} result={round.reason} score={match.score[0]}:{match.score[1]}");
+                }
+                Require(match.finished && match.players.Sum(p=>p.shots)>0,"defusal full match");
+                Debug.Log($"NLDEF bots OK captures={match.players.Sum(p=>p.captures)}");
+            }
             Network(0,GameMode.Defusal);
             Network(0,GameMode.Conquest);
             Network(1,GameMode.Breakthrough);

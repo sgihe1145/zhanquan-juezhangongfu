@@ -38,6 +38,8 @@ namespace Northline
         readonly GameObject root=new GameObject("Match view");
         readonly HallArt hallArt;
         internal int watch=-1;
+        int lastPulse=-1;
+        DefusalRound.Phase lastPhase;
         readonly Camera camera;
         readonly int local;
         readonly bool armed;
@@ -612,6 +614,20 @@ namespace Northline
             if(s.Defuse)
             {
                 hallArt.Update(s.mission);
+                var round=s.mission;
+                if(lastPhase!=round.phase)
+                {
+                    lastPhase=round.phase;lastPulse=-1;
+                    if(lastPhase==DefusalRound.Phase.Live || lastPhase==DefusalRound.Phase.Result)
+                        audio.PlayOneShot(notice,.4f);
+                }
+                if(lastPhase==DefusalRound.Phase.Armed)
+                {
+                    int pulse=Mathf.CeilToInt(round.left*2);
+                    if(pulse!=lastPulse && (round.left<6 || pulse%2==0 && (round.left<15 || pulse%4==0)))
+                        audio.PlayOneShot(notice,Mathf.Lerp(.3f,.09f,Vector3.Distance(eye,round.device)/32));
+                    lastPulse=pulse;
+                }
                 watch=-1;
                 if(!me.Up)foreach(var ally in s.players)
                 {
