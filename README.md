@@ -24,6 +24,8 @@ Unity 6 第一人称游戏。支持单人剧情、6 对 6 人机对战、局域�
 
 异地房通过公开 STUN 服务查询公网映射，游戏数据走 UDP 直连。邀请码和回连码含网络地址和房间凭据，只私发给信任的朋友。不要公开贴码。局域网使用 TCP，房主默认端口均为 29739。仅允许游戏本身通过系统防火墙。部分校园网、移动数据网络或多层 NAT 会阻断双向直连。当前没有托管的中继服务，这类网络可能无法互联。
 
+[爆破模式前期设计（尚未实装）](Unity/docs/Defusal.md)
+
 ### 手机操作
 
 左半边下方滑动移动，推满疾跑。右侧滑动转向，点准镜开关瞄准。左右都能开火，按住开火键也能拖动转向。点底部弹药栏切枪，投掷键按住准备，松开投出。右上角「…」展开标记、请求、检视和兵种。靠近倒地队友会出现救援键，按住进行救援。
@@ -32,9 +34,11 @@ Unity 6 第一人称游戏。支持单人剧情、6 对 6 人机对战、局域�
 
 剧情对白点屏幕继续，行动按提示点蹲起或按住互动。老设备可先在主菜单选「流畅」。流畅和均衡以 30 帧为目标，依据帧耗时调节 3D 清晰度，界面保留原屏幕分辨率。高画质目标 60 帧，具体表现取决于机型和散热。
 
+[战斗界面](Unity/docs/android/playing.jpg) · [受击与命中](Unity/docs/android/combat.jpg) · [触屏部署](Unity/docs/android/deployment.jpg)
+
 [安卓主菜单截图](Unity/docs/android/home.png) · [第二章截图（安卓 16 模拟器）](Unity/docs/android/chapter-2.png)
 
-[电脑端测试](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51868007136)使用两个独立 Windows 进程。[跨端测试](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51873704883)使用 Wine 下的 Windows 游戏与安卓 16 模拟器，通过本机 TCP 转发验证进房、准备、部署、兵种、姿态、朝向和离线补位，随后模拟触屏打开第二章。安卓 14 模拟器的 ARM64 转译环境曾在加载时崩溃，尚未确认实体机是否受影响。异地 UDP 直连只做过本地模拟，未实测不同运营商。性能目标尚待真机验证。
+[电脑端测试](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51876384465)使用两个独立 Windows 进程。[跨端测试](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51880281519)使用 Wine 下的 Windows 游戏与安卓 16 模拟器，通过本机 TCP 转发验证进房、准备、部署、兵种、姿态、朝向和离线补位，另以独立的离线对战检查触屏部署、瞄准开关与双方命中，模拟触屏打开第二章。安卓 14 模拟器的 ARM64 转译环境曾在加载时崩溃，尚未确认实体机是否受影响。异地 UDP 直连只做过本地模拟，未实测不同运营商。性能目标尚待真机验证。
 
 ### 第一章《破碎的午后》
 
