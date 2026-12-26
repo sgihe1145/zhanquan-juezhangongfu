@@ -8,9 +8,13 @@ namespace Northline
     // visibility atlas. Updating six contact shadows doesn't require another camera.
     sealed class HallArt
     {
-        readonly GameObject root,campus;
+        readonly GameObject root;
+        readonly DefusalSurface campus;
         readonly List<Material> paint=new List<Material>();
         readonly Transform beacon;
+        readonly AudioSource score;
+        int shots;
+        float duck;
         readonly Material shell,indicator;
         readonly Vector4[] feet=new Vector4[6];
         public HallArt()
@@ -20,9 +24,9 @@ namespace Northline
             root.transform.position=DefusalHall.At(0,0,0);
             Material standard=new Material(Resources.Load<Shader>("RelayHall"));
             paint.Add(standard);
-            string[] slots={"_LightField","_Type","_Dirt","_Crack","_Stone","_Track","_Brick","_Rust","_Peel","_Grain","_Rubber"};
-            string[] sources={"YardLight","YardType","dirty_concrete_diff","Yard5_diff","Yard4_diff","rubberized_track_diff",
-                "painted_worn_brick_diff","rusty_painted_metal_diff","peeling_painted_wall_diff","Yard4_nor_gl","rubberized_track_nor_gl"};
+            string[] slots={"_LightField","_Type","_Dirt","_Crack","_Stone","_Brick","_Rust","_Peel","_Grain"};
+            string[] sources={"YardLight","YardType","dirty_concrete_diff","Yard5_diff","Yard4_diff",
+                "painted_worn_brick_diff","rusty_painted_metal_diff","peeling_painted_wall_diff","Yard4_nor_gl"};
             for(int i=0;i<slots.Length;i++)
             {
                 var texture=Resources.Load<Texture2D>(sources[i]);
@@ -53,12 +57,14 @@ namespace Northline
             Part(.56f,.24f,.39f,0,.12f,0,shell);
             Part(.16f,.03f,.1f,0,.24f,0,indicator);
             for(int s=-1;s<=1;s+=2)Part(.03f,.263f,.411f,.19f*s,.13f,0,shell);
-            // The old district's background Roads mesh spans 1,550 metres at
-            // y=-0.13. It covers both ramps even outside the collision bounds.
-            // Only suspend the visual root that was active on entry. Shared sky,
-            // sun, player and the separate collider hierarchy stay untouched.
-            campus=GameObject.Find("旧城校区");
-            if(campus)campus.SetActive(false);
+            campus=GameObject.Find("旧城校区").GetComponent<DefusalSurface>();
+            if(!campus)throw new System.IO.InvalidDataException("Regenerate WinterCourt with CampusBuilder.Generate");
+            campus.Enter(Resources.Load<Texture2D>("YardShade"));
+            score=root.AddComponent<AudioSource>();
+            score.clip=Resources.Load<AudioClip>("October");
+            if(!score.clip)throw new System.IO.InvalidDataException("Missing October soundtrack");
+            score.loop=true;score.spatialBlend=0;score.volume=0;score.priority=150;
+            score.Play();
         }
         void Part(float w,float h,float d,float x,float y,float z,Material material)
         {
@@ -75,6 +81,16 @@ namespace Northline
                 feet[p.slot]=new Vector4(p.position.x-DefusalHall.Origin,p.position.y,p.position.z,p.Up?1:0);
             foreach(var mat in paint)mat.SetVectorArray("_Feet",feet);
             var r=s.mission;
+            // A single continuous motif, with a quick dip for shots and a slow release.
+            int total=0;
+            foreach(var p in s.players)total+=p.shots;
+            float dt=Time.unscaledDeltaTime;
+            duck=total!=shots?1.1f:Mathf.Max(0,duck-dt);
+            shots=total;
+            float level=r.phase==DefusalRound.Phase.Buy || r.phase==DefusalRound.Phase.Result?.34f:
+                r.phase==DefusalRound.Phase.Armed || r.left<=20?.16f:.092f;
+            if(duck>0 || r.worker>=0)level=.038f;
+            score.volume=Mathf.MoveTowards(score.volume,level,dt*(score.volume>level?1.65f:.18f));
             bool show=r.carrier<0 && (r.phase==DefusalRound.Phase.Live || r.phase==DefusalRound.Phase.Armed);
             if(show!=beacon.gameObject.activeSelf)beacon.gameObject.SetActive(show);
             if(show)beacon.position=r.device;
@@ -82,7 +98,7 @@ namespace Northline
         public void Dispose()
         {
             root.SetActive(false);Object.Destroy(root);
-            if(campus)campus.SetActive(true);
+            if(campus)campus.Leave();
             foreach(var m in paint)Object.Destroy(m);
             Object.Destroy(shell);Object.Destroy(indicator);
         }

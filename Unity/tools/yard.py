@@ -1,6 +1,6 @@
 """Rebuild AutumnYard.glb and baked lighting, outside Unity.
 python Unity/tools/yard.py <Poly Haven glTF 1k directory> Client/art/Arena.otf
-Uses the dependencies from defence_set.py. Source directories are named for
+Requires Node with meshoptimizer@0.23.0 and the dependencies from defence_set.py. Source directories are named for
 the six assets under Autumn courtyard in Client/legal/PolyHaven.txt. Download
 the gltf/1k/gltf entry from https://api.polyhaven.com/files/<asset> and its
 include list. Keep the original relative paths of the .bin file and textures/,
@@ -8,7 +8,7 @@ renaming only the main .gltf file to model.gltf. For the two surface materials
 only the textures/ subdirectory is required. These sources are not needed for
 a Unity build or to play the game.
 """
-import sys, json, shutil
+import sys, json, shutil, subprocess
 import numpy as np
 from scipy.spatial.transform import Rotation
 from scipy.ndimage import gaussian_filter
@@ -44,7 +44,23 @@ def load_asset(name):
     p=np.vstack(ps); n=np.vstack(ns)
     p-= (p.min(0)+p.max(0))*.5
     p[:,1]+=np.ptp(p[:,1])*.5
-    return p,n,np.vstack(uvs),np.vstack(fs)
+    uv=np.vstack(uvs)
+    src_indices=np.vstack(fs).ravel()
+    # Reduce scan density before instancing, keeping UV seams and shading normals.
+    optimizer = """
+    const S=require("meshoptimizer").MeshoptSimplifier;
+    const t=JSON.parse(require("fs").readFileSync(0,"utf8"));
+    S.ready.then(()=>{
+        const [indices]=S.simplifyWithAttributes(new Uint32Array(t.i), new Float32Array(t.p),3,
+            new Float32Array(t.a),5,[.1,.1,.1,.35,.35],null,Math.floor(t.i.length*.18/3)*3,.012,[]);
+        process.stdout.write(JSON.stringify(Array.from(indices)));
+    });
+    """
+    data=dict(p=p.ravel().tolist(),i=src_indices.tolist(),a=np.column_stack((n,uv)).ravel().tolist())
+    indices=json.loads(subprocess.check_output(['node','-e',optimizer],input=json.dumps(data).encode()))
+    used,idx=np.unique(indices,return_inverse=True)
+    print(name,len(src_indices)//3,'->',len(idx)//3)
+    return p[used],n[used],uv[used],idx.reshape(-1,3)
 def prop(i,x,y,z,yaw=0,size=None):
     key='Salvage'+str(i)
     if i not in cache:cache[i]=load_asset(models[i])
@@ -182,73 +198,69 @@ def ruined(x,z,yaw,w,floors):
         wire((-6.6,6.32,.13),(5.35,6.06,.06),1.19,.028)
         for j in range(4):
             box(-2+j*1.7,3.4*u(.6,1),1.4,3,.29,2.9,0x736e65,STONE,roll=u(-41,28),pitch=u(-21,30))
+def barricade(x,z,length,yaw):
+    # Open-topped works fence. Keep the actual district facades in view.
+    with at((x,0,z),yaw):
+        for i in range(length//4):
+            t=4*i-length*.5+2
+            box(t,.27,0,3.96,.57,.32,0x828178)
+            for a in [-1.94,1.94]:
+                box(t+a,1.22,0,.073,2.46,.074,iron,STEEL)
+            for y in [.59,1.37,2.32]:
+                box(t,y,0,3.95,.051,.055,0x697371,STEEL)
+            for j in range(20):
+                box(t-1.87+j*.197,1.39,0,.013,1.77,.014,iron,STEEL)
+            for a in [-1.5,1.5]:
+                box(t+a,.34,0,.47,.095,.333,0xb89c62,STEEL)
 def yard():
-    group('Court')
-    for x,z,w,l in [(6,0,30,60),(-18,0,6,60),(-12,0,6,16),(-12,-26,6,8),(-12,26,6,8)]:
-        face((x,0,z),(w,0,0),(0,0,-l),0x627975,15)
+    # The ground, scenery and sports equipment come from District.glb in Unity.
+    # This asset contains only the gameplay additions.
+    group('Boundary')
+    for s in [-1,1]:
+        barricade(-2,28.17*s,64,0)
+        barricade(-2+32.17*s,0,56,90)
     group('Buildings')
-    g.school(-21.55,-1,-90,56,3)
-    g.school(9,30.5,0,24,2)
-    g.school(-7,-30.54,180,28,3)
-    ruined(-10,30.32,0,14,2)
-    ruined(14,-30.4,180,14,2)
-    g.school(36,9,90,37,2)
-    for x,z,angle,w,h in [(58,-15,90,20,13),(66,21,90,24,15),(21,52,0,38,11),
-         (-14,69,0,29,14),(-4,-58,180,20,12),(23,-53,180,24,8)]:
-        g.apartments(x,z,angle,w,h)
-    box(30,-.19,0,20,.27,74,0x696252)
-    box(21.27,1.21,0,.52,2.42,60,0x954c36,BRICK)
-    box(21.26,2.45,0,.63,.14,60,0xb8b0a0)
-    for i in range(-30,31,4):
-        box(21.17,1.24,i,.64,2.48,.58,0x9b5a3a,BRICK)
-        box(21.13,2.55,i,.75,.18,.75,0xb0a599)
-    for side in [-1,1]:
-        box(0,1.15,side*30.16,42.3,2.54,.38,0x926749,BRICK)
-        box(0,.24,side*30.09,42,.53,.37,0x746d61)
-        for x in range(-20,21,4):
-            box(x,1.24,side*30.12,.51,2.63,.47,0x865339,BRICK)
-            box(x,2.55,side*30.1,.59,.12,.54,0x998874)
-        bx=-10 if side>0 else 14
-        for j in range(7):
-            x=bx+(j-3)*1.72
-            scatter(x,side*29.53,56,1.36)
-            for n in range(9):
-                box(x+u(-.72,.72),u(.03,.115),side*u(29.49,29.94),
-                    u(.12,.46),u(.09,.235),u(.2,.44),pick([0x81402c,0x5e5142,0x938371]),
-                    STONE,u(-21,21),u(-21,21),u(-22,22))
-        for x in ([-19,5,17] if side>0 else [-19,-12,5]):
-            tree(x+u(-1.2,1.2),side*32,u(.84,1.4))
-    group('Grove')
-    for i in range(11):tree(u(22,25),-28+5.5*i,u(.94,1.46))
-    for i in range(4):tree(30+u(0,2),-20+i*12,u(1.05,1.65))
-    for k in range(510):
-        x=u(-20,20);z=u(-29,29)
-        if x>13 or (x>-8 and k%3==0) or x<-16:leaf(v(x,.006,z),u(.064,.205),True)
-    for j in range(4):
-        z=-24+j*16
-        tube((21.34,0,z),(21.34,7,z),.135,0x686059,STEEL,9,.073)
-        tube((21.34,6.6,z),(20.11,6.9,z),.055,iron)
-        box(20.11,6.9,z,.68,.147,.5,iron,STEEL)
-        if j:
-            for dy in [.12,.34]:wire((21.34,6+dy,z-16),(21.34,6+dy,z),1.02)
+    ruined(-28,0,-90,14,2)
+    for s in [-1,1]:
+        scatter(-28,6*s,168,2.15)
+        prop(0,-27.8,0,5*s,90,(2.6,1.09,.68))
+        for j in range(2):
+            prop(0,-29.3+1.74*j,0,s*21,180 if s>0 else 0,(1.73,1.17,.72))
+        sackline(-22,s*20,3,5)
+        for j in range(2):
+            prop(1,-25,1.12*j,s*5,90,(2,1.12,1.56))
+        for x in [-28.5,-23.5]:
+            scatter(x,20*s,57,2.1)
+    for k in range(550):
+        x=u(-33,29);z=u(-27,27)
+        if (abs(x+12)<3.5 or abs(x-23)<3.5) and 7<abs(z)<23:continue
+        if abs(x)>17 or k%3==0:leaf(v(x,.028,z),u(.064,.184),True)
+    stonework(-21.75,0,3.2,1.96,1.35,True,90)
     group('Ruins')
     for a in [-1,1]:
         portal(19*a)
         stonework(1.1,6*a,7,3.28,1.2,True,90)
-        stonework(-12,7.8*a,6.7,3.04,.4,True)
-        for x in (-15.18,-8.82):
-            box(x,-1.52,15*a,.36,9.2,14,0x837e72,STONE)
-            box(x,3.08,15*a,.42,.13,14.1,0x6d6454)
-            for z in [9,13,17,21]:
-                box(x,1.52,z*a,.53,3.1,.32,0x938778)
+        for cx in [-12,23]:
+            # A low cast parapet keeps the view of the original oval open.
+            box(cx,.54,7.8*a,6.72,1.16,.41,0x84796b)
+            box(cx,1.14,7.8*a,6.78,.12,.49,0x544f47)
+            for x in [cx-3.18,cx+3.18]:
+                box(x,-2.51,15*a,.36,7.21,14,0x837e72,STONE)
+                box(x,1.13,15*a,.42,.13,14.1,0x6d6454)
+                for z in (9,13,17,21):
+                    box(x,.56,z*a,.49,1.14,.31,0x938778)
+                box(x,.56,22*a,.44,1.17,.14,0xd4ab52,STEEL)
+            for sign in [-1,1]:
+                box(cx,.59,7.8*a+.22*sign,2.74,.73,.043,0x304642,STEEL)
+                emblem(cx,.59,7.8*a+.248*sign,2.57,.65,6,180 if sign>0 else 0)
         for j in range(2):prop(0,10.2+j*1.6,0,17*a,180 if a==1 else 0,(1.59,1.14,.7))
-        stonework(19,13*a,3,2.3,1.1,True)
-        for x,z in [(-17.5,17),(7,6)]:
+        stonework(17.65,13*a,3,2.3,1.1,True)
+        for x,z in [(-17.5,17),(9,6)]:
             for row in [-.24,.24]:sackline(x,z*a+row,2,4 if row>0 else 5)
         # A stacked pallet and a broken loading bay. The two sides use the same dimensions.
-        stonework(6.5,12*a,4,2.2,3,True,90)
+        stonework(-24,12*a,4,2.2,3,True,90)
         for j in [-1,1]:
-            prop(2,6.5+j*.43,0,12*a+2.24*a,j*33)
+            prop(2,-24+j*.43,0,12*a+2.24*a,j*33)
         for i in range(3):
             for j in [-1,1]:
                 box(15+i, .57,9*a+j*.5,.99,1.14,.97,0x7c7560,CLOTH)
@@ -259,7 +271,7 @@ def yard():
         for j in range(2):
             for k in range(3):
                 prop(1,-4.72+1.47*j,.49*k,14*a,90+(180 if a==1 else 0),(1.86,.487,1.42))
-        for x,z in [(11,17),(16,9),(7,6),(-4,14),(-18,4),(19,13),(6.5,12)]:
+        for x,z in [(11,17),(16,9),(9,6),(-4,14),(-18,4),(17.65,13),(-24,12)]:
             scatter(x,z*a,59,2.8)
     for x in [-5.4,-.6]:stonework(x,0,2.2,3.1,1,True)
     box(-3,2.93,0,2.61,.34,1,0x827565)
@@ -284,24 +296,26 @@ def yard():
         scatter(x,z,220,2.2)
 def shelter():
     group('Lower')
-    face((0,-6,0),(42,0,0),(0,0,-16),0x999997,14)
-    box(0,-.27,0,42,.46,16,0x746f66)
+    face((3,-6,0),(48,0,0),(0,0,-16),0x999997,14)
+    box(3,-.32,0,48,.39,16,0x746f66)
     for s in [-1,1]:
-        box(21.25*s,-3,0,.5,6,16,0x736f64)
-        box(6,-3.1,8.25*s,30,6,.5,0x9d9d8e)
+        box(3+24.25*s,-3,0,.5,6,16,0x736f64)
+        box(5.5,-3.1,8.25*s,29,6,.5,0x9d9d8e)
         box(-18,-3.1,8.25*s,6,6,.5,0xb1af98)
         # Underpasses. Curb, cast concrete joints and continuous handrails.
-        with at((-12,-3,15*s),pitch=-s*m.degrees(m.atan2(6,14))):
-            box(0,-.2,0,6,.4,m.sqrt(232),0x88847b,12)
-            for side in [-1,1]:
-                x=2.84*side
-                tube((x,1.06,-7.4),(x,1.06,7.4),.049,0x97784b)
-                for i in range(-7,8,2):
-                    tube((x,1.06,i),(x+side*.23,1.06,i),.028,iron)
-                box(x,.05,0,.25,.11,15.24,0x807763)
-        for xx in [-17,6]:
+        box(26.5,-3.1,8.25*s,1,6,.5,0x8b8578)
+        for cx in [-12,23]:
+            with at((cx,-3,15*s),pitch=-s*m.degrees(m.atan2(6,14))):
+                box(0,-.2,0,6,.4,m.sqrt(232),0x88847b,12)
+                for side in [-1,1]:
+                    x=2.84*side
+                    tube((x,1.06,-7.4),(x,1.06,7.4),.049,0x97784b)
+                    for i in range(-7,8,2):
+                        tube((x,1.06,i),(x+side*.23,1.06,i),.028,iron)
+                    box(x,.05,0,.25,.11,15.24,0x807763)
+        for xx in [-18,5.5]:
             for yy in [-5.84,-4.44]:
-                box(xx,yy,7.96*s,6 if xx<0 else 29.9,.093,.08,0x48443c,STEEL)
+                box(xx,yy,7.96*s,6 if xx<0 else 28.95,.093,.08,0x48443c,STEEL)
         for x in [-19,-15.5,-8.6,-4.1,.4,4.9,9.4,13.9,18.4]:
             box(x,-3.2,7.83*s,.35,5.58,.43,0x8b8578)
             for yy in [-5.72,-1.26]:box(x,yy,7.8*s,.44,.46,.46,0x66594b)
@@ -348,7 +362,7 @@ def shelter():
         for x in [-8,3,15]:scatter(x,s*7,36,1.9,-6)
     box(-13,-4.45,0,4,3.1,1.5,0x8d8c7e,STONE)
     for s in [-1,1]:emblem(-13,-4.22,.761*s,2.92,1.18,5,180 if s>0 else 0)
-    for x in range(-18,21,6):
+    for x in range(-18,25,6):
         box(x,-.79,0,.43,.66,15.96,0x817c6d)
         for z in [-3.1,3.1]:
             box(x,-1.69,z,.49,.13,2.67,0x414746,STEEL)
@@ -357,16 +371,33 @@ def shelter():
                 tube((x+.097*d,-1.79,z-1.17),(x+.097*d,-1.79,z+1.17),.045,0xf0f6ff,LAMP,9)
     for j in [-1,1]:
         wire((-12,-1.03,j*1.53),(0,-1.02,j*1.23),1.57,.024)
-        for i in range(14):
+        for i in range(16):
             box(-19+i*3,-5.99,6.87*j,2.94,.025,.176,iron,STEEL)
+    # A new switch room and two overhead cable bridges join the east ramps.
     for s in (-1,1):
-        box(-12,-1.31,s*7.8,6,1.94,.4,0x827d70)
-        box(-12,-2.26,s*7.8,6,.12,.49,0x4c4d40,STEEL)
-        emblem(-12,-1.42,s*8.023,3.8,1.02,6,180 if s>0 else 0)
+        for cx in [-12,23]:
+            box(cx,-1.31,s*7.8,6,1.94,.4,0x827d70)
+            box(cx,-2.26,s*7.8,6,.12,.49,0x4c4d40,STEEL)
+            emblem(cx,-1.42,s*8.023,3.8,1.02,6 if cx<0 else 7,180 if s>0 else 0)
+        box(17,-3.25,s*5.58,.59,5.5,4.84,0x88857b)
+        box(17,-3.25,s*3.16,.84,5.5,.27,0x574f36,STEEL)
+        box(17,-1.43,s*1.57,.83,1.84,3.16,0x6b695e)
+        for y in [-1.25,-1.55,-1.85]:
+            tube((17.4,y,5*s),(26.95,y,5*s),.077,0x8e5531,STEEL,8)
+        for j in range(6):
+            x=20.2+.92*j
+            box(x,-4.76,0,.89,2.48,1.22,0x405253,STEEL)
+            box(x,-4.83,.633*s,.77,2.09,.053,0x667175,STEEL)
+            for i in range(9):
+                box(x,-4.19-i*.053,.666*s,.5,.024,.042,0x252d2d,STEEL)
+            box(x,-3.99,.671*s,.16,.05,.033,0x56cf8f if j!=4 else 0xe7ac66,LAMP)
+        emblem(22.49,-4.91,.68*s,2.9,.86,7,180 if s>0 else 0)
+        scatter(18.6,s*5.6,72,1.45,-6)
+        wire((16.9,-1.17,s*4.27),(26.7,-1.33,s*4.27),1.65,.033)
 def typography():
     img=Image.new('RGB',(1024,2048))
     pen=ImageDraw.Draw(img)
-    for j,t in enumerate(['B        A','A        B','A   /   02','二 号 院','04    地下安全屋','B   /   04','B    安全屋','当 心 台 阶']):
+    for j,t in enumerate(['B        A','A        B','A   /   02','二 号 院','04    地下安全屋','B   /   04','B    安全屋','04    配电间']):
         f=ImageFont.truetype(sys.argv[2],162 if j!=4 else 123)
         pen.text((512,256*j+125),t,font=f,fill=(249,242,216),anchor='mm',stroke_width=2)
         if j<2:
@@ -406,6 +437,12 @@ def bake():
             ray=rand.standard_normal(o.shape,dtype='f')*.009+np.array([.81,.47,.35],'f')
             sun+=e.run(o,ray)<0
         return np.stack((1-ao/q,sun/count,sky/q),axis=1)
+    # Contact shading for the original sports surface, aligned to local metres.
+    gy,gx=np.mgrid[:896,:1024]
+    ground=np.column_stack(((gx.ravel()+.5)/16-34,np.zeros(gx.size),28-(gy.ravel()+.5)/16))
+    samples=cast(ground,np.broadcast_to([0.,1.,0.],ground.shape),16)
+    shade_map=gaussian_filter(samples.reshape(896,1024,3),(.84,.84,0))
+    Image.fromarray(np.rint(shade_map*255).astype('u1')).save(DEST/'YardShade.png')
     atlas=np.zeros((H,W,3),np.uint8)
     patches=[]
     uvs={}

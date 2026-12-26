@@ -190,6 +190,12 @@ namespace Northline
             var state=online?room.State:sim.State;
             var actor=state.players[local];
             if(MobilePad.Down(PadKey.Pause)){TogglePause();return;}
+            if(state.Defuse)
+            {
+                table=MobilePad.Held(PadKey.Table);
+                if(!actor.Up || state.mission.phase==DefusalRound.Phase.Buy || state.mission.phase==DefusalRound.Phase.Result)
+                {crouchLatch=aim=grenadeKey=examine=false;return;}
+            }
             if(actor.staging || onMap || dive>0){crouchLatch=false;return;}
             if(!actor.Up)crouchLatch=aim=false;
             else if(MobilePad.Down(PadKey.Crouch))crouchLatch=!crouchLatch;
@@ -282,6 +288,7 @@ namespace Northline
                 if(!paused)NorthlineQuality.Budget();
                 var current=online?room?.State:sim?.State;
                 bool menu=current==null || paused || current.finished || current.players[local].staging || onMap || dive>0;
+                if(!menu && current.Defuse)menu=current.mission.phase==DefusalRound.Phase.Buy || current.mission.phase==DefusalRound.Phase.Result;
                 if(!menu)MobilePad.Context(current,current.players[local]);
                 MobilePad.Sample(menu?MobilePad.Page.Menu:!current.players[local].Up?MobilePad.Page.Down:current.Sport?MobilePad.Page.Sport:MobilePad.Page.Match);
             }
@@ -578,7 +585,7 @@ namespace Northline
                 {
                 Text(x+30,y+141,15,Color.white,"WASD 移动   Shift 疾跑   空格 跳跃   C 蹲姿   F3 画质");
                 Text(x+30,y+170,15,Color.white,s.Sport?"左键 触碰      携旗回到己方基地得分":"左键开火  右键瞄准  R 换弹  V 切枪  按住 G 备雷，松开投掷");
-                if(!s.Sport) Text(x+30,y+199,15,Color.white,s.Defuse?"B 购买   按住 E 安装或拆除   Tab 战绩   F 检视":"E 救援    X 装备    Q 标记    H 请求    F 检视");
+                if(!s.Sport) Text(x+30,y+199,15,Color.white,s.Defuse && MobilePad.Active?"点按购买    长按安装或拆除    点武器栏切枪":s.Defuse?"B 购买   按住 E 安装或拆除   Tab 战绩   F 检视":"E 救援    X 装备    Q 标记    H 请求    F 检视");
                 }
                 if(Button(x+30,y+238,436,"继续对战      Esc")) TogglePause();
                 if(Button(x+30,y+291,436,"返回主页      0")){Exit();return;}

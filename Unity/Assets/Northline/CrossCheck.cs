@@ -9,6 +9,7 @@ namespace Northline
         bool CheckLinkArgs(string[] args)
         {
             bool host=Array.IndexOf(args,"-northline-hostcheck")>=0;
+            bool roundLink=Array.IndexOf(args,"-northline-roundlink")>=0;
             bool client=Array.IndexOf(args,"-northline-joincheck")>=0;
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
@@ -18,19 +19,26 @@ namespace Northline
             using(var intent=activity.Call<AndroidJavaObject>("getIntent"))
             {
                 string check=intent.Call<string>("getStringExtra","northlineTest");
+                if(check=="roundhud")
+                {
+                    StartMatch(GameMode.Defusal);
+                    match.StartCoroutine(match.HandsetRoundCheck());
+                    return true;
+                }
                 if(check=="hud")
                 {
                     StartMatch(GameMode.Conquest);
                     match.StartCoroutine(match.HandsetCheck());
                     return true;
                 }
-                client=check=="loopback";
+                roundLink=check=="roundlink";
+                client=check=="loopback" || roundLink;
             }
             }
             catch(AndroidJavaException){client=false;}
 #endif
             if(!host && !client)return false;
-            StartCoroutine(Probe(host,Array.IndexOf(args,"-northline-roundlink")>=0));
+            StartCoroutine(Probe(host,roundLink));
             return true;
         }
         IEnumerator Probe(bool host,bool defusal)

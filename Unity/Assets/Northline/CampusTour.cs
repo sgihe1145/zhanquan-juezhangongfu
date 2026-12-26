@@ -83,7 +83,7 @@ namespace Northline
         {
             body = GetComponent<CharacterController>();
             NorthlineQuality.Init();
-            if(!MobilePad.Active)chosen=GameMode.Defusal;
+            chosen=GameMode.Defusal;
             if(MobilePad.Active)
             {
                 Screen.sleepTimeout=SleepTimeout.NeverSleep;
@@ -101,6 +101,12 @@ namespace Northline
                     var mesh=item.sharedMesh;
                     if(mesh && mesh.isReadable)mesh.UploadMeshData(true);
                 }
+            }
+            if(!Application.isEditor)
+            {
+                var alternate=GameObject.Find("旧城校区")?.GetComponent<DefusalSurface>();
+                if(alternate)foreach(var mesh in alternate.cut)
+                    if(mesh && mesh.isReadable)mesh.UploadMeshData(true);
             }
             ShowHome();
             var args = System.Environment.GetCommandLineArgs();
@@ -405,7 +411,7 @@ namespace Northline
 #else
                     if(Input.GetKeyDown(KeyCode.C)){OpenStory();return;}
 #endif
-                    if (mKey) chosen = (GameMode)(((int)chosen + 1) % (MobilePad.Active?3:4));
+                    if (mKey) chosen = (GameMode)(((int)chosen + 1) % MatchState.Modes.Length);
                     if (nKey) side = 1 - side;
                     if (lKey) { screen = 1; status = ""; return; }
                 }
@@ -475,7 +481,7 @@ namespace Northline
                 if(Button(x+340,y+370,312,"粘贴邀请码加入")){PasteInvite();return;}
                 TextAt(x+28,y+418,14,dim,"异地直连会向 STUN 查询公网地址。邀请码含地址，仅与信任的朋友分享。");
                 if(Button(x+28,y+458,300,"返回主页      Esc")){screen=0;status="";return;}
-                if(Button(x+340,y+458,312,"切换模式    "+MatchState.Modes[(int)chosen]))chosen=(GameMode)(((int)chosen+1)%(MobilePad.Active?3:4));
+                if(Button(x+340,y+458,312,"切换模式    "+MatchState.Modes[(int)chosen]))chosen=(GameMode)(((int)chosen+1)%MatchState.Modes.Length);
                 if (!string.IsNullOrEmpty(status)) TextAt(x + 28, y + 518, 15, accent, status);
             }
             else

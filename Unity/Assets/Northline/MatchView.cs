@@ -37,6 +37,8 @@ namespace Northline
         static readonly float[] DrawDrop={.22f,.17f,.26f,.12f,.17f};
         readonly GameObject root=new GameObject("Match view");
         readonly HallArt hallArt;
+        internal bool UsesStudent {get;private set;}
+        readonly float originalFar;
         internal int watch=-1;
         int lastPulse=-1;
         DefusalRound.Phase lastPhase;
@@ -154,10 +156,14 @@ namespace Northline
                 if(!shoulder || !elbow || !wrist) return;
                 var origin=shoulder.position;
                 float a=Vector3.Distance(origin,elbow.position), b=Vector3.Distance(wrist.position,elbow.position);
+                if(a<.001f || b<.001f || (target-origin).sqrMagnitude<.0001f)return;
                 var axis=(target-origin).normalized;
-                float d=Mathf.Clamp(Vector3.Distance(target,origin),.11f,a+b-.002f);
+                float d=Mathf.Clamp(Vector3.Distance(target,origin),Mathf.Abs(a-b)+.002f,a+b-.002f);
+                target=origin+axis*d;
                 float h=(a*a-b*b+d*d)/(2*d);
-                Vector3 point=origin+axis*h+Vector3.ProjectOnPlane(bend,axis).normalized*Mathf.Sqrt(Mathf.Max(0,a*a-h*h));
+                var pole=Vector3.ProjectOnPlane(bend,axis);
+                if(pole.sqrMagnitude<.001f)pole=Vector3.ProjectOnPlane(Vector3.up,axis);
+                Vector3 point=origin+axis*h+pole.normalized*Mathf.Sqrt(Mathf.Max(0,a*a-h*h));
                 shoulder.rotation=Quaternion.FromToRotation(elbow.position-origin,point-origin)*shoulder.rotation;
                 elbow.rotation=Quaternion.FromToRotation(wrist.position-elbow.position,target-elbow.position)*elbow.rotation;
             }
@@ -225,7 +231,12 @@ namespace Northline
         }
         public MatchView(Camera view,MatchState state,int slot)
         {
-            if(state.Defuse)hallArt=new HallArt();
+            originalFar=view.farClipPlane;
+            if(state.Defuse)
+            {
+                hallArt=new HallArt();
+                if(MobilePad.Active)view.farClipPlane=Mathf.Min(originalFar,175);
+            }
             camera=view;local=slot;armed=!state.Sport;
             int n=state.players.Length;
             models=new GameObject[n];rigs=new GameObject[n];held=new GameObject[n];
@@ -294,7 +305,8 @@ namespace Northline
             }
             // The student skin shares the Soldier bone paths. Keep only one copy of the clips.
             bool soldier=Resources.Load<GameObject>("Soldier");
-            bool student=!state.Defuse && soldier && Resources.Load<GameObject>("Student");
+            bool student=soldier && Resources.Load<GameObject>("Student");
+            UsesStudent=student;
             string suit=student?"Student":state.Sport?"Varsity":soldier?"Soldier":"Courier";
             foreach(var clip in Resources.LoadAll<AnimationClip>(student?"Soldier":suit)) clips[clip.name]=clip;
             foreach(var clip in clips.Values) { fallback=clip; break; }
@@ -352,10 +364,11 @@ namespace Northline
             float load=MatchState.Load[Mathf.Clamp(p.weapon,0,4)];
             float dip=Mathf.Sin(Mathf.PI*Mathf.Clamp01(p.reload/load));
             var weapon=held[i].transform;
-            weapon.localPosition=new Vector3(.019f,1.361f-.074f*dip-.506f*p.Low,.125f+.085f*p.Low);
+            weapon.localPosition=new Vector3(.019f,1.361f-.074f*dip-.506f*p.Low,.16f+.075f*p.Low);
             weapon.localRotation=Quaternion.Euler(7.73f+24*dip+Mathf.Clamp(p.pitch,-30,32),0,6.3f*dip);
-            left[i].Reach(weapon.TransformPoint(.241f,-.247f,.298f),t.TransformDirection(-.43f,-1,.18f));
-            right[i].Reach(weapon.TransformPoint(.155f,-.088f,.86f),t.TransformDirection(.43f,-1,.18f));
+            // The left hand supports the fore-end, the right stays at the rear grip.
+            left[i].Reach(weapon.TransformPoint(.085f,-.088f,.86f),t.TransformDirection(-.81f,-1,.14f));
+            right[i].Reach(weapon.TransformPoint(.241f,-.247f,.298f),t.TransformDirection(.81f,-1,.14f));
         }
         AnimationClip Clip(string state)
         {
@@ -687,6 +700,7 @@ namespace Northline
         }
         public void Dispose()
         {
+            if(hallArt!=null && MobilePad.Active && camera)camera.farClipPlane=originalFar;
             hallArt?.Dispose();
             if(frag) Object.Destroy(frag);
             foreach(var rig in view) if(rig) Object.Destroy(rig);

@@ -39,19 +39,57 @@ namespace Northline
             }
             return true;
         }
+        int plannedRound,planSite,assigned=-1;
+        bool recovering;
+        float reconsider;
+        // Decide once per round on the host. Follow a human's actual transition
+        // between floors, never infer it just from a left/right coordinate.
+        int SquadSite(DefusalRound r)
+        {
+            if(plannedRound!=r.number)
+            {
+                bool lost=plannedRound>0 && r.attack!=r.lastWinner && r.number!=7;
+                planSite=lost && random.Next(4)!=0?1-planSite:random.Next(2);
+                plannedRound=r.number;assigned=-1;reconsider=0;
+            }
+            if(r.carrier>=0 && Human[r.carrier])
+            {
+                var owner=State.players[r.carrier];
+                if(owner.position.y<-.65f)planSite=1;
+                else if(owner.position.y>=-.1f && !owner.airborne)planSite=0;
+            }
+            return planSite;
+        }
+
+        // One claimant per loose objective. The seventh distance field is shared
+        // across the squad and does not evict their individual movement fields.
+        int Claim(DefusalRound r,bool armed)
+        {
+            if(r.worker>=0)return r.worker;
+            if(assigned>=0 && recovering==!armed && State.time<reconsider &&
+                State.players[assigned].Up && !Human[assigned])return assigned;
+            int best=int.MaxValue;
+            assigned=-1;recovering=!armed;reconsider=State.time+.65f;
+            foreach(var q in State.players)
+            {
+                if(!q.Up || Human[q.slot] || (q.Side==r.attack)==armed)continue;
+                int d=hall.Distance(6,q.position,r.device);
+                if(d<=0)continue;
+                if(armed && r.tools[q.slot])d-=4;
+                if(d<best){assigned=q.slot;best=d;}
+            }
+            return assigned;
+        }
         void PlanDefusal(Member p)
         {
             int k=p.slot;
             var r=State.mission;
             bool attack=p.Side==r.attack,armed=r.phase==Phase.Armed;
-            int zone=armed?r.site:attack?(r.number-1)%2:(k/2)%2;
-            if(!armed && attack && r.carrier>=0 && Human[r.carrier])
-            {
-                var carrier=State.players[r.carrier].position;
-                zone=DefusalHall.Below(carrier) || carrier.x<DefusalHall.Origin-6?1:0;
-            }
+            int shared=SquadSite(r);
+            int zone=armed?r.site:attack?shared:(k/2+r.number)%2;
             Vector3 goal=DefusalRound.Point(zone);
-            bool handle=attack?!armed && (r.carrier<0 || r.carrier==k):armed && (r.worker<0 || r.worker==k);
+            bool handle=attack?!armed && (r.carrier>=0?r.carrier==k:Claim(r,false)==k):
+                armed && Claim(r,true)==k;
             if(handle && (armed || r.carrier<0))goal=r.device;
             else if(!handle)
             {
@@ -78,9 +116,28 @@ namespace Northline
             if(use)victim[k]=-1;
             var move=Vector3.zero;
             if(!use && (goal-p.position).sqrMagnitude>.42f)
-                move=Flat(hall.Toward(k,p.position,goal)-p.position).normalized;
+            {
+                bool blocked=victim[k]<0 && (nav.last-p.position).sqrMagnitude<.025f;
+                nav.stopped=blocked?nav.stopped+1:0;
+                if(nav.stopped>=4)
+                {
+                    nav.recoverUntil=State.time+.24f;
+                    nav.stopped=0;
+                    if(assigned==k)reconsider=0;
+                }
+                var next=hall.Toward(k,p.position,goal);
+                if(State.time<nav.recoverUntil)
+                {
+                    var center=hall.Recenter(p.position);
+                    if(Flat(center-p.position).sqrMagnitude>.04f)next=center;
+                }
+                var delta=Flat(next-p.position);
+                if(delta.sqrMagnitude>.01f)move=delta.normalized;
+            }
+            else nav.stopped=0;
+            nav.last=p.position;
             if(victim[k]>=0)move*=.34f;
-            nav.idleYaw=move.sqrMagnitude>.01f?Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg:p.yaw+12;
+            nav.idleYaw=move.sqrMagnitude>.01f?Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg:p.yaw;
             if(attack && armed && zone==1 && move.sqrMagnitude<.01f)
                 nav.idleYaw=k/2==0?-147:k/2==2?-33:-90;
             if(p.lastAttacker>=0 && p.sinceHit<1.3f)nav.idleYaw=p.damageBearing;

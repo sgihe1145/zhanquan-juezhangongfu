@@ -40,6 +40,7 @@ namespace Northline.Import
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             if (!File.Exists(ScenePath)) Generate();
+            else if(!Directory.EnumerateFiles(Folder,"Courtyard_*.asset").Any())Rebuild();
             else EditorSceneManager.OpenScene(ScenePath);
         }
 
@@ -179,6 +180,7 @@ namespace Northline.Import
                         renderer.shadowCastingMode = ShadowCastingMode.Off;
                 }
             }
+            PrepareCourtyard(campus);
             var colliders = new GameObject("Campus collision");
             foreach (var b in source.Boxes)
             {

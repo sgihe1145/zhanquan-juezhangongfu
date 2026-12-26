@@ -12,7 +12,7 @@ namespace Northline
     internal static class MobilePad
     {
         internal enum Page { Menu, Tour, Album, Reading, Story, Match, Sport, Down }
-        internal enum Key { None, Move, Look, Menu, Continue, Pause, Next, Jump, Crouch, Fire, Aim, Reload, Swap, Grenade, Aid, Kit, Mark, Request, Inspect, Role, More }
+        internal enum Key { None, Move, Look, Menu, Continue, Pause, Next, Jump, Crouch, Fire, Aim, Reload, Swap, Grenade, Aid, Kit, Mark, Request, Inspect, Role, More, Table }
         const int N=12;
         static readonly Key[] owners=new Key[N];
         static readonly Vector2[] starts=new Vector2[N];
@@ -42,7 +42,7 @@ namespace Northline
         {
             keys[count++]=new Button{key=key,name=name,box=new Rect(x-d*.5f,y-d*.5f,d,d)};
         }
-        static bool expanded,rescue,canGiveUp;
+        static bool expanded,rescue,canGiveUp,defuse,armed;
         public static bool Expanded=>expanded;
         static Texture2D atlas;
         internal static void Icon(int id,float x,float y,float size,Color color)
@@ -59,6 +59,14 @@ namespace Northline
         }
         internal static void Context(MatchState state,Member me)
         {
+            defuse=state.Defuse;
+            if(defuse)
+            {
+                canGiveUp=false;
+                armed=state.mission.phase==DefusalRound.Phase.Armed;
+                rescue=me.Up && (state.mission.worker==me.slot || state.mission.CanUse(me)>=0);
+                return;
+            }
             rescue=false;
             canGiveUp=!state.Sport && !me.Up && me.down<7 && me.rescuer<0;
             if(me.Up && !state.Sport)
@@ -85,6 +93,8 @@ namespace Northline
                 Add(Key.Fire,"掩护",w-86,h-249,100);
                 return;
             }
+            if(defuse && (mode==Page.Match || mode==Page.Down))
+                Box(Key.Table,"战绩",w-212,35,104,54);
             if(mode==Page.Down)
             {
                 if(canGiveUp)Box(Key.Jump,"重新部署",w*.5f-100,h*.5f+190,200,54);
@@ -99,6 +109,13 @@ namespace Northline
             Add(Key.Aim,"",w-74,h-382,92);
             Add(Key.Reload,"",w-267,h-163,86);
             Add(Key.Grenade,"",w-361,h-85,84);
+            if(defuse)
+            {
+                if(rescue)Box(Key.Aid,armed?"长按拆除":"长按安装",w-372,h-321,150,83);
+                Box(Key.Swap,"",w/2-162,h-93,324,74);
+                Box(Key.Inspect,"检视",w-324,35,102,54);
+                return;
+            }
             Add(Key.Kit,"",362,h-85,84);
             if(rescue)Add(Key.Aid,"",w-297,h-277,93);
             Box(Key.Swap,"",w/2-162,h-93,324,74);
@@ -283,7 +300,13 @@ namespace Northline
                         throw new System.Exception("Touch overlap "+keys[i].key+"/"+keys[j].key);
                 }
             }
-            expanded=rescue=false;
+            defuse=true;rescue=true;
+            Frame(Page.Match,1280,720);
+            Input(0,new Vector2(980,440),true,false,false);
+            if(!Held(Key.Aid) || Held(Key.Fire))throw new System.Exception("Touch defusal action");
+            Frame(Page.Menu,1280,720);
+            if(Held(Key.Aid))throw new System.Exception("Touch carried across round");
+            defuse=expanded=rescue=false;
             Frame(Page.Match,1600,720);
             Input(0,new Vector2(160,480),true,false,false);
             Input(1,new Vector2(1445,428),true,false,false);

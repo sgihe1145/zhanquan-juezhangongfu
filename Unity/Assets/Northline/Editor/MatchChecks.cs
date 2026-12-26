@@ -24,6 +24,12 @@ namespace Northline.Import
                 sim.BeginDeployment(p.slot);
                 for(int j=0;j<2;j++)Require(sim.hall.Distance(p.slot,p.position,DefusalRound.Point(j))>0,"hall route "+j);
             }
+            foreach(int cx in DefusalHall.Shafts)
+                foreach(int sign in new[]{-1,1})
+                {
+                    int distance=sim.hall.Distance(0,DefusalHall.At(cx,0,24*sign),DefusalHall.At(cx,-6,6*sign));
+                    Require(distance>0 && distance<25,"continuous ramp "+cx+" / "+sign);
+                }
             // Move a player-sized capsule through the opening. Check both solid
             // jambs separately so a misplaced or missing wall also fails the test.
             var gap=DefusalHall.At(-3,0,-1.3f);

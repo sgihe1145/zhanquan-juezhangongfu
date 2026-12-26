@@ -13,7 +13,13 @@ namespace Northline
             var r=s.mission;
             string prefix=Path.GetFullPath(Path.Combine(Application.dataPath,"..","defuse-"));
             for(int i=0;i<5;i++)yield return null;
-            if(GameObject.Find("旧城校区"))throw new System.Exception("district overlaps courtyard ramps");
+            var district=GameObject.Find("旧城校区").GetComponent<DefusalSurface>();
+            if(!district.Active || !district.transform.Find("Six lane oval") ||
+                !district.transform.Find("Cupola wing") || !drawing.UsesStudent)
+                throw new System.Exception("missing original sports court, district or uniform");
+            for(int i=0;i<district.floors.Length;i++)
+                if(district.floors[i].sharedMesh!=district.cut[i])throw new System.Exception("uncut surface");
+            UnityEngine.Debug.Log("NLDEF district and Student active");
             ScreenCapture.CaptureScreenshot(prefix+"shop.png");
             yield return null;yield return null;
             Purchase(4);
@@ -31,9 +37,16 @@ namespace Northline
                 sim.Human[i]=true;
                 sim.Input[i]=default;
             }
+            var friend=GameObject.Find("Body 2").GetComponent<CharacterController>();
+            friend.enabled=false;
+            friend.transform.position=s.players[2].position=r.Home(2);
+            friend.enabled=true;
+            s.players[2].yaw=0;
             var views=new[]{
                 ("A",10f,0f,-6f,12f,9f), ("B",-7f,-6f,-6f,12f,9f),
-                ("yard",10f,0f,-21f,-23f,1f), ("ruin",8.7f,0f,-19f,156f,-12f),
+                ("yard",13f,0f,-21f,-31f,-5f), ("ruin",-21.7f,0f,-7.4f,-43f,-13f),
+                ("oval",-18.9f,0f,-23.7f,17f,-7f),("east",23f,0f,24f,180f,20f),
+                ("switch",19.1f,-6f,-5.9f,30f,-4f), ("team",1.5f,0f,-23.4f,-150f,11f),
                 ("ramp",-12f,0f,-24f,0f,17f), ("breach",-3f,0f,-5f,0f,-3f)
             };
             var body=GameObject.Find("Body 0").GetComponent<CharacterController>();
@@ -51,7 +64,10 @@ namespace Northline
             for(int i=0;i<12;i++)yield return null;
             enabled=false;
             Exit();
-            if(!GameObject.Find("旧城校区"))throw new System.Exception("district not restored on exit");
+            if(district.Active || district.transform.position!=Vector3.zero)
+                throw new System.Exception("district not restored on exit");
+            for(int i=0;i<district.floors.Length;i++)
+                if(district.floors[i].sharedMesh!=district.original[i])throw new System.Exception("floor not restored");
             UnityEngine.Debug.Log("NLDEF PLAYER OK");
             Application.Quit();
         }

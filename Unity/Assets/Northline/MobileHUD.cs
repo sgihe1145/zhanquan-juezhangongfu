@@ -7,6 +7,33 @@ namespace Northline
     {
 #if UNITY_ANDROID && !UNITY_EDITOR
         // Dedicated offline test launch. Does not touch network rooms, saved games or normal matches.
+        internal System.Collections.IEnumerator HandsetRoundCheck()
+        {
+            var r=sim.State.mission;
+            foreach(var member in sim.State.players)sim.Human[member.slot]=true;
+            r.left=90;
+            yield return new WaitForEndOfFrame();
+            Debug.Log("NLHUD shop");
+            while(r.armor[local]==0)yield return null;
+            if(r.money[local]!=150 || !drawing.UsesStudent)throw new System.Exception("Defusal buy or model");
+            r.left=.001f;
+            while(r.phase==DefusalRound.Phase.Buy)yield return null;
+            var me=sim.State.players[local];
+            var body=GameObject.Find("Body "+local).GetComponent<CharacterController>();
+            body.enabled=false;
+            body.transform.position=me.position=DefusalRound.Point(0)+new Vector3(0,.05f,-2);
+            body.enabled=true;
+            Physics.SyncTransforms();
+            while(r.CanUse(me)<0)yield return null;
+            yield return new WaitForEndOfFrame();
+            Debug.Log("NLHUD device");
+            while(r.worker!=local)yield return null;
+            yield return new WaitForEndOfFrame();
+            var shot=ScreenCapture.CaptureScreenshotAsTexture();
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(Application.persistentDataPath,"round.png"),shot.EncodeToPNG());
+            Destroy(shot);
+            Debug.Log("NLHUD round OK");
+        }
         internal System.Collections.IEnumerator HandsetCheck()
         {
             if(online || sim==null)yield break;
@@ -86,7 +113,7 @@ namespace Northline
 
         void HandsetOverlay(MatchState s,Member me,float w,float h,bool scoped)
         {
-            float cx=w*.5f,cy=h*.5f;
+            float cx=w*.5f;
             Header(s,w);
             Radar(s,me);
             if(me.Up)
@@ -105,6 +132,12 @@ namespace Northline
                     Text(cx-175,112,19,Gold,info,350,Middle);
                 }
             }
+            TouchCombat(s,me,w,h);
+        }
+
+        void TouchCombat(MatchState s,Member me,float w,float h)
+        {
+            float cx=w*.5f,cy=h*.5f;
             CombatHUD(s,me,w,h);
             // Draw after the scope and damage overlay so that simultaneous hits remain legible.
             if(drawing.DamageTime>0 && me.lastAttacker>=0 && !s.Sport)
@@ -141,7 +174,7 @@ namespace Northline
             RectAt(24,y,252,64,Shadow);
             RectAt(38,y+20,19,5,hp);RectAt(45,y+13,5,19,hp);
             Text(67,y+1,30,Color.white,Mathf.CeilToInt(me.health).ToString());
-            Text(125,y+7,19,OwnerTint(me.Side),s.Sport?Actor(local):Actor(local)+"  "+MatchState.Roles[me.role],136,End);
+            Text(125,y+7,19,OwnerTint(me.Side),s.Defuse?"护甲  "+s.mission.armor[local]:s.Sport?Actor(local):Actor(local)+"  "+MatchState.Roles[me.role],136,End);
             Bar(38,y+46,222,7,me.health*.01f,hp);
             if(s.Sport)return;
             float x=w/2-162; y=h-93;
@@ -221,7 +254,7 @@ namespace Northline
             foreach(var p in s.players)
             {
                 bool foe=p.Side!=me.Side;
-                if(p.slot==local || p.staging || (!p.Up && (foe || s.Sport)))continue;
+                if(p.slot==local || p.staging || (!p.Up && (foe || s.Sport || s.Defuse)))continue;
                 var basePos=drawing.RenderedPosition(p);
                 var head=basePos+Vector3.up*(p.Up?p.EyeHeight:.5f);
                 var v=view.WorldToViewportPoint(head);

@@ -30,6 +30,9 @@ Shader "Northline/Surface"
             TEXTURE2D(_Grain); SAMPLER(sampler_Grain);
             TEXTURE2D(_Reflection); SAMPLER(sampler_Reflection);
             TEXTURE2D(_Patina); SAMPLER(sampler_Patina);
+            // Bound during Defusal only. The other modes share the original materials.
+            TEXTURE2D(_NLOverlayMap); SAMPLER(sampler_NLOverlayMap);
+            float4 _NLOverlay;
             CBUFFER_START(UnityPerMaterial)
                 float4 _Surface, _Detail;
             CBUFFER_END
@@ -96,6 +99,24 @@ Shader "Northline/Surface"
                 if(kind==7 || kind==1 || kind==0)
                     rgb += incident * pow(saturate(dot(reflect(-eye,n),sun.direction)),30)
                         * (0.03 + .26*rim) * saturate(n.y);
+                if(_NLOverlay.y>.5 && abs(v.world.y)<.13)
+                {
+                    float2 p=v.world.xz-float2(_NLOverlay.x,0);
+                    float2 st=(p+float2(34,28))/float2(64,56);
+                    float3 field=SAMPLE_TEXTURE2D_LOD(_NLOverlayMap,sampler_NLOverlayMap,saturate(st),0).rgb;
+                    float within=step(0,min(st.x,st.y))*step(max(st.x,st.y),1);
+                    float dirt=SAMPLE_TEXTURE2D(_Patina,sampler_Patina,p*.54).r;
+                    float grunge=saturate(.67+.67*dirt+.48*(dust+.5));
+                    float scorch=min(length(p-float2(-27,0))*.087,length(p-float2(16,0))*.22);
+                    float stain=.56+.44*smoothstep(.12,1,scorch+dirt*.81);
+                    float3 localLight=ambient+direct*field.y;
+                    float3 painted=rgb*grunge*stain;
+                    float d=length(p-float2(11,0));
+                    float ringMask=1-smoothstep(.064,.085+fwidth(d),abs(d-3.52));
+                    painted=lerp(painted,float3(.97,.54,.073)*(ambient+direct),ringMask*saturate(.53+dirt*2.3));
+                    painted*=localLight/max(ambient+direct,.03)*(.26+.74*field.r*field.r);
+                    rgb=lerp(rgb,painted,within);
+                }
                 rgb = MixFog(rgb,v.fog);
                 return half4(rgb/(1+.34*rgb),1);
             }

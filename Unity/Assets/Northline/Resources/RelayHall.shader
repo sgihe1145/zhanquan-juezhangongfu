@@ -9,8 +9,6 @@ Shader "Northline/RelayHall"
         _Crack("Chipped stone",2D)="gray" {}
         _Stone("Worn floor",2D)="gray" {}
         _Grain("Concrete relief",2D)="bump" {}
-        _Track("Track",2D)="gray" {}
-        _Rubber("Track relief",2D)="bump" {}
         _Brick("Exposed brick",2D)="gray" {}
         _Rust("Oxide",2D)="gray" {}
         _Peel("Flaking paint",2D)="gray" {}
@@ -33,7 +31,7 @@ Shader "Northline/RelayHall"
             TEXTURE2D(_LightField); SAMPLER(sampler_LightField);
             TEXTURE2D(_Type); TEXTURE2D(_Dirt); SAMPLER(sampler_Dirt);
             TEXTURE2D(_Crack); TEXTURE2D(_Stone); TEXTURE2D(_Grain);
-            TEXTURE2D(_Track); TEXTURE2D(_Rubber); TEXTURE2D(_Brick);
+            TEXTURE2D(_Brick);
             TEXTURE2D(_Rust); TEXTURE2D(_Peel);
             TEXTURE2D(_Scan); TEXTURE2D(_ARM); TEXTURE2D(_Detail);
             CBUFFER_START(UnityPerMaterial)
@@ -120,7 +118,7 @@ Shader "Northline/RelayHall"
                     {
                         float ridges=stripe(closestSeam(uv*float2(1,5)).y,.046);
                         albedo*=1-.39*ridges;
-                        if(abs(p.x+12)>2.58)albedo=lerp(albedo,float3(.54,.36,.09),.73*(1-damage));
+                        if(min(abs(p.x+12),abs(p.x-23))>2.58)albedo=lerp(albedo,float3(.54,.36,.09),.73*(1-damage));
                     }
                 }
                 if(id==4)
@@ -145,8 +143,8 @@ Shader "Northline/RelayHall"
                     albedo=id==6?tint*joint:lerp(tint*(.65+paint.r*.73+grit*.48),exposed,peel*.84);
                     albedo=lerp(albedo,float3(.28,.24,.19),mortar*(id==6?.71:.36*peel));
                     // Irregular bands of soot around the two exposed floor plates.
-                    float endWall=1-smoothstep(1,4,abs(abs(p.z)-30.3));
-                    float dx=abs(p.x-(p.z<0?14:-10));
+                    float endWall=1-smoothstep(1,4,abs(p.x+28));
+                    float dx=abs(p.z);
                     float soot=(1-smoothstep(1,7,dx+grit*3+grime*5))*endWall;
                     float trails=READ(_Dirt,uv*float2(.9,.19)+float2(.37,.16)).r;
                     float deposits=saturate((.27-trails)*2.59+(.23-grit)*2.1);
@@ -172,36 +170,11 @@ Shader "Northline/RelayHall"
                     albedo=float3(.84,.77,.55)*(.46+grit+grime);
                     ao=.9;
                 }
-                if(id==15)
+                if(id==14)
                 {
-                    // Oval track and the old practice court share the same aggregate.
-                    float2 court=p.xz-float2(6,0);
-                    float radius=length(float2(court.x,max(0,abs(court.y)-11)));
-                    float track=step(10.5,radius)*step(radius,15.6);
-                    float3 rubber=READ(_Track,p.xz*.56).rgb;
-                    relief=READ(_Rubber,p.xz*.56).rg*2-1;
-                    albedo=lerp(float3(.045,.163,.132),float3(.295,.084,.057),track);
-                    albedo*=clamp(rubber.r*4.8,.48,1.52);
-                    if(radius>15.6 || p.x< -9)albedo=stone*.84;
-                    float lanes=stripe(abs(frac((radius-10.5)/1.02+.5)-.5),.036)*track;
-                    float2 b=abs(court)-float2(7.5,14);
-                    float mark=max(lanes,max(stripe(max(b.x,b.y),.046),
-                       max(stripe(length(court)-1.8,.042),stripe(court.y,.041)*step(b.x,0))));
-                    float lacquer=saturate(4.7*grit+2.3*fleck-.18)*(1-damage*.67);
-                    albedo=lerp(albedo,float3(.7,.66,.55),mark*lacquer*.84);
-                    float scars=1-smoothstep(.04,.178,grime*.7+stone.r*.3+fleck*.049);
-                    albedo=lerp(albedo,chip*.7,scars*.78);
-                    float smoke=length(p.xz-float2(16,0))*.17;
-                    smoke=min(smoke,length(float2(p.x-6.5,abs(p.z)-12))*.165);
-                    smoke=min(smoke,length(float2(p.x,abs(p.z)-19))*.152);
-                    albedo*=.32+.68*smoothstep(0,.94,smoke+grime*.8);
-                    wet=.35*(1-smoothstep(.09,.126,grime*.54+stone.g*.46));
-                }
-                if(id==14 || id==15)
-                {
-                    float dist=length(p.xz-(id==15?float2(11,0):float2(-6,0)));
+                    float dist=length(p.xz-float2(-6,0));
                     float paintMask=stripe(dist-3.52,.084)*saturate((grit+fleck)*3.24-.23);
-                    albedo=lerp(albedo,id==15?float3(.71,.41,.103):float3(.48,.68,.64),paintMask*.87);
+                    albedo=lerp(albedo,float3(.48,.68,.64),paintMask*.87);
                     [unroll] for(int k=0;k<6;k++)
                     {
                         float3 d=p-_Feet[k].xyz;

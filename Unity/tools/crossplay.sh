@@ -81,13 +81,25 @@ adb logcat -d -s Unity > evidence/handset.log
 grep NLHUD evidence/handset.log
 adb shell am force-stop com.northline.wardog
 adb logcat -c
+adb shell am start -n "$component" --es northlineTest roundhud
+wait_log 'NLHUD shop' 65
+adb exec-out screencap -p > evidence/shop.png
+adb shell input tap 806 293
+wait_log 'NLHUD device' 40
+adb shell input swipe 981 440 981 440 3000
+wait_log 'NLHUD round OK' 35
+adb pull /sdcard/Android/data/com.northline.wardog/files/round.png evidence/round.png
+adb logcat -d -s Unity > evidence/round.log
+if grep -E 'Exception:|ERROR: Shader|Shader error' evidence/round.log; then exit 1; fi
+adb shell am force-stop com.northline.wardog
+adb logcat -c
 # Start the timed connection after the emulator has warmed its shader cache.
-(cd player && "$wine" '战犬：决战工附.exe' -batchmode -nographics -silent-crashes -logFile host.log -runInBackground -northline-hostcheck) >evidence/wine.log 2>&1 &
+(cd player && "$wine" '战犬：决战工附.exe' -batchmode -nographics -silent-crashes -logFile host.log -runInBackground -northline-hostcheck -northline-roundlink) >evidence/wine.log 2>&1 &
 for i in {1..60}; do
   if grep -q 'NLLINK LISTEN' player/host.log 2>/dev/null; then break; fi
   sleep 1
 done
-adb shell am start -n "$component" --es northlineTest loopback
+adb shell am start -n "$component" --es northlineTest roundlink
 wait_log 'NLMOBILE touch OK' 45
 wait_log 'NLMOBILE HOME' 25
 sleep 3
@@ -100,7 +112,7 @@ adb exec-out screencap -p > evidence/story.png
 adb shell input tap 210 440
 wait_log 'NLMOBILE chapter 2' 20
 sleep 5
-wait_log 'NLLINK GUEST OK Android' 1
+wait_log 'NLLINK GUEST OK defusal' 1
 grep 'NLLINK HOST OK' player/host.log
 ! adb logcat -d -s Unity | grep -E 'Exception:|NLLINK failed'
 
