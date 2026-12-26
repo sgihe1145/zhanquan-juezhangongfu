@@ -5,7 +5,7 @@ mkdir -p evidence
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 export DISPLAY=:99 WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=d'
 sudo setfacl -m "u:$USER:rw" /dev/kvm || sudo chmod 666 /dev/kvm
-image='system-images;android-34;google_apis;x86_64'
+image='system-images;android-36;google_apis;x86_64'
 sudo apt-get update -qq >apt.log && sudo apt-get install -y --no-install-recommends wine64 xvfb xauth libgl1-mesa-dri mesa-utils >>apt.log &
 packages=$!
 sdkmanager "emulator" "platform-tools" "$image" >sdk.log
@@ -13,7 +13,7 @@ export ANDROID_AVD_HOME="$RUNNER_TEMP/nl-devices"
 mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd -f -n nl -k "$image" -d pixel_2 -p "$ANDROID_AVD_HOME/nl.avd"
 test -s "$ANDROID_AVD_HOME/nl.avd/config.ini"
-printf 'avd.ini.encoding=UTF-8\npath=%s/nl.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" >"$ANDROID_AVD_HOME/nl.ini"
+printf 'avd.ini.encoding=UTF-8\npath=%s/nl.avd\ntarget=android-36\n' "$ANDROID_AVD_HOME" >"$ANDROID_AVD_HOME/nl.ini"
 emulator -list-avds | grep -Fx nl
 wait "$packages"
 export LIBGL_ALWAYS_SOFTWARE=1
@@ -29,6 +29,7 @@ function diagnostics() {
     tail -15 evidence/host.log || true
     grep -Ei 'NLLINK|error|exception' evidence/host.log | tail -12 || true
     timeout 10 adb logcat -d >evidence/logcat.txt || true
+    grep -E " E CRASH +: +#00| E CRASH +: signal| I Unity " evidence/logcat.txt | tail -8 || true
     grep -Ei 'NLLINK|NLMOBILE|Unity.*(error|exception)|AndroidRuntime.*FATAL|UnsatisfiedLink|Fatal signal' evidence/logcat.txt | tail -35 || true
     timeout 10 adb exec-out screencap -p > evidence/final.png || true
     tail -50 evidence/logcat.txt | grep -E "Unity|AndroidRuntime|DEBUG" | cut -c 1-180 || true
@@ -60,6 +61,7 @@ done
 adb shell am start -n "$component" --es northlineTest loopback
 function wait_log() {
   for ((i=0; i<$2; i++)); do
+    if adb logcat -d -s CRASH AndroidRuntime | grep -E "Fatal signal|Forwarding signal|FATAL EXCEPTION" >/dev/null; then return 1; fi
     if adb logcat -d -s Unity | grep -F "$1" >/dev/null; then return 0; fi
     sleep 2
   done
