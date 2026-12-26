@@ -85,7 +85,7 @@ namespace Northline
             {
                 var r=keys[i].box;
                 if(Editable(i) && (r.Overlaps(new Rect(20,h-90,259,72)) ||
-                    r.Overlaps(defuse?new Rect(26,88,174,132):new Rect(18,18,253,141)) ||
+                    r.Overlaps(defuse?new Rect(26,88,174,134):new Rect(18,18,253,141)) ||
                     r.Overlaps(new Rect(w/2-185,75,370,34)) ||
                     (defuse && r.Overlaps(new Rect(w/2-155,h/2+76,310,36))) ||
                     r.Overlaps(new Rect(w/2-150,h-154,300,57)) ||
@@ -101,6 +101,36 @@ namespace Northline
         internal static void CancelLayout(){offsets=null;chosen=finger=-1;}
         internal static void ResetLayout(){System.Array.Clear(Data.slots,editRound?32:0,32);chosen=finger=-1;}
         internal static void ToggleLayout(){if(valid){editRound=!editRound;chosen=finger=-1;}}
+        // Used by the Windows verification player, never by ordinary matches.
+        // Include non-integral GUI scaling, and keep the user's settings untouched.
+        internal static void VerifyLayouts()
+        {
+            var previousData=offsets;
+            bool previousMode=editRound;
+            float oldW=w,oldH=h;
+            try
+            {
+                offsets=new LayoutData();
+                int[] widths={1280,1366,1440,1920,2340,2400,3200};
+                int[] heights={720,768,1080,1080,1080,1080,1440};
+                for(int i=0;i<widths.Length;i++)
+                {
+                    float factor=Mathf.Min(widths[i]/1280f,heights[i]/720f);
+                    w=widths[i]/factor;h=heights[i]/factor;
+                    for(int layout=0;layout<2;layout++)
+                    {
+                        editRound=layout==0;
+                        EditFrame();
+                        if(!valid)throw new System.Exception("Overlapping default touch layout at "+widths[i]+"x"+heights[i]);
+                    }
+                }
+            }
+            finally
+            {
+                offsets=previousData;editRound=previousMode;w=oldW;h=oldH;
+                Layout();
+            }
+        }
         internal static void EditFrame()
         {
             var oldMode=mode;
@@ -153,7 +183,7 @@ namespace Northline
             if(MenuAction(w-277,17,106,58,"取消",""))Bindings.Close(false);
             if(MenuAction(w-160,17,140,58,"保存返回","",ok) && ok)Bindings.Close(true);
             RectAt(20,h-90,259,72,Rule);TextAt(36,h-73,16,Pale,"生命值");
-            var radar=MobilePad.RoundLayout?new Rect(26,98,174,122):new Rect(18,98,253,61);
+            var radar=MobilePad.RoundLayout?new Rect(26,98,174,124):new Rect(18,98,253,61);
             RectAt(radar.x,radar.y,radar.width,radar.height,Rule);
             TextAt(radar.x,radar.center.y-15,16,Pale,"雷达",radar.width,TextAnchor.MiddleCenter);
             if(MobilePad.RoundLayout)

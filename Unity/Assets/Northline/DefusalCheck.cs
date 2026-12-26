@@ -12,6 +12,7 @@ namespace Northline
         {
             var s=sim.State;
             var r=s.mission;
+            MobilePad.VerifyLayouts();
             string prefix=Path.GetFullPath(Path.Combine(Application.dataPath,"..","defuse-"));
             for(int i=0;i<5;i++)yield return null;
             var district=GameObject.Find("旧城校区").GetComponent<DefusalSurface>();

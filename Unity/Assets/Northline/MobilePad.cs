@@ -110,7 +110,7 @@ namespace Northline
             Add(Key.Crouch,"",w-158,h-102,92);
             Add(Key.Jump,"",w-55,h-150,86);
             if(sport)return;
-            Add(Key.Fire,"",102,h-452,96);
+            Add(Key.Fire,"",102,h-(defuse?440:452),96);
             Add(Key.Aim,"",w-74,h-382,92);
             Add(Key.Reload,"",w-267,h-163,86);
             Add(Key.Grenade,"",w-361,h-85,84);
