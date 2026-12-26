@@ -49,9 +49,13 @@ adb shell wm size 720x1280
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 adb shell input keyevent 82
+pkg=com.northline.wardog.v11
 adb install -r apk/Northline-Android-arm64.apk
+adb shell pm path "$pkg" | grep -F "package:"
+adb shell dumpsys package "$pkg" > evidence/package.txt
+grep -F "versionName=1.1" evidence/package.txt
 adb reverse tcp:29739 tcp:29739
-component=$(adb shell cmd package resolve-activity --brief com.northline.wardog | tail -1 | tr -d '\r')
+component=$(adb shell cmd package resolve-activity --brief "$pkg" | tail -1 | tr -d '\r')
 adb logcat -c
 function wait_log() {
   for ((i=0; i<$2; i++)); do
@@ -75,11 +79,11 @@ wait_log 'NLHUD aim' 15
 sleep 2
 adb shell input tap 1206 338
 wait_log 'NLHUD feedback OK' 35
-adb pull /sdcard/Android/data/com.northline.wardog/files/combat.png evidence/combat.png
+adb pull "/sdcard/Android/data/$pkg/files/combat.png" evidence/combat.png
 if adb logcat -d -s Unity | grep -E 'Exception:|NLLINK failed'; then exit 1; fi
 adb logcat -d -s Unity > evidence/handset.log
 grep NLHUD evidence/handset.log
-adb shell am force-stop com.northline.wardog
+adb shell am force-stop "$pkg"
 adb logcat -c
 adb shell am start -n "$component" --es northlineTest roundhud
 wait_log 'NLHUD shop' 65
@@ -97,10 +101,10 @@ adb shell input tap 354 650
 wait_log 'NLHUD device' 40
 adb shell input swipe 981 440 981 440 3000
 wait_log 'NLHUD round OK' 35
-adb pull /sdcard/Android/data/com.northline.wardog/files/round.png evidence/round.png
+adb pull "/sdcard/Android/data/$pkg/files/round.png" evidence/round.png
 adb logcat -d -s Unity > evidence/round.log
 if grep -E 'Exception:|ERROR: Shader|Shader error' evidence/round.log; then exit 1; fi
-adb shell am force-stop com.northline.wardog
+adb shell am force-stop "$pkg"
 adb logcat -c
 # Start the timed connection after the emulator has warmed its shader cache.
 (cd player && "$wine" '战犬：决战工附.exe' -batchmode -nographics -silent-crashes -logFile host.log -runInBackground -northline-hostcheck -northline-roundlink) >evidence/wine.log 2>&1 &
@@ -139,7 +143,7 @@ grep 'NLLINK HOST OK' player/host.log
 adb exec-out screencap -p > evidence/chapter.png
 
 # Restart the actual app to check that the resized control was saved to disk.
-adb shell am force-stop com.northline.wardog
+adb shell am force-stop "$pkg"
 adb logcat -c
 adb shell am start -n "$component" --es northlineTest roundhud
 wait_log 'NLHUD shop' 65
