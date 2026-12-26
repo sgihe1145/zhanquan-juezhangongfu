@@ -73,3 +73,11 @@ Windows 和安卓主菜单默认选中爆破行动。B 开始人机局，N 切�
 ![侧面持枪，手指仍需单独校正](defusal/defuse-sleeve.png)
 
 ![回合开始时的购买界面](defusal/defuse-shop.png)
+
+## 安卓模拟器截图
+
+商店截图的准备期由测试脚本临时延长至 90 秒，正常对局仍为 12 秒。
+
+![触屏商店](defusal/android-shop.png)
+
+![触屏安装](defusal/android-round.png)

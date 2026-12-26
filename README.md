@@ -4,20 +4,20 @@ Unity 6 第一人称游戏。支持两章单人剧情、3 对 3 爆破行动、6
 
 ## 开始游戏
 
-[下载 Windows 二号院爆破测试版](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/yard-23201d5/Northline-Windows-x64.zip) · [查看实机画面](Unity/docs/Defusal.md#Windows-游戏截图)
+[下载 Windows x64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/district-0ecf87b/Northline-Windows-x64.zip) · [下载 Android ARM64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/district-0ecf87b/Northline-Android-arm64.apk) · [查看实机画面](Unity/docs/Defusal.md#Windows-游戏截图)
 
 解压完整的 Windows 构建包，运行 `战犬：决战工附.exe`。GitHub 的「Download ZIP」下载的是开发源码。
 
 | 主菜单 | 玩法 |
 | --- | --- |
 | **C** 剧情模式 | 按 1 选《破碎的午后》，按 2 选《血肉防线》，Enter 进入。两章都可以直接玩。 |
-| **B** 人机对战 | Windows 默认选中[爆破行动](Unity/docs/Defusal.md)。按 M 切换模式，按 N 换队。 |
-| **L** 联机大厅 | 一名玩家开房，爆破用同版 Windows，其他模式可使用配套的 Windows 与安卓包同局，最多五名真人，其余位置由人机补齐。 |
+| **B** 人机对战 | 电脑和手机默认选中[爆破行动](Unity/docs/Defusal.md)。按 M 切换模式，按 N 换队。 |
+| **L** 联机大厅 | 一名玩家开房，同一发行版的 Windows 和安卓可以同局，最多五名真人，其余位置由人机补齐。 |
 | **Enter** 自由漫游 | WASD 移动，鼠标转向，1 至 7 切换机位，0 返回步行。 |
 
 ### 和朋友一起玩
 
-电脑和 Android 请下载同一个 [Release](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases) 中的两个对应安装包。安卓需要 64 位 ARM 系统、Android 8 或更新版本以及 OpenGL ES 3.0 及以上。单人剧情和存档各自独立。爆破测试版仅提供 Windows 包，手机跨端请使用含两个安装包的版本。
+电脑和 Android 请下载同一个 [Release](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases) 中的两个对应安装包。安卓需要 64 位 ARM 系统、Android 8 或更新版本以及 OpenGL ES 3.0 及以上。单人剧情和存档各自独立。爆破模式使用新版上下层地图，两个端都需要更新。
 
 1. 建议电脑当房主，房主也能玩。各方打开「联机大厅」，房主选模式。开局后请保持游戏在前台，房主退出会结束本局，客机掉线由人机接手。
 2. **异地**点「异地建房」→「复制邀请码」。私发给朋友，朋友复制整段后点「粘贴邀请码加入」。如一直等待，朋友复制「回连码」发给房主，房主在同一间房点「粘贴回连码」。回连码每人单独操作。
@@ -30,9 +30,9 @@ Unity 6 第一人称游戏。支持两章单人剧情、3 对 3 爆破行动、6
 
 ### 手机操作
 
-左半边下方滑动移动，推满疾跑。右侧滑动转向，点准镜开关瞄准。左右都能开火，按住开火键也能拖动转向。点底部弹药栏切枪，投掷键按住准备，松开投出。右上角「…」展开标记、请求、检视和兵种。靠近倒地队友会出现救援键，按住进行救援。
+左半边下方滑动移动，推满疾跑。右侧滑动转向，点准镜开关瞄准。左右都能开火，按住开火键也能拖动转向。点底部弹药栏切枪，投掷键按住准备，松开投出。爆破模式点选购买，停稳后长按「安装」或「拆除」，按住右上角「战绩」查看计分板。征服和突破模式点右上角「…」展开标记、请求、检视和兵种。靠近倒地队友会出现救援键，按住进行救援。
 
-左上角小地图固定方向，左侧为环形跑道，右侧为三联球场。移动到据点范围内会显示占领进度。红箭头表示能看见的敌人，蓝菱形为队友。白色叉表示命中，金色叉表示击倒，红弧指向伤害来源。两队主基地固定在不同操场，人机不自动跟随复活。玩家仍可在条件允许时选择据点或小队成员部署。
+爆破模式雷达按所在楼层显示，青色区块标注上下坡道。征服和突破模式的小地图固定方向，左侧为环形跑道，右侧为三联球场。移动到据点范围内会显示占领进度。红箭头表示能看见的敌人，蓝菱形为队友。白色叉表示命中，金色叉表示击倒，红弧指向伤害来源。两队主基地固定在不同操场，人机不自动跟随复活。玩家仍可在条件允许时选择据点或小队成员部署。
 
 剧情对白点屏幕继续，行动按提示点蹲起或按住互动。老设备可先在主菜单选「流畅」。流畅和均衡以 30 帧为目标，依据帧耗时调节 3D 清晰度，界面保留原屏幕分辨率。高画质目标 60 帧，具体表现取决于机型和散热。
 
@@ -40,7 +40,7 @@ Unity 6 第一人称游戏。支持两章单人剧情、3 对 3 爆破行动、6
 
 [安卓主菜单截图](Unity/docs/android/home.png) · [第二章截图（安卓 16 模拟器）](Unity/docs/android/chapter-2.png)
 
-[电脑端测试](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51876384465)使用两个独立 Windows 进程。[跨端测试](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51880281519)使用 Wine 下的 Windows 游戏与安卓 16 模拟器，通过本机 TCP 转发验证进房、准备、部署、兵种、姿态、朝向和离线补位，另以独立的离线对战检查触屏部署、瞄准开关与双方命中，模拟触屏打开第二章。安卓 14 模拟器的 ARM64 转译环境曾在加载时崩溃，尚未确认实体机是否受影响。异地 UDP 直连只做过本地模拟，未实测不同运营商。性能目标尚待真机验证。
+[Windows 检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51941253356)使用两个独立游戏进程。[安卓与跨端检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51942758240)在安卓 16 模拟器里点选护甲、长按安装，另启客户端连入 Wine 运行的 Windows 房间。通过本机 TCP 转发检查购买、开火、结算、装备继承和断线补位。安卓 14 模拟器的 ARM64 转译环境曾在加载时崩溃，尚未确认实体机是否受影响。异地 UDP 直连只做过本地模拟，未实测不同运营商。性能目标尚待真机验证。
 
 ### 第一章《破碎的午后》
 
