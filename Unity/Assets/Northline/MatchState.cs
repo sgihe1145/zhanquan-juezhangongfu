@@ -85,10 +85,9 @@ namespace Northline
         public static readonly float[] Power = {36f,26f,115f,30f,29f}, Limit = {59f,35f,108f,30f,64f};
         public static readonly bool[] Semi = {false,false,true,true,false};
         public static readonly int[] RoleWeapon = {0,1,4,2};
-        static readonly Vector3[] Starts = {
-            new Vector3(-2,0,-24), new Vector3(-5,0,23), new Vector3(12,0,28),
-            new Vector3(41,0,64), new Vector3(-21,0,86), new Vector3(-29,0,132)
-        };
+        public const float CaptureRadius=8.5f;
+        // Each side owns a permanent home. Forward deployment is an explicit selection.
+        static readonly Vector3[] Starts={new Vector3(-5,0,-18),new Vector3(-23,0,129)};
         public Member[] players;
         public GameMode mode;
         public bool Sport => mode == GameMode.Flags;
@@ -130,8 +129,7 @@ namespace Northline
         {
             int side=slot%2, i=slot/2;
             if (Sport) return Bases[side]+new Vector3(i==0?0:i==1?-3:3,.01f,(side==0?-1:1)*(i==0?5:1));
-            int sector = Assault ? Mathf.Min(stage,2) : side*2;
-            return Starts[sector*2+side]+new Vector3((i%3-1)*3,.01f,(side==0?-1:1)*(i/3)*3.2f);
+            return Starts[side]+new Vector3((i%3-1)*3,.01f,(side==0?-1:1)*(i/3)*3.2f);
         }
 
         public void LeaveField(Member p)
@@ -244,7 +242,7 @@ namespace Northline
             }
         }
 
-        public static bool Inside(Member p,int j) => p.Up && (p.position-Nodes[j]).sqrMagnitude<=8.5f*8.5f;
+        public static bool Inside(Member p,int j) => p.Up && (p.position-Nodes[j]).sqrMagnitude<=CaptureRadius*CaptureRadius;
         int Capture(int j,float dt)
         {
             int blue=0,orange=0;

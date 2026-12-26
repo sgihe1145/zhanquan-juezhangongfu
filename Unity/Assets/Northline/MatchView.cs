@@ -281,7 +281,7 @@ namespace Northline
                 var line=rings[i]=Line(state.Sport?i:2,.14f,96);
                 line.loop=true;
                 for(int j=0;j<96;j++)
-                    line.SetPosition(j,center+Vector3.up*.07f+Quaternion.Euler(0,j*3.75f,0)*Vector3.forward*(state.Sport?2.8f:8.5f));
+                    line.SetPosition(j,center+Vector3.up*.14f+Quaternion.Euler(0,j*3.75f,0)*Vector3.forward*(state.Sport?2.8f:MatchState.CaptureRadius));
                 if(!state.Sport) continue;
                 poles[i]=Line(2,.045f,2);flags[i]=Line(i,.57f,9);
             }

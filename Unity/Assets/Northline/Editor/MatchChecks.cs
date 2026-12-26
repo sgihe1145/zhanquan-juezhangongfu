@@ -323,6 +323,25 @@ namespace Northline.Import
             TestCrouch("StoryLiu","StoryLiu","Rest","","FootL","FootR");
             StoryChecks.Verify();
             Debug.Log("Northline story OK: 2 chapters, 11 sections, manual and automatic reading, retries and assist");
+            foreach (GameMode mode in Enum.GetValues(typeof(GameMode)))
+            {
+                var match=new MatchState(mode);
+                foreach(var member in match.players)
+                {
+                    var a=member.position;
+                    Require(member.Side==0 ? Mathf.Abs(a.x)<30 && Mathf.Abs(a.z)<23 :
+                        Mathf.Abs(a.x+22.3f)<20 && Mathf.Abs(a.z-109)<32,mode+" spawn outside home court");
+                    Require(!Physics.CheckCapsule(a+Vector3.up*.4f,a+Vector3.up*1.48f,.34f,1,QueryTriggerInteraction.Ignore),"blocked spawn");
+                    foreach(var other in match.players)
+                        if(member.Side!=other.Side)Require(Vector3.Distance(a,other.position)>95,"home separation");
+                    for(int stage=0;stage<3;stage++)
+                    {
+                        match.stage=stage;
+                        Require(match.Spawn(member.slot)==a,"home moved with sector");
+                    }
+                }
+            }
+            Debug.Log("NLHOME all three modes separate fields and clear capsules");
             Rules();
             Weapons();
             BotChecks.Verify();

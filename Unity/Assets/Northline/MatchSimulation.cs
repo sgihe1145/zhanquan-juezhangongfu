@@ -101,6 +101,7 @@ namespace Northline
             {
                 int j=id-2;
                 pos=origin=MatchState.Nodes[j];
+                if(s.Assault && s.stage==0 && s.time<0) return false;
                 if(s.owner[j]!=p.Side || Mathf.Abs(s.progress[j])<.99f ||
                    s.Assault && j!=(p.Side==0?s.stage-1:s.stage)) return false;
             }
@@ -143,12 +144,6 @@ namespace Northline
         {
             Vector3 point=State.Spawn(p.slot);
             if(id!=0 && !Resolve(State,p,id,out point)){p.rejected++;return;}
-            if(id==0 && !State.Sport)
-            {
-                foreach(var mate in State.players)
-                    if(mate!=p && mate.Squad==p.Squad && Resolve(State,p,7+mate.slot,out var near))
-                    {point=near;break;}
-            }
             State.Deploy(p);
             p.deployment=id;
             p.position=point;
