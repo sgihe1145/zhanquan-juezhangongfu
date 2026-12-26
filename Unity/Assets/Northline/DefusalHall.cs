@@ -128,8 +128,8 @@ namespace Northline
             int next=k+Steps[n];
             if(pos.x>=Origin-14 && pos.x<=Origin-10)
             {
-                if(k<Layer && Math.Abs(pos.z)==22 && Math.Abs(point[next].z)==21)next+=Layer;
-                else if(k>=Layer && Math.Abs(pos.z)==21 && Math.Abs(point[next].z)==22)next-=Layer;
+                if(k<Layer && Math.Abs(pos.z)==22 && Steps[n]==-Math.Sign(pos.z)*Width)next+=Layer;
+                else if(k>=Layer && Math.Abs(pos.z)==21 && Steps[n]==Math.Sign(pos.z)*Width)next-=Layer;
             }
             return next;
         }

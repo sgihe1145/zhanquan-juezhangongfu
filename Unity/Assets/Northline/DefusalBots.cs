@@ -76,7 +76,7 @@ namespace Northline
             nav.idleYaw=move.sqrMagnitude>.01f?Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg:p.yaw+12;
             if(p.lastAttacker>=0 && p.sinceHit<1.3f)nav.idleYaw=p.damageBearing;
             Input[k]=new Controls{x=move.x,z=move.z,aid=use,sprint=victim[k]<0 && !use,
-                yaw=nav.idleYaw,swap=p.reserve==0 && p.rounds==0 && p.stowed!=p.weapon};
+                yaw=nav.idleYaw,swap=p.reserve==0 && p.rounds==0 && p.stowed!=p.weapon && p.mag[p.stowed]+p.pool[p.stowed]>0};
         }
     }
 }

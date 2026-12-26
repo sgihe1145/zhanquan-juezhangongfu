@@ -53,7 +53,9 @@ namespace Northline.Import
             {
                 r.Advance(s,c,4);
                 if(i==7)Require(r.attack==1 && r.money[1]==800 && !r.tools[1],"half time");
-                r.Advance(s,c,12);r.Advance(s,c,100);
+                r.Advance(s,c,12);
+                if(i==7)foreach(var p in s.players)if(p.Side==0)s.Hit(d,p,200);
+                r.Advance(s,c,100);
             }
             Require(s.finished && s.winner<0 && s.score[0]==6,"draw after 12");
             Debug.Log("NLDEF rules OK");

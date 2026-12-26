@@ -124,7 +124,13 @@ namespace Northline
                 if(carrier>=0)
                 {
                     var owner=s.players[carrier];device=owner.position;
-                    if(!owner.Up){carrier=-1;s.Notice("装置掉落");}
+                    if(!owner.Up)
+                    {
+                        carrier=-1;
+                        if(Physics.Raycast(device+Vector3.up*.2f,Vector3.down,out var floor,3,1,QueryTriggerInteraction.Ignore))
+                            device=floor.point+Vector3.up*.025f;
+                        s.Notice("装置掉落");
+                    }
                 }
                 if(carrier<0)foreach(var p in s.players)
                     if(p.Up && p.Side==attack && (device-p.position).sqrMagnitude<2.25f &&
@@ -135,7 +141,7 @@ namespace Northline
             foreach(var p in s.players)
             {
                 var c=input[p.slot];
-                if(!c.aid || c.fire || c.pressed || c.holdGrenade || p.reload>0 || p.speed>.65f)continue;
+                if(!c.aid || c.fire || c.pressed || c.holdGrenade || p.reload>0 || p.toss>0 || p.swap>0 || p.speed>.65f)continue;
                 int available=CanUse(p);
                 if(available<0)continue;
                 actor=p.slot;zone=available;

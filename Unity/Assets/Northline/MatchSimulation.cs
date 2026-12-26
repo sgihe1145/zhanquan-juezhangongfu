@@ -636,7 +636,7 @@ namespace Northline
                     if(c.mark) Mark(p,forward,false);
                     if(c.kit) Equipment(p,forward);
                     if(c.request && (p.health<100 || p.reserve<MatchState.Pool[p.weapon])) p.request=8;
-                    if(c.reload || p.rounds<=0) p.Reload();
+                    if(c.reload || p.rounds<=0 && !(State.Defuse && c.aid && State.mission.CanUse(p)>=0)) p.Reload();
                     if(c.swap && p.stowed!=p.weapon && p.swap<=0 && p.toss<=0 && p.reload<=0)
                     {
                         int hold=p.weapon;p.weapon=p.stowed;p.stowed=hold;p.swap=.34f;

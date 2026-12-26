@@ -99,6 +99,41 @@ namespace Northline
             RectAt(x-70,y-15,140,30,Shadow);RectAt(x-70,y-15,3,30,tint);
             Text(x-68,y-11,15,tint,title+"   "+Mathf.RoundToInt(Vector3.Distance(point,view.transform.position))+" m",136,Middle);
         }
+        // Fixed north and shared geometry so the down ramps line up on both floors.
+        void RoundRadar(MatchState s,Member me)
+        {
+            bool lower=DefusalHall.Below(me.position);
+            const float zoom=3.35f,ox=113,oy=204;
+            RectAt(26,88,174,232,Ink);
+            RectAt(ox-21*zoom,oy-(lower?8:30)*zoom,42*zoom,(lower?16:60)*zoom,new Color(.18f,.245f,.28f));
+            foreach(var part in DefusalHall.Parts)
+            {
+                if(part.finish==2)
+                {
+                    RectAt(ox-15*zoom,oy-part.pos.z*zoom-7*zoom,6*zoom,14*zoom,new Color(.11f,.48f,.61f));
+                    Text(ox-16*zoom,oy-part.pos.z*zoom-10,14,Color.white,lower?"上":"下",8*zoom,Middle);
+                    continue;
+                }
+                if(part.finish!=1 && part.finish!=4 && part.finish!=5 || DefusalHall.Below(part.pos)!=lower)continue;
+                float x=ox+(part.pos.x-DefusalHall.Origin)*zoom,y=oy-part.pos.z*zoom;
+                RectAt(x-part.size.x*zoom*.5f,y-part.size.z*zoom*.5f,part.size.x*zoom,part.size.z*zoom,Rule);
+            }
+            float sx=ox+(lower?-6:11)*zoom;
+            Text(sx-12,oy-15,20,lower?Ice:Gold,lower?"B":"A",24,Middle);
+            foreach(var p in s.players)
+            {
+                if(!p.Up || p.Side!=me.Side || DefusalHall.Below(p.position)!=lower)continue;
+                float x=ox+(p.position.x-DefusalHall.Origin)*zoom,y=oy-p.position.z*zoom;
+                Color c=p==me?Color.white:p.slot==s.mission.carrier?Gold:MatchView.Team(p.Side);
+                Diamond(x,y,p==me?8:5,c);
+                if(p==me)
+                {
+                    Vector2 v=new Vector2(x,y);
+                    var heading=Quaternion.Euler(0,yaw,0)*Vector3.forward;
+                    FieldUI.Stroke(v,v+new Vector2(heading.x,-heading.z)*14,2,c);
+                }
+            }
+        }
         void RoundHUD(MatchState s,Member me,float w,float h,bool scoped)
         {
             var r=s.mission;float cx=w*.5f,cy=h*.5f;
@@ -138,6 +173,7 @@ namespace Northline
             }
             if(!scoped && r.phase!=Phase.Buy)
             {
+                RoundRadar(s,me);
                 if(armed)SiteLabel(r.device,"装置 "+Letters[r.site],Warning,w,h,0);
                 else
                 {

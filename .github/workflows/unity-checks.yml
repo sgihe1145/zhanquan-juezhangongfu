@@ -138,7 +138,7 @@ jobs:
           $exe=(Resolve-Path 'player/战犬：决战工附.exe').Path
           function Start-Link($role) {
             $log=Join-Path $PWD.Path "$role.log"
-            $argsList="-batchmode -nographics -runInBackground -silent-crashes -northline-${role}check -logFile `"$log`""
+            $argsList="-batchmode -nographics -runInBackground -silent-crashes -northline-${role}check -northline-roundlink -logFile `"$log`""
             return Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList $argsList -PassThru
           }
           $owner=Start-Link 'host'
