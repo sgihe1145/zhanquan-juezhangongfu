@@ -75,7 +75,7 @@ Shader "Northline/RelayHall"
                 if(id==4)c=i.c.rgb*1.12;
                 c=lerp(c,float3(.81,.81,.8),min(.18,length(i.world-_WorldSpaceCameraPos)*.003));
                 #ifndef UNITY_COLORSPACE_GAMMA
-                c=SRGBToLinear(max(0,c));
+                c=pow(max(c,0.0),2.2);
                 #endif
                 return float4(c,1);
             }
