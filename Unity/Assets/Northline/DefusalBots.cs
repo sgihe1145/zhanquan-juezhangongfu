@@ -39,7 +39,7 @@ namespace Northline
             }
             return true;
         }
-        int plannedRound,planSite,assigned=-1;
+        int plannedRound,planSite,assigned=-1,streak;
         bool recovering;
         float reconsider;
         // Decide once per round on the host. Follow a human's actual transition
@@ -49,7 +49,9 @@ namespace Northline
             if(plannedRound!=r.number)
             {
                 bool lost=plannedRound>0 && r.attack!=r.lastWinner && r.number!=7;
-                planSite=lost && random.Next(4)!=0?1-planSite:random.Next(2);
+                int next=streak>=2 || lost && random.Next(4)!=0?1-planSite:random.Next(2);
+                streak=next==planSite?streak+1:1;
+                planSite=next;
                 plannedRound=r.number;assigned=-1;reconsider=0;
             }
             if(r.carrier>=0 && Human[r.carrier])
@@ -138,6 +140,10 @@ namespace Northline
             nav.last=p.position;
             if(victim[k]>=0)move*=.34f;
             nav.idleYaw=move.sqrMagnitude>.01f?Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg:p.yaw;
+            // At a waypoint face the play area again. Arrival yaw is frequently
+            // the direction of the last 90 degree turn around a prop.
+            if(!attack && !armed && move.sqrMagnitude<.01f)
+                nav.idleYaw=180+(float)System.Math.Sin(State.time*1.4f+k)*45;
             if(attack && armed && zone==1 && move.sqrMagnitude<.01f)
                 nav.idleYaw=k/2==0?-147:k/2==2?-33:-90;
             if(p.lastAttacker>=0 && p.sinceHit<1.3f)nav.idleYaw=p.damageBearing;

@@ -52,7 +52,7 @@ namespace Northline
             QualitySettings.vSyncCount = bench ? 0 : 1;
             Application.targetFrameRate = bench ? -1 : 144;
             if(MobilePad.Active)NorthlineQuality.MobileFrameRate(false);
-            sim = new MatchSimulation(mode);
+            sim = new MatchSimulation(mode,System.Environment.TickCount);
             reel=bench && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-northline-reel")>=0;
             if(reel)
             {

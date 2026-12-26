@@ -19,7 +19,10 @@ namespace Northline
                 throw new System.Exception("missing original sports court, district or uniform");
             for(int i=0;i<district.floors.Length;i++)
                 if(district.floors[i].sharedMesh!=district.cut[i])throw new System.Exception("uncut surface");
-            UnityEngine.Debug.Log("NLDEF district and Student active");
+            var music=GameObject.Find("Second courtyard | shelter").GetComponent<AudioSource>();
+            if(!music || !music.loop || !music.clip || music.clip.length<45 || music.volume<=0)
+                throw new System.Exception("Defusal score setup");
+            UnityEngine.Debug.Log("NLDEF district, Student and score active");
             ScreenCapture.CaptureScreenshot(prefix+"shop.png");
             yield return null;yield return null;
             Purchase(4);
@@ -47,6 +50,7 @@ namespace Northline
                 ("yard",13f,0f,-21f,-31f,-5f), ("ruin",-21.7f,0f,-7.4f,-43f,-13f),
                 ("oval",-18.9f,0f,-23.7f,17f,-7f),("east",23f,0f,24f,180f,20f),
                 ("switch",19.1f,-6f,-5.9f,30f,-4f), ("team",1.5f,0f,-23.4f,-150f,11f),
+                ("sleeve",-2.1f,0f,-25.1f,111f,12f),
                 ("ramp",-12f,0f,-24f,0f,17f), ("breach",-3f,0f,-5f,0f,-3f)
             };
             var body=GameObject.Find("Body 0").GetComponent<CharacterController>();

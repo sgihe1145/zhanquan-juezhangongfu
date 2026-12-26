@@ -166,7 +166,7 @@ namespace Northline
         public void Begin()
         {
             if(!CanStart) return;
-            Simulation=new MatchSimulation(Mode);
+            Simulation=new MatchSimulation(Mode,System.Environment.TickCount);
             for(int i=0;i<6;i++) if(Seats.present[i])
             {
                 Simulation.BeginDeployment(i);

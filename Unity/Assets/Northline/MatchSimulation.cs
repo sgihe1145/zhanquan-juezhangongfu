@@ -53,8 +53,14 @@ namespace Northline
         public const float Tick=1/60f;
         struct Grenade { public Vector3 position, velocity; public float life; public int owner; }
         readonly List<Grenade> grenades=new List<Grenade>();
-        public MatchSimulation(GameMode mode)
+        public MatchSimulation(GameMode mode,int? defusalSeed=null)
         {
+            // Repeatable offline checks, independent host-owned variation in play.
+            if(mode==GameMode.Defusal && defusalSeed.HasValue)
+            {
+                random=new System.Random(unchecked(909+defusalSeed.Value));
+                shotRandom=new System.Random(unchecked(7417+defusalSeed.Value));
+            }
             State=new MatchState(mode);
             Physics.SyncTransforms();
             if(State.Defuse){hall=new DefusalHall();hall.BuildPaths();}
