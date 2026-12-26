@@ -99,6 +99,10 @@ namespace Northline
             float y=Mathf.Clamp(v.z>.01f?(1-v.y)*h:h*.42f,140,h-235)+row;
             x=Mathf.Clamp(x,86,w-86);
             if(Mathf.Abs(x-w*.5f)<105 && Mathf.Abs(y-h*.5f)<58)y=h*.5f-106+row;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if(Event.current.type!=EventType.Repaint)return;
+            MobilePad.PlaceSiteLabel(ref x,ref y);
+#endif
             RectAt(x-70,y-15,140,30,Shadow);RectAt(x-70,y-15,3,30,tint);
             Text(x-68,y-11,15,tint,title+"   "+Mathf.RoundToInt(Vector3.Distance(point,view.transform.position))+" m",136,Middle);
         }
@@ -182,6 +186,9 @@ namespace Northline
             if(!scoped && r.phase!=Phase.Buy)
             {
                 RoundRadar(s,me);
+#if UNITY_ANDROID && !UNITY_EDITOR
+                MobilePad.BeginSiteLabels();
+#endif
                 if(armed)SiteLabel(r.device,"装置 "+Letters[r.site],Warning,w,h,0);
                 else
                 {

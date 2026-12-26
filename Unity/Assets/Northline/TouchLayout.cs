@@ -38,6 +38,44 @@ namespace Northline
         internal static bool Overlap(int i)=>collision[i];
         internal static bool RoundLayout=>editRound;
         internal static bool ValidLayout=>valid;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // Match HUD only. Keep the projected bearing, sliding labels vertically
+        // before moving them sideways within the same half of the display.
+        static readonly Rect[] placedLabels=new Rect[3];
+        static int labelCount;
+        internal static void BeginSiteLabels(){labelCount=0;}
+        internal static void PlaceSiteLabel(ref float x,ref float y)
+        {
+            var stick=new Vector2(161,h-211);
+            for(int i=0;i<N;i++)if(owners[i]==Key.Move){stick=starts[i];break;}
+            var pad=new Rect(stick.x-102,stick.y-102,204,204);
+            var radar=new Rect(26,88,174,134);
+            var centre=new Rect(w/2-55,h/2-54,110,108);
+            var pickup=new Rect(w/2-155,h/2+76,310,36);
+            float direction=x<w/2?1:-1;
+            for(int column=0;column<3;column++)
+            {
+                float dx=direction*156*column;
+                float cx=x+dx;
+                if((cx-w/2)*direction>0)cx=x-dx;
+                cx=Mathf.Clamp(cx,86,w-86);
+                for(int k=0;k<h/5;k++)
+                {
+                    float cy=y+(k%2==0?1:-1)*((k+1)/2)*10;
+                    if(cy<128 || cy>h-176)continue;
+                    var box=new Rect(cx-74,cy-18,148,36);
+                    if(box.Overlaps(pad) || box.Overlaps(radar) || box.Overlaps(centre) || box.Overlaps(pickup))continue;
+                    bool busy=false;
+                    for(int j=0;j<count && !busy;j++)busy=box.Overlaps(keys[j].box);
+                    for(int j=0;j<labelCount && !busy;j++)busy=box.Overlaps(placedLabels[j]);
+                    if(busy)continue;
+                    x=cx;y=cy;
+                    if(labelCount<placedLabels.Length)placedLabels[labelCount++]=box;
+                    return;
+                }
+            }
+        }
+#endif
         internal static int Size=>chosen<0?100:Mathf.RoundToInt(100*keys[chosen].box.width/defaults[chosen].width);
         internal static bool Editable(int i)
         {
