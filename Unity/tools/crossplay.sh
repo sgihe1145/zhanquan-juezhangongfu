@@ -9,16 +9,23 @@ image='system-images;android-34;google_apis;x86_64'
 sudo apt-get update -qq >apt.log && sudo apt-get install -y --no-install-recommends wine64 xvfb xauth >>apt.log &
 packages=$!
 sdkmanager "emulator" "platform-tools" "$image" >sdk.log
-echo no | avdmanager create avd -f -n nl -k "$image" -d pixel_2
+export ANDROID_AVD_HOME="$RUNNER_TEMP/nl-devices"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd -f -n nl -k "$image" -d pixel_2 -p "$ANDROID_AVD_HOME/nl.avd"
+test -s "$ANDROID_AVD_HOME/nl.avd/config.ini"
+printf 'avd.ini.encoding=UTF-8\npath=%s/nl.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" >"$ANDROID_AVD_HOME/nl.ini"
+emulator -list-avds | grep -Fx nl
 emulator -avd nl -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 2 >evidence/emulator.log 2>&1 &
 function diagnostics() {
     cp player/host.log evidence/ 2>/dev/null || true
     tail -20 evidence/emulator.log
     tail -18 evidence/wine.log || true
+    tail -15 evidence/host.log || true
     grep -Ei 'NLLINK|error|exception' evidence/host.log | tail -12 || true
     timeout 10 adb logcat -d >evidence/logcat.txt || true
     grep -Ei 'NLLINK|NLMOBILE|Unity.*(error|exception)|AndroidRuntime.*FATAL|UnsatisfiedLink|Fatal signal' evidence/logcat.txt | tail -35 || true
     timeout 10 adb exec-out screencap -p > evidence/final.png || true
+    tail -50 evidence/logcat.txt | grep -E "Unity|AndroidRuntime|DEBUG" | cut -c 1-180 || true
     adb emu kill || true
 }
 trap diagnostics EXIT
@@ -26,7 +33,7 @@ wait "$packages"
 Xvfb :99 -screen 0 1280x720x24 &
 wine=/usr/lib/wine/wine64
 "$wine" cmd /c ver
-timeout 120 adb wait-for-device
+timeout 65 adb wait-for-device
 for i in {1..120}; do
   if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
   sleep 2
