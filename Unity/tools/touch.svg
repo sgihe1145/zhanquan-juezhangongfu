@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 400 400" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<!-- fire, scope, jump, crouch -->
+<g transform="rotate(38 50 50)"><path fill="white" d="M38 38 Q39 21 50 10 Q61 21 62 38Z M35 45H65V78H35Z M35 85H65"/><path d="M22 51V70 M78 37V54"/></g>
+<g transform="translate(100)"><circle cx="50" cy="50" r="31"/><path d="M50 7V33 M50 67V93 M7 50H33 M67 50H93"/><circle cx="50" cy="50" r="3"/></g>
+<g transform="translate(200)"><circle cx="46" cy="21" r="8" fill="white"/><path stroke-width="9" d="M34 54L45 38L66 34L76 14 M44 37L23 43L15 57 M36 55L59 50L70 66 M36 55L25 75L12 84"/></g>
+<g transform="translate(300)"><circle cx="61" cy="22" r="8" fill="white"/><path stroke-width="9" d="M29 61L49 38L60 54L81 50 M28 61L59 63L74 85 M29 61L40 76L15 83"/></g>
+<!-- reload, grenade, pack, aid -->
+<g transform="translate(0 100)"><path d="M73 29A31 31 0 1 0 78 64 M75 12V32H55"/><path fill="white" d="M45 41L50 33L55 41V65H45Z"/></g>
+<g transform="translate(100 100) rotate(26 50 50)"><rect x="25" y="32" width="46" height="53" rx="18"/><path d="M38 32V20H60 M29 17H70L84 52 M25 50H71 M25 66H71 M48 34V85"/></g>
+<g transform="translate(200 100)"><rect x="13" y="30" width="74" height="51" rx="7"/><path d="M35 28V19H65V28 M13 49H87 M29 43V61 M71 43V61"/></g>
+<g transform="translate(300 100)"><path fill="white" d="M40 17H60V40H83V60H60V83H40V60H17V40H40Z"/></g>
+<!-- pause, more, switch, enemy -->
+<g transform="translate(0 200)" stroke-width="11"><path d="M35 25V75M65 25V75"/></g>
+<g transform="translate(100 200)" fill="white"><circle cx="22" cy="50" r="5"/><circle cx="50" cy="50" r="5"/><circle cx="78" cy="50" r="5"/></g>
+<g transform="translate(200 200)" stroke-width="7"><path d="M15 35H83L66 18 M85 65H17L34 82"/></g>
+<g transform="translate(300 200)"><path d="M9 28L50 52L91 28V46L50 73L9 46Z" fill="white"/></g>
+<!-- movement, hit, critical, damage -->
+<g transform="translate(0 300)" stroke-width="7"><path d="M15 50L50 20L85 50M15 80L50 50L85 80"/></g>
+<g transform="translate(100 300)" stroke-width="5"><path d="M15 15L33 33M85 15L67 33M15 85L33 67M85 85L67 67"/></g>
+<g transform="translate(200 300)" fill="white"><path d="M7 7L32 24L33 33L24 32Z M93 7L68 24L67 33L76 32Z M7 93L32 76L33 67L24 68Z M93 93L68 76L67 67L76 68Z"/></g>
+<g transform="translate(300 300)" stroke="none" fill="white"><path d="M4 20Q50 -14 96 20Q50 1 4 20 M44 14L50 22L56 14Z"/></g>
+</svg>

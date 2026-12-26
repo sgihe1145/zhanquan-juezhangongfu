@@ -99,6 +99,8 @@ namespace Northline
         int lastHits,lastEvent,received;
         bool first=true;
         Vector3 eye;
+        internal Vector3 RenderedPosition(Member p)=>rigs[p.slot].transform.position;
+        internal float DamageTime {get;private set;}
         public float HitTime {get;private set;}
         public float DownTime {get;private set;}
         public float Ads => ads;
@@ -553,14 +555,15 @@ namespace Northline
             phase+=dt*me.speed*1.25f;
             if(me.speed>1 && me.Up && me.position.y<.6f && (soundStep-=dt)<=0)
             {audio.PlayOneShot(step,.21f);soundStep=me.speed>6?.31f:.44f;}
-            HitTime-=dt;DownTime-=dt;
-            if(me.hits!=lastHits){audio.PlayOneShot(hit,.32f);HitTime=.18f;lastHits=me.hits;}
-            if(received!=me.received){received=me.received;audio.PlayOneShot(me.Up?cloth:hit,me.Up?.45f:.67f);}
+            HitTime-=dt;DownTime-=dt;DamageTime-=dt;
+            if(me.staging || me.lastAttacker<0)DamageTime=0;
+            if(me.hits!=lastHits){audio.PlayOneShot(hit,.32f);HitTime=MobilePad.Active?.39f:.18f;lastHits=me.hits;}
+            if(received!=me.received){received=me.received;DamageTime=1.05f;audio.PlayOneShot(me.Up?cloth:hit,me.Up?.45f:.67f);}
             for(int j=Mathf.Max(lastEvent,s.eventCount-s.events.Length);j<s.eventCount;j++)
             {
                 var e=s.events[j%s.events.Length];
                 if(e.attacker!=local) continue;
-                if(e.outcome!=MatchState.Outcome.Eliminated) DownTime=.33f;
+                if(e.outcome!=MatchState.Outcome.Eliminated) DownTime=MobilePad.Active?.55f:.33f;
                 audio.PlayOneShot(e.outcome==MatchState.Outcome.Eliminated?notice:latch,.43f);
             }
             lastEvent=s.eventCount;

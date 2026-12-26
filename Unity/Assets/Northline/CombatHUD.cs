@@ -26,7 +26,7 @@ namespace Northline
         {
             if(Event.current.type!=EventType.Repaint) return;
             Vector2 c=new Vector2(w/2,h/2);
-            if(me.Up && (drawing.HitTime>0 || drawing.DownTime>0))
+            if(!MobilePad.Active && me.Up && (drawing.HitTime>0 || drawing.DownTime>0))
             {
                 bool down=drawing.DownTime>0;
                 float t=down?drawing.DownTime/.33f:drawing.HitTime/.18f;
@@ -39,7 +39,7 @@ namespace Northline
                     Stroke(c,45+90*j,inner,length,down?3:2,tint);
                 }
             }
-            if(me.Up && me.lastAttacker>=0 && me.sinceHit<.87f)
+            if(!MobilePad.Active && me.Up && me.lastAttacker>=0 && me.sinceHit<.87f)
             {
                 float alpha=1-Mathf.SmoothStep(0,1,me.sinceHit/.87f);
                 float bearing=Mathf.DeltaAngle(yaw,me.damageBearing);
@@ -67,15 +67,15 @@ namespace Northline
                     banner=true;
                     bool confirmed=report.outcome==MatchState.Outcome.Eliminated;
                     var tint=confirmed?Medic:Gold;
-                    float y=c.y+54+5*Mathf.Clamp01(age*8);
+                    float y=c.y+(MobilePad.Active?125:54)+5*Mathf.Clamp01(age*8);
                     Panel(new Rect(c.x-157,y,314,36),Ink);
                     Panel(new Rect(c.x-157,y,3,36),tint);
                     Text(c.x-144,y+5,18,tint,confirmed?"确认淘汰":action);
                     Text(c.x-54,y+6,16,Color.white,Actor(report.victim));
                     Text(c.x+23,y+6,16,tint,confirmed?$"{report.distance:F0} m":$"{report.distance:F0} m    +100",118,TextAnchor.MiddleRight);
                 }
-                if(rows==3 || (!mine && !self && report.attacker/6!=local/6)) continue;
-                float top=80+rows++*31;
+                if((MobilePad.Active && (MobilePad.Expanded || rows>=1)) || rows==3 || (!mine && !self && report.attacker/6!=local/6)) continue;
+                float top=(MobilePad.Active?110:80)+rows++*31;
                 float x=w-310;
                 Panel(new Rect(x,top,288,28),new Color(.025f,.051f,.073f,mine||self?.91f:.66f));
                 if(mine || self) Panel(new Rect(x,top,3,28),mine?Gold:Warning);

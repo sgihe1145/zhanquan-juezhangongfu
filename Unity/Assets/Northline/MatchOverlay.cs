@@ -191,6 +191,11 @@ namespace Northline
         void Overlay(MatchState s,Member me,float w,float h,bool scoped)
         {
             if(paused || s.finished) {RectAt(0,0,w,h,new Color(.012f,.032f,.046f,.63f));return;}
+            if(MobilePad.Active)
+            {
+                if(Event.current.type==EventType.Repaint)HandsetOverlay(s,me,w,h,scoped);
+                return;
+            }
             if(me.Up && !scoped) Markers(s,me,w,h);
             if(me.Up && me.lastAttacker>=0 && me.sinceHit<.6f)
             {

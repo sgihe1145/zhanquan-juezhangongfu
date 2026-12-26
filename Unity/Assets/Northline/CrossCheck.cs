@@ -16,7 +16,16 @@ namespace Northline
             using(var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
             using(var activity=unity.GetStatic<AndroidJavaObject>("currentActivity"))
             using(var intent=activity.Call<AndroidJavaObject>("getIntent"))
-                client=intent.Call<string>("getStringExtra","northlineTest")=="loopback";
+            {
+                string check=intent.Call<string>("getStringExtra","northlineTest");
+                if(check=="hud")
+                {
+                    StartMatch(GameMode.Conquest);
+                    match.StartCoroutine(match.HandsetCheck());
+                    return true;
+                }
+                client=check=="loopback";
+            }
             }
             catch(AndroidJavaException){client=false;}
 #endif

@@ -30,7 +30,7 @@ function diagnostics() {
     grep -Ei 'NLLINK|error|exception' evidence/host.log | tail -12 || true
     timeout 10 adb logcat -d >evidence/logcat.txt || true
     grep -E " E CRASH +: +#00| E CRASH +: signal| I Unity " evidence/logcat.txt | tail -8 || true
-    grep -Ei 'NLLINK|NLMOBILE|Unity.*(error|exception)|AndroidRuntime.*FATAL|UnsatisfiedLink|Fatal signal' evidence/logcat.txt | tail -35 || true
+    grep -Ei 'NLHUD|NLLINK|NLMOBILE|Unity.*(error|exception)|AndroidRuntime.*FATAL|UnsatisfiedLink|Fatal signal' evidence/logcat.txt | tail -35 || true
     timeout 10 adb exec-out screencap -p > evidence/final.png || true
     tail -50 evidence/logcat.txt | grep -E "Unity|AndroidRuntime|DEBUG" | cut -c 1-180 || true
     adb emu kill || true
@@ -84,3 +84,21 @@ sleep 5
 wait_log 'NLLINK GUEST OK Android' 1
 grep 'NLLINK HOST OK' player/host.log
 ! adb logcat -d -s Unity | grep -E 'Exception:|NLLINK failed'
+
+# Also exercise the actual match buttons, graphics and damage feedback on Android.
+adb exec-out screencap -p > evidence/chapter.png
+adb shell am force-stop com.northline.wardog
+adb shell am start -n "$component" --es northlineTest hud
+wait_log 'NLHUD deploy' 60
+sleep 2
+adb exec-out screencap -p > evidence/deployment.png
+adb shell input tap 1100 650
+wait_log 'NLHUD ready' 35
+adb exec-out screencap -p > evidence/playing.png
+adb shell input tap 1206 338
+wait_log 'NLHUD aim' 15
+sleep 2
+adb shell input tap 1206 338
+wait_log 'NLHUD feedback OK' 35
+adb pull /sdcard/Android/data/com.northline.wardog/files/combat.png evidence/combat.png
+if adb logcat -d -s Unity | grep -E 'Exception:|NLLINK failed'; then exit 1; fi

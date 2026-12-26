@@ -11,8 +11,8 @@ namespace Northline
     // All geometry is in the same 1280 x 720 reference space as the existing HUD.
     internal static class MobilePad
     {
-        internal enum Page { Menu, Tour, Album, Reading, Story, Match, Sport }
-        internal enum Key { None, Move, Look, Menu, Continue, Pause, Next, Jump, Crouch, Fire, Aim, Reload, Swap, Grenade, Aid, Kit, Mark, Request, Inspect, Role, Quality }
+        internal enum Page { Menu, Tour, Album, Reading, Story, Match, Sport, Down }
+        internal enum Key { None, Move, Look, Menu, Continue, Pause, Next, Jump, Crouch, Fire, Aim, Reload, Swap, Grenade, Aid, Kit, Mark, Request, Inspect, Role, More }
         const int N=12;
         static readonly Key[] owners=new Key[N];
         static readonly Vector2[] starts=new Vector2[N];
@@ -42,6 +42,30 @@ namespace Northline
         {
             keys[count++]=new Button{key=key,name=name,box=new Rect(x-d*.5f,y-d*.5f,d,d)};
         }
+        static bool expanded,rescue,canGiveUp;
+        public static bool Expanded=>expanded;
+        static Texture2D atlas;
+        internal static void Icon(int id,float x,float y,float size,Color color)
+        {
+            if(!atlas)atlas=Resources.Load<Texture2D>("TouchAtlas");
+            GUI.color=color;
+            GUI.DrawTextureWithTexCoords(new Rect(x-size/2,y-size/2,size,size),atlas,
+                new Rect((id%4)*.25f,(3-id/4)*.25f,.25f,.25f));
+            GUI.color=Color.white;
+        }
+        static void Box(Key key,string name,float x,float y,float width,float height)
+        {
+            keys[count++]=new Button{key=key,name=name,box=new Rect(x,y,width,height)};
+        }
+        internal static void Context(MatchState state,Member me)
+        {
+            rescue=false;
+            canGiveUp=!state.Sport && !me.Up && me.down<7 && me.rescuer<0;
+            if(me.Up && !state.Sport)
+                foreach(var q in state.players)
+                    if(q.Side==me.Side && !q.Up && !q.staging && (q.position-me.position).sqrMagnitude<=10)
+                    {rescue=true;break;}
+        }
         static void Layout()
         {
             count=0;
@@ -61,25 +85,35 @@ namespace Northline
                 Add(Key.Fire,"掩护",w-86,h-249,100);
                 return;
             }
+            if(mode==Page.Down)
+            {
+                if(canGiveUp)Box(Key.Jump,"重新部署",w*.5f-100,h*.5f+190,200,54);
+                return;
+            }
             bool sport=mode==Page.Sport;
-            Add(Key.Fire,sport?"触碰":"开火",w-155,h-292,116);
-            Add(Key.Crouch,"蹲起",w-247,h-185,78);
-            Add(Key.Jump,"跳跃",w-55,h-210,78);
+            Add(Key.Fire,sport?"触碰":"",w-153,h-266,124);
+            Add(Key.Crouch,"",w-158,h-102,92);
+            Add(Key.Jump,"",w-55,h-150,86);
             if(sport)return;
-            Add(Key.Aim,"瞄准",w-54,h-382,81);
-            Add(Key.Reload,"换弹",w-152,h-181,78);
-            Add(Key.Swap,"切换",w-328,h-179);
-            Add(Key.Grenade,"投掷",w-272,h-295,76);
-            Add(Key.Aid,"救援",w-173,h-407,84);
-            Add(Key.Kit,"装备",w-330,h-94);
-            Add(Key.Mark,"标记",67,189);
-            Add(Key.Request,"请求",147,189);
-            Add(Key.Inspect,"检视",227,189);
-            Add(Key.Role,"兵种",307,189);
+            Add(Key.Fire,"",102,h-452,96);
+            Add(Key.Aim,"",w-74,h-382,92);
+            Add(Key.Reload,"",w-267,h-163,86);
+            Add(Key.Grenade,"",w-361,h-85,84);
+            Add(Key.Kit,"",362,h-85,84);
+            if(rescue)Add(Key.Aid,"",w-297,h-277,93);
+            Box(Key.Swap,"",w/2-162,h-93,324,74);
+            Add(Key.More,"",w-151,62,68);
+            if(expanded)
+            {
+                Box(Key.Mark,"标记",w-390,109,111,54);
+                Box(Key.Request,"请求",w-272,109,111,54);
+                Box(Key.Inspect,"检视",w-390,169,111,54);
+                Box(Key.Role,"兵种",w-272,169,111,54);
+            }
         }
         public static void Reset()
         {
-            System.Array.Clear(owners,0,N);
+            expanded=false;System.Array.Clear(owners,0,N);
             held=pressed=released=0;tap=false;Look=Move=Vector2.zero;
         }
         static void Frame(Page page,int width,int height)
@@ -98,6 +132,8 @@ namespace Northline
                 Key key=mode==Page.Menu?Key.Menu:mode==Page.Reading?Key.Continue:
                     mode!=Page.Album && p.x<w*.38f && p.y>h*.40f?Key.Move:Key.Look;
                 for(int j=0;j<count;j++)if(keys[j].box.Contains(p)){key=keys[j].key;break;}
+                if(key==Key.More)expanded=!expanded;
+                else if(key!=Key.Move)expanded=false;
                 owners[i]=key;pressed|=1<<(int)key;
             }
             var k=owners[i];if(k==Key.None)return;
@@ -150,22 +186,64 @@ namespace Northline
             GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,c,0,r.width*.5f);
             GUI.color=Color.white;
         }
-        public static void Draw(Font font)
+        static int Glyph(Key k)
+        {
+            switch(k)
+            {
+                case Key.Fire:return 0;
+                case Key.Aim:return 1;
+                case Key.Jump:return 2;
+                case Key.Crouch:return 3;
+                case Key.Reload:return 4;
+                case Key.Grenade:return 5;
+                case Key.Kit:return 6;
+                case Key.Aid:return 7;
+                case Key.Pause:return 8;
+                case Key.More:return 9;
+                default:return -1;
+            }
+        }
+        public static void Draw(Font font,Member me=null,bool aimed=false)
         {
             if(!Active || mode==Page.Menu || mode==Page.Album || Event.current.type!=EventType.Repaint)return;
             if(label==null)label=new GUIStyle(GUI.skin.label){font=font,alignment=TextAnchor.MiddleCenter,fontSize=19,padding=new RectOffset()};
             for(int j=0;j<count;j++)
             {
                 var key=keys[j];var r=key.box;
-                bool active=Held(key.key);
-                Disc(r,active?FieldUI.Amber:new Color(.77f,.85f,.91f,.47f));
-                if(!active)Disc(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color(.025f,.057f,.084f,.76f));
-                label.normal.textColor=active?FieldUI.Navy:Color.white;
-                GUI.Label(r,key.name,label);
+                bool active=Held(key.key) || (me!=null && (key.key==Key.Aim && aimed ||
+                    key.key==Key.Crouch && me.Low>.4f || key.key==Key.More && expanded));
+                if(me!=null && key.key==Key.Swap)continue; // Weapon strip is the hit target.
+                if(me!=null && r.width!=r.height)
+                {
+                    FieldUI.RectAt(r.x,r.y,r.width,r.height,active?FieldUI.Amber:FieldUI.Navy);
+                    label.normal.textColor=active?FieldUI.Navy:Color.white;
+                    GUI.Label(r,key.name,label);continue;
+                }
+                int icon=me!=null && !(mode==Page.Sport && key.key==Key.Fire)?Glyph(key.key):-1;
+                bool main=key.key==Key.Fire && r.width>100;
+                var edge=active?FieldUI.Amber:main?new Color(1,.84f,.56f,.9f):new Color(.89f,.95f,1,.48f);
+                Disc(r,edge);
+                if(!active)
+                {
+                    float inset=main?3:1.5f;
+                    Disc(new Rect(r.x+inset,r.y+inset,r.width-2*inset,r.height-2*inset),new Color(.02f,.05f,.08f,.76f));
+                }
+                Color tone=active?FieldUI.Navy:Color.white;
+                if(icon<0){label.normal.textColor=tone;GUI.Label(r,key.name,label);continue;}
+                bool badge=key.key==Key.Grenade || key.key==Key.Kit && me.kit>0;
+                if(badge && !active && (key.key==Key.Kit || me.grenades==0))tone.a=.45f;
+                Icon(icon,r.center.x,r.center.y,r.width*.58f,tone);
+                if(badge)
+                {
+                    var counter=new Rect(r.xMax-27,r.yMax-27,34,32);
+                    Disc(counter,FieldUI.Navy);label.normal.textColor=FieldUI.Amber;
+                    GUI.Label(counter,(key.key==Key.Grenade?me.grenades:Mathf.CeilToInt(me.kit)).ToString(),label);
+                }
             }
-            if(mode==Page.Reading)return;
-            var center=new Vector2(168,h-224);
+            if(mode==Page.Reading || mode==Page.Down)return;
+            var center=new Vector2(161,h-211);
             for(int i=0;i<N;i++)if(owners[i]==Key.Move){center=starts[i];break;}
+            if(Sprint)Icon(12,center.x,center.y-117,42,FieldUI.Amber);
             Disc(new Rect(center.x-94,center.y-94,188,188),new Color(.02f,.043f,.07f,.32f));
             var knob=center+new Vector2(Move.x,-Move.y)*68;
             Disc(new Rect(knob.x-35,knob.y-35,70,70),Sprint?FieldUI.Amber:new Color(.86f,.91f,.94f,.53f));
@@ -173,6 +251,7 @@ namespace Northline
         public static string Hint(string value)
         {
             if(string.IsNullOrEmpty(value))return value;
+            if(value.Contains("空格  放弃救援"))return "等待救援，或点下方重新部署";
             if(value.Contains("（K 切换）"))return value.Replace("（K 切换）","");
             if(value.StartsWith("WASD"))return "左侧滑动移动，右侧滑动转向";
             if(value.Contains("1–4 切换兵种"))return "点兵种切换    /    按住投掷，松手投出";
@@ -191,6 +270,19 @@ namespace Northline
         }
         public static void Verify()
         {
+            foreach(int width in new[]{1280,1440,1600,1728})
+            {
+                expanded=rescue=true;
+                Frame(Page.Match,width,720);expanded=true;Layout();
+                for(int i=0;i<count;i++)
+                {
+                    var r=keys[i].box;
+                    if(r.x<0 || r.y<0 || r.xMax>w || r.yMax>h)throw new System.Exception("Control out of bounds");
+                    for(int j=0;j<i;j++)if(r.Overlaps(keys[j].box))
+                        throw new System.Exception("Touch overlap "+keys[i].key+"/"+keys[j].key);
+                }
+            }
+            expanded=rescue=false;
             Frame(Page.Match,1600,720);
             Input(0,new Vector2(160,480),true,false,false);
             Input(1,new Vector2(1445,428),true,false,false);
@@ -203,6 +295,11 @@ namespace Northline
             if(!Sprint || !Held(Key.Fire) || Down(Key.Fire) || Look.x<=0 || Look.y>=0)throw new System.Exception("Multitouch");
             Input(1,Vector2.zero,false,true,false);
             if(!Up(Key.Fire))throw new System.Exception("Touch release");
+            Frame(Page.Down,1280,720);
+            canGiveUp=true;Layout();
+            Input(0,new Vector2(640,575),true,false,false);
+            if(!Down(Key.Jump))throw new System.Exception("Redeploy");
+            canGiveUp=false;
             Frame(Page.Menu,1280,720);Reset();
         }
     }

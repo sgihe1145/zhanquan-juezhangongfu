@@ -98,6 +98,7 @@ namespace Northline
         {
             paused = !paused;
             grenadeKey=false;
+            if(MobilePad.Active)aim=examine=false;
             SetCursor();
         }
 
@@ -187,9 +188,10 @@ namespace Northline
             var actor=state.players[local];
             if(MobilePad.Down(PadKey.Pause)){TogglePause();return;}
             if(actor.staging || onMap || dive>0){crouchLatch=false;return;}
-            if(!actor.Up)crouchLatch=false;
+            if(!actor.Up)crouchLatch=aim=false;
             else if(MobilePad.Down(PadKey.Crouch))crouchLatch=!crouchLatch;
-            aim=!state.Sport && MobilePad.Held(PadKey.Aim);
+            if(MobilePad.Down(PadKey.Aim))aim=!aim;
+            if(state.Sport || MobilePad.Down(PadKey.Swap) || MobilePad.Down(PadKey.Reload))aim=false;
             examine=MobilePad.Held(PadKey.Inspect);
             float factor=aim?(actor.weapon==2?.35f:.65f):1;
             yaw+=MobilePad.Look.x*factor;
@@ -277,7 +279,8 @@ namespace Northline
                 if(!paused)NorthlineQuality.Budget();
                 var current=online?room?.State:sim?.State;
                 bool menu=current==null || paused || current.finished || current.players[local].staging || onMap || dive>0;
-                MobilePad.Sample(menu?MobilePad.Page.Menu:current.Sport?MobilePad.Page.Sport:MobilePad.Page.Match);
+                if(!menu)MobilePad.Context(current,current.players[local]);
+                MobilePad.Sample(menu?MobilePad.Page.Menu:!current.players[local].Up?MobilePad.Page.Down:current.Sport?MobilePad.Page.Sport:MobilePad.Page.Match);
             }
             if (online) { UpdateOnline(); return; }
             if (sim == null) return;
@@ -531,7 +534,7 @@ namespace Northline
             }
             if (bench && !feedbackTest && !reel && !deploymentTest && hudFrame!=Time.frameCount) return;
             Overlay(s,me,w,h,scoped);
-            if(!paused && !s.finished)MobilePad.Draw(font);
+            if(!paused && !s.finished)MobilePad.Draw(font,me,aim);
             if(!s.finished && !paused) return;
             float x=w*.5f-248,y=h*.5f-184;
             Panel(new Rect(x,y,496,368),Ink);
@@ -562,7 +565,7 @@ namespace Northline
                 if(MobilePad.Active)
                 {
                     Text(x+30,y+137,17,Color.white,"左侧移动，推满疾跑。右侧滑动转向。");
-                    Text(x+30,y+166,16,Color.white,s.Sport?"轻触对手，带旗返回己方基地。":"按住瞄准或开火时可拖动。松开投掷键出手。");
+                    Text(x+30,y+166,16,Color.white,s.Sport?"轻触对手，带旗返回己方基地。":"点瞄准开关瞄镜，按住开火可拖动。点弹药栏切枪。");
                     if(Button(x+29,y+191,437,"画质    "+NorthlineQuality.Names[NorthlineQuality.Mode]))CycleQuality();
                 }
                 else

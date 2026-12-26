@@ -46,7 +46,8 @@ namespace Northline
             if(onMap)
             {
                 var rot=Quaternion.Euler(74,-90,0);
-                float distance=Mathf.Max(133,238/(view.aspect*1.02f));
+                float distance=MobilePad.Active?Mathf.Max(166,228/((view.aspect-.70f)*1.02f)):
+                    Mathf.Max(133,238/(view.aspect*1.02f));
                 view.fieldOfView=54;
                 view.transform.SetPositionAndRotation(new Vector3(1,0,61)-rot*Vector3.forward*distance,rot);
             }
@@ -147,6 +148,12 @@ namespace Northline
                 var v=MapPoint(p.position,w,h);
                 Diamond(v.x,v.y,10,Navy);Diamond(v.x,v.y,6,p.Squad==me.Squad?Medic:team);
             }
+            if(MobilePad.Active)
+            {
+                RectAt(22,96,207,39,Shadow);
+                Text(37,101,18,Ice,"选择部署点");
+            }
+            int index=0;
             foreach(int id in Locations)
             {
                 bool open=MatchSimulation.Resolve(s,me,id,out var point);
@@ -156,6 +163,27 @@ namespace Northline
                 float x=v.x,y=v.y;
                 bool active=id==selectedPoint && open;
                 Color tint=node?MatchView.Team(s.owner[id-2]):team;
+                if(MobilePad.Active)
+                {
+                    // Bind each tap to one row; no invisible label boxes over adjacent points.
+                    float rowY=140+index++*65;
+                    bool locked=node && s.Assault && id-2!=(me.Side==0?s.stage-1:s.stage);
+                    string mark=node?Letters[id-2]:id==1?"H":id==5?"L":"R";
+                    var card=new Rect(22,rowY,207,60);
+                    var color=active?Amber:open?team:locked?Pale:tint;
+                    RectAt(card.x,rowY,207,60,active?Amber:Navy);
+                    RectAt(card.x,rowY,4,60,color);
+                    Text(32,rowY+14,21,active?Navy:color,mark,38,Middle);
+                    Text(75,rowY+4,19,active?Navy:open?Color.white:Pale,PointName(id),140);
+                    Text(75,rowY+31,15,active?Navy:Pale,active?"已选中":open?"可部署":locked?"未开放":"不可部署",135);
+                    if(node)RectAt(22,rowY+57,207*Mathf.Abs(s.progress[id-2]),3,s.progress[id-2]>0?Ice:Ember);
+                    if(active)Diamond(x,y,36,Amber);
+                    Diamond(x,y,29,Navy);Diamond(x,y,23,color);
+                    Text(x-18,y-12,17,Navy,mark,36,Middle);
+                    if(MobilePad.ButtonAt(card,GUIContent.none,GUIStyle.none) ||
+                       MobilePad.ButtonAt(new Rect(x-17,y-17,34,34),GUIContent.none,GUIStyle.none))ChoosePoint(s,id);
+                    continue;
+                }
                 var hit=new Rect(x-20,y-20,node?148:130,40);
                 bool hover=hit.Contains(Event.current.mousePosition);
                 Color accent=active?Amber:open?team:tint;
@@ -194,7 +222,7 @@ namespace Northline
             RectAt(0,bottom,w,153,Navy);
             RectAt(0,bottom,w,1,Rule);
             float left=(w-1216)*.5f;
-            Text(left,bottom+11,15,Pale,"选择兵种     /     1 – 4");
+            Text(left,bottom+11,15,Pale,MobilePad.Active?"选择兵种":"选择兵种     /     1 – 4");
             Text(left+366,bottom+11,15,Pale,"副武器   Glock-18       手雷   × 2");
             for(int j=0;j<4;j++)
             {
@@ -219,7 +247,7 @@ namespace Northline
             var deploy=new Rect(dx,bottom+44,294,88);
             RectAt(dx,deploy.y,294,88,!valid?Rule:deploy.Contains(Event.current.mousePosition)?new Color(1,.82f,.47f):Amber);
             Text(dx+22,deploy.y+22,28,Navy,"部署");
-            Text(dx+99,deploy.y+32,15,Navy,"Enter / 空格",125,End);
+            if(!MobilePad.Active)Text(dx+99,deploy.y+32,15,Navy,"Enter / 空格",125,End);
             Chevron(dx+253,deploy.y+44,9,Navy);Chevron(dx+264,deploy.y+44,9,Navy);
             if(MobilePad.ButtonAt(deploy,GUIContent.none,GUIStyle.none)) RequestDeploy(s);
         }
