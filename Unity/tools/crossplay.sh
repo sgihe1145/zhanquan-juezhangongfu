@@ -53,12 +53,6 @@ adb install -r apk/Northline-Android-arm64.apk
 adb reverse tcp:29739 tcp:29739
 component=$(adb shell cmd package resolve-activity --brief com.northline.wardog | tail -1 | tr -d '\r')
 adb logcat -c
-(cd player && "$wine" '战犬：决战工附.exe' -batchmode -nographics -silent-crashes -logFile host.log -runInBackground -northline-hostcheck) >evidence/wine.log 2>&1 &
-for i in {1..60}; do
-  if grep -q 'NLLINK LISTEN' player/host.log 2>/dev/null; then break; fi
-  sleep 1
-done
-adb shell am start -n "$component" --es northlineTest loopback
 function wait_log() {
   for ((i=0; i<$2; i++)); do
     if adb logcat -d -s CRASH AndroidRuntime | grep -E "Fatal signal|Forwarding signal|FATAL EXCEPTION" >/dev/null; then return 1; fi
@@ -67,8 +61,33 @@ function wait_log() {
   done
   return 1
 }
+adb shell am start -n "$component" --es northlineTest hud
 sleep 8
 adb shell input tap 918 526
+wait_log 'NLHUD deploy' 60
+sleep 8
+adb exec-out screencap -p > evidence/deployment.png
+adb shell input tap 1100 650
+wait_log 'NLHUD ready' 35
+adb exec-out screencap -p > evidence/playing.png
+adb shell input tap 1206 338
+wait_log 'NLHUD aim' 15
+sleep 2
+adb shell input tap 1206 338
+wait_log 'NLHUD feedback OK' 35
+adb pull /sdcard/Android/data/com.northline.wardog/files/combat.png evidence/combat.png
+if adb logcat -d -s Unity | grep -E 'Exception:|NLLINK failed'; then exit 1; fi
+adb logcat -d -s Unity > evidence/handset.log
+grep NLHUD evidence/handset.log
+adb shell am force-stop com.northline.wardog
+adb logcat -c
+# Start the timed connection after the emulator has warmed its shader cache.
+(cd player && "$wine" '战犬：决战工附.exe' -batchmode -nographics -silent-crashes -logFile host.log -runInBackground -northline-hostcheck) >evidence/wine.log 2>&1 &
+for i in {1..60}; do
+  if grep -q 'NLLINK LISTEN' player/host.log 2>/dev/null; then break; fi
+  sleep 1
+done
+adb shell am start -n "$component" --es northlineTest loopback
 wait_log 'NLMOBILE touch OK' 45
 wait_log 'NLMOBILE HOME' 25
 sleep 3
@@ -85,20 +104,4 @@ wait_log 'NLLINK GUEST OK Android' 1
 grep 'NLLINK HOST OK' player/host.log
 ! adb logcat -d -s Unity | grep -E 'Exception:|NLLINK failed'
 
-# Also exercise the actual match buttons, graphics and damage feedback on Android.
 adb exec-out screencap -p > evidence/chapter.png
-adb shell am force-stop com.northline.wardog
-adb shell am start -n "$component" --es northlineTest hud
-wait_log 'NLHUD deploy' 60
-sleep 2
-adb exec-out screencap -p > evidence/deployment.png
-adb shell input tap 1100 650
-wait_log 'NLHUD ready' 35
-adb exec-out screencap -p > evidence/playing.png
-adb shell input tap 1206 338
-wait_log 'NLHUD aim' 15
-sleep 2
-adb shell input tap 1206 338
-wait_log 'NLHUD feedback OK' 35
-adb pull /sdcard/Android/data/com.northline.wardog/files/combat.png evidence/combat.png
-if adb logcat -d -s Unity | grep -E 'Exception:|NLLINK failed'; then exit 1; fi
