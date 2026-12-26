@@ -175,7 +175,7 @@ jobs:
           Invoke-PlayerCheck 'startup' '-northline-verify' 'Northline player check: True'
           Invoke-PlayerCheck 'defusal' '-northline-defusal' 'NLDEF PLAYER OK'
           if (Select-String -Quiet -Path defusal.log -Pattern 'ERROR: Shader|Shader error') { throw 'Unsupported player shader' }
-          if (@(Get-ChildItem player/defuse*.png).Count -lt 16) { throw 'Missing arena shots' }
+          if (@(Get-ChildItem player/defuse*.png).Count -lt 17) { throw 'Missing arena shots' }
       - name: Keep small Defusal screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

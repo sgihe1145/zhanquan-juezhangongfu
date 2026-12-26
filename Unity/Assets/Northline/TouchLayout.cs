@@ -85,6 +85,9 @@ namespace Northline
             {
                 var r=keys[i].box;
                 if(Editable(i) && (r.Overlaps(new Rect(20,h-90,259,72)) ||
+                    r.Overlaps(defuse?new Rect(26,88,174,132):new Rect(18,18,253,141)) ||
+                    r.Overlaps(new Rect(w/2-185,75,370,34)) ||
+                    (defuse && r.Overlaps(new Rect(w/2-155,h/2+76,310,36))) ||
                     r.Overlaps(new Rect(w/2-150,h-154,300,57)) ||
                     r.Overlaps(new Rect(w/2-52,h/2-50,104,100))))
                 {collision[i]=true;valid=false;}
@@ -150,6 +153,14 @@ namespace Northline
             if(MenuAction(w-277,17,106,58,"取消",""))Bindings.Close(false);
             if(MenuAction(w-160,17,140,58,"保存返回","",ok) && ok)Bindings.Close(true);
             RectAt(20,h-90,259,72,Rule);TextAt(36,h-73,16,Pale,"生命值");
+            var radar=MobilePad.RoundLayout?new Rect(26,98,174,122):new Rect(18,98,253,61);
+            RectAt(radar.x,radar.y,radar.width,radar.height,Rule);
+            TextAt(radar.x,radar.center.y-15,16,Pale,"雷达",radar.width,TextAnchor.MiddleCenter);
+            if(MobilePad.RoundLayout)
+            {
+                RectAt(w/2-155,h/2+76,310,36,Rule);
+                TextAt(w/2-155,h/2+79,16,Pale,"拾取提示",310,TextAnchor.MiddleCenter);
+            }
             RectAt(w/2-150,h-154,300,57,Rule);TextAt(w/2-150,h-142,16,Pale,"交互进度",300,TextAnchor.MiddleCenter);
             TextAt(w/2-50,h/2-15,19,Pale,"准星",100,TextAnchor.MiddleCenter);
             for(int i=0;i<MobilePad.EditCount;i++)

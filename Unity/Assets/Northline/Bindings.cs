@@ -12,7 +12,7 @@ namespace Northline
     {
         internal static readonly string[] Keys="W S A D LeftShift Space C LeftCtrl Mouse1 Mouse2 R V T J E G F Q X H B Tab".Split(' ');
         internal static readonly string[] Titles="前进 后退 左移 右移 疾跑 跳跃 切换蹲姿 按住蹲下 开火或挥刀 瞄准 换弹 切枪 切刀 丢弃或拾取 互动 手雷 检视 标记 装备 请求 商店 战绩".Split(' ');
-        const string Pref="Northline.Keys3";
+        internal const string Pref="Northline.Keys3";
         internal static bool open;
         internal static int selected=-1;
         static string[] values;
@@ -38,6 +38,8 @@ namespace Northline
             int i=System.Array.IndexOf(Keys,action);
             return i<0?action:Values[i];
         }
+        // The secondary sprint shortcut must yield to an explicit assignment.
+        internal static bool BothShift=>Name("LeftShift")=="LeftShift" && System.Array.IndexOf(Values,"RightShift")<0;
         internal static string Label(string value)
         {
             switch(value)

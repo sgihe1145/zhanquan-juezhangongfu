@@ -198,7 +198,8 @@ namespace Northline
                 return;
             }
             Text(x+17,y+3,19,Color.white,MatchState.Weapons[me.weapon],112);
-            Text(x+17,y+35,15,Pale,me.holding?"松手投掷":me.reload>0?"换弹中":me.swap>0?"切换中":"点此切枪",110);
+            Text(x+17,y+35,15,Pale,me.holding?"松手投掷":me.reload>0?"换弹中":me.swap>0?"切换中":
+                me.weapon==me.stowed?"仅一把枪":"点此切枪",110);
             Text(x+119,y+7,38,empty?Warning:Color.white,me.rounds.ToString(),64,End);
             Text(x+188,y+24,20,Pale,"/ "+me.reserve,75);
             MobilePad.Icon(10,x+285,y+36,43,Gold);

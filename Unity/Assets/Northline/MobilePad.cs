@@ -115,7 +115,7 @@ namespace Northline
             Add(Key.Reload,"",w-267,h-163,86);
             Add(Key.Grenade,"",w-361,h-85,84);
             Box(Key.Knife,"切刀",w-108,h-77,97,60);
-            if(defuse)Box(Key.Drop,"丢换",300,h-99,112,65);
+            if(defuse)Box(Key.Drop,"丢枪 / 拾取",300,h-99,112,65);
             if(defuse)
             {
                 if(rescue)Box(Key.Aid,armed?"长按拆除":"长按安装",w-372,h-321,150,83);
@@ -230,7 +230,7 @@ namespace Northline
                 default:return -1;
             }
         }
-        public static void Draw(Font font,Member me=null,bool aimed=false)
+        public static void Draw(Font font,Member me=null,bool aimed=false,string transfer=null,bool canDraw=true)
         {
             if(!Active || mode==Page.Menu || mode==Page.Album || Event.current.type!=EventType.Repaint)return;
             if(label==null)label=new GUIStyle(GUI.skin.label){font=font,alignment=TextAnchor.MiddleCenter,fontSize=19,padding=new RectOffset()};
@@ -242,9 +242,11 @@ namespace Northline
                 if(me!=null && key.key==Key.Swap)continue; // Weapon strip is the hit target.
                 if(me!=null && r.width!=r.height)
                 {
+                    bool empty=key.key==Key.Knife && !canDraw;
+                    string action=key.key==Key.Drop?transfer??"丢枪":key.key==Key.Knife && me.blade?(empty?"短刀":"收刀"):key.name;
                     FieldUI.RectAt(r.x,r.y,r.width,r.height,active?FieldUI.Amber:FieldUI.Navy);
-                    label.normal.textColor=active?FieldUI.Navy:Color.white;
-                    GUI.Label(r,key.name,label);continue;
+                    label.normal.textColor=empty || key.key==Key.Drop && transfer==null?Color.gray:active?FieldUI.Navy:Color.white;
+                    GUI.Label(r,action,label);continue;
                 }
                 int icon=me!=null && !(mode==Page.Sport && key.key==Key.Fire)?Glyph(key.key):-1;
                 bool main=key.key==Key.Fire && r.width>100;

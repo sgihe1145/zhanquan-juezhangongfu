@@ -52,8 +52,11 @@ namespace Northline
         public int Cost(Member p,int item)
         {
             int old=Array.IndexOf(Gun,primary[p.slot]);
-            return Price[item]-(item<4 && old>=0?Price[old]:0);
+            int price=Price[item]-(item<4 && old>=0?Price[old]:0);
+            // Show only the part of a refund that actually fits in this wallet.
+            return Math.Max(price,money[p.slot]-Cap);
         }
+        public bool ReplacesGun(int k,int groundIndex)=>loose[groundIndex].id==4?hasPistol[k]:primary[k]>=0;
         public int Nearby(Member p)
         {
             int best=-1;float distance=3.24f;

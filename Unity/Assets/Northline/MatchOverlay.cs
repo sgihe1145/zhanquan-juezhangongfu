@@ -130,7 +130,7 @@ namespace Northline
                     RectAt(x-10,y-10,20,20,Shadow);
                     RectAt(x-6,y-2,12,4,Medic);RectAt(x-2,y-6,4,12,Medic);
                     if((me.position-p.position).magnitude<3.15f && p.rescuer<0)
-                        Text(x-75,y+12,15,Medic,"按住 E 救援",150,Middle);
+                        Text(x-100,y+12,15,Medic,"按住 "+KeyHint("E")+" 救援",200,Middle);
                 }
                 else if(p.Up)
                 {
@@ -150,7 +150,7 @@ namespace Northline
             var health=me.health<35?Warning:Color.white;
             RectAt(x+15,y+39,16,5,health);RectAt(x+20.5f,y+33,5,17,health);
             Text(x+38,y+18,31,health,$"{Mathf.CeilToInt(me.health):000}");
-            if(!s.Sport) Text(x+105,y+32,14,me.kit>0?Pale:Medic,me.kit>0?$"{Kits[me.role]}  {me.kit:F0}s":"[ "+Bindings.Name("X")+" ]  "+Kits[me.role],118,End);
+            if(!s.Sport) Text(x+105,y+32,14,me.kit>0?Pale:Medic,me.kit>0?$"{Kits[me.role]}  {me.kit:F0}s":"[ "+KeyHint("X")+" ]  "+Kits[me.role],118,End);
             for(int i=0;i<10;i++)
             {
                 RectAt(x+14+i*21,y+66,19,6,Rule);
@@ -164,13 +164,13 @@ namespace Northline
                 Text(right-224,y+25,23,Color.white,$"触碰 {me.tags}   夺旗 {me.captures}",224,End);
                 return;
             }
-            if(me.blade){Text(right-224,y,20,Gold,"短刀    /    "+Bindings.Name("T")+" 切回");return;}
+            if(me.blade){Text(right-224,y,20,Gold,"短刀    /    "+KeyHint("T")+" 切回");return;}
             int mag=MatchState.Mag[me.weapon];
             Color ammo=me.rounds<=mag*.25f?Amber:Color.white;
             string weapon=MatchState.Weapons[me.weapon];
             Text(right-227,y,15,Pale,me.weapon==3?"副武器    /    单发":MatchState.Semi[me.weapon]?"主武器    /    单发":"主武器    /    自动");
             Text(right-112,y-2,18,Amber,weapon,112,End);
-            Text(right-229,y+26,16,Color.white,"[ "+Bindings.Name("G")+" ]   × "+me.grenades);
+            Text(right-229,y+26,16,Color.white,"[ "+KeyHint("G")+" ]   × "+me.grenades);
             Text(right-142,y+12,36,ammo,me.rounds.ToString("D2"),76,End);
             Text(right-63,y+29,17,Pale,"/ "+me.reserve,63,End);
             float stride=228f/mag;
@@ -178,12 +178,12 @@ namespace Northline
             if(me.holding)
             {
                 RectAt(w*.5f-130,h-127,260,36,Navy);
-                Text(w*.5f-126,h-121,16,Amber,"手雷就绪    /    松开 "+Bindings.Name("G")+" 投掷",252,Middle);
+                Text(w*.5f-126,h-121,16,Amber,"手雷就绪    /    松开 "+KeyHint("G")+" 投掷",252,Middle);
                 return;
             }
             if(me.Up && (me.reload>0 || me.rounds==0 || me.rounds<=mag*.25f))
             {
-                string prompt=me.reload>0?"换弹中":me.reserve>0?"[ "+Bindings.Name("R")+" ]  换弹":"[ "+Bindings.Name("V")+" ]  切换武器";
+                string prompt=me.reload>0?"换弹中":me.reserve>0?"[ "+KeyHint("R")+" ]  换弹":"[ "+KeyHint("V")+" ]  切换武器";
                 RectAt(right-152,y-36,152,28,Shadow);
                 Text(right-146,y-33,15,Amber,prompt,138,Middle);
                 if(me.reload>0) RectAt(right-152,y-10,152*(1-me.reload/MatchState.Load[me.weapon]),2,Amber);
@@ -214,7 +214,8 @@ namespace Northline
             {
                 RectAt(w*.5f-236,h-104,472,58,Navy);
                 Text(w*.5f-230,h-99,16,Amber,s.Sport?"夺取对方旗帜并带回基地":s.Assault?(me.Side==0?"进攻   /   依次攻占 A、B、C":"防守   /   阻止对方推进"):"控制更多据点，消耗对方兵力",460,Middle);
-                Text(w*.5f-230,h-73,14,Pale,s.Sport?"左键 触碰     Shift 疾跑     Esc 菜单":"1–4 切换兵种     /     按住 G 备雷，松开投掷",460,Middle);
+                Text(w*.5f-230,h-73,14,Pale,s.Sport?KeyHint("Mouse1")+" 触碰     "+KeyHint("LeftShift")+" 疾跑     Esc 菜单":
+                    "1–4 切换兵种     /     按住 "+KeyHint("G")+" 备雷，松开投掷",460,Middle);
             }
             string info=qualityToast>0?qualityText:s.time<s.messageUntil?s.message:null;
             if(!string.IsNullOrEmpty(info))

@@ -45,6 +45,12 @@ namespace Northline.Import
             Require(r.Buy(buyer,1) && r.money[k]==350 && buyer.weapon==0,"upgrade difference");
             Require(!r.Buy(buyer,3) && r.money[k]==350 && buyer.weapon==0,"no partial charge");
             Require(r.Buy(buyer,0) && r.money[k]==1750 && buyer.weapon==1,"downgrade difference");
+            Require(r.Buy(buyer,1),"upgrade before cap test");
+            r.money[k]=DefusalRound.Cap-50;
+            Require(r.Cost(buyer,0)==-50 && r.Buy(buyer,0) && r.money[k]==DefusalRound.Cap,"capped refund matches quote");
+            var trader=s.players[3];
+            r.money[3]=4000;
+            Require(r.Buy(trader,2),"prepare occupied primary slot");
             Require(r.left==8,"eight-second shop");
             Require(!r.Buy(a,1) && !r.Buy(a,5) && r.Buy(a,4) && !r.Buy(a,4) && r.money[0]==150,"purchase policy");
             Require(r.Buy(d,5),"defuse kit");
@@ -58,6 +64,20 @@ namespace Northline.Import
             Require(r.Exchange(receiver) && receiver.weapon==1 && receiver.rounds==7 && receiver.reserve==29,"pickup magazines");
             Require(r.Nearby(receiver)<0 && !r.Exchange(receiver),"atomic pickup and switch lockout");
             receiver.position=home;
+            // Exchange from the sidearm and keep the original sidearm's exact ammo.
+            receiver.swap=0;
+            Require(r.Exchange(receiver),"offer primary");
+            var saved=trader.position;
+            trader.rounds=9;trader.reserve=14;trader.stowed=trader.weapon;trader.weapon=3;trader.rounds=4;
+            trader.position=receiver.position;
+            int offer=r.Nearby(trader);
+            Require(offer>=0 && r.ReplacesGun(3,offer) && r.Exchange(trader) && trader.weapon==1 &&
+                trader.rounds==7 && trader.reserve==29 && trader.stowed==3 && trader.mag[3]==4 &&
+                r.loose[offer].id==5 && r.loose[offer].mag==9 && r.loose[offer].reserve==14,"same-slot exchange");
+            trader.position=saved;
+            receiver.swap=0;
+            Require(r.Exchange(receiver) && receiver.weapon==4 && receiver.rounds==9 &&
+                r.loose.All(item=>item.id==0),"second primary moves exactly once");
             buyer.swap=0;
             Require(r.Exchange(buyer) && buyer.blade && !r.HasGun(k),"drop last firearm");
             buyer.swap=0;

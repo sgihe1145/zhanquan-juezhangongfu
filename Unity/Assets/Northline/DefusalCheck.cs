@@ -29,6 +29,15 @@ namespace Northline
             Purchase(4);
             for(int i=0;i<20 && r.armor[0]==0;i++)yield return null;
             if(r.armor[0]!=50)throw new System.Exception("defusal player purchase");
+            // Demonstrate both directions of a trade with an isolated test budget.
+            r.money[0]=5000;
+            Purchase(1);
+            for(int i=0;i<20 && r.primary[0]!=0;i++)yield return null;
+            if(r.primary[0]!=0 || r.money[0]!=2350 || r.Cost(s.players[0],0)!=-1400)
+                throw new System.Exception("Shop quote");
+            ScreenCapture.CaptureScreenshot(prefix+"exchange.png");
+            yield return null;yield return null;
+            r.money[0]=150;r.primary[0]=-1;s.players[0].weapon=3;
             r.left=.01f;
             for(int i=0;i<20 && r.phase==DefusalRound.Phase.Buy;i++)yield return null;
             if(r.phase!=DefusalRound.Phase.Live)throw new System.Exception("defusal startup");
@@ -86,7 +95,27 @@ namespace Northline
             Bindings.Assign("Mouse2");
             if(Bindings.Name("T")!="Mouse2" || Bindings.Name("Mouse2")!="T")
                 throw new System.Exception("Duplicate binding swap");
-            Bindings.Close(false);
+            Bindings.selected=System.Array.IndexOf(Bindings.Keys,"J");
+            Bindings.Assign("RightShift");
+            if(Bindings.BothShift || KeyHint("J")!="右Shift")throw new System.Exception("Secondary sprint conflict");
+            Bindings.selected=0;
+            Bindings.Assign("Digit3");
+            if(Bindings.Name("W")!="W")throw new System.Exception("Reserved buy key");
+            string original=PlayerPrefs.HasKey(Bindings.Pref)?PlayerPrefs.GetString(Bindings.Pref):null;
+            try
+            {
+                Bindings.Close(true);
+                Bindings.Reset();
+                Bindings.Close(false);
+                if(Bindings.Name("J")!="RightShift" || Bindings.Name("T")!="Mouse2" || KeyHint("Mouse2")!="T")
+                    throw new System.Exception("Saved keyboard and mouse controls did not reload");
+            }
+            finally
+            {
+                if(original==null)PlayerPrefs.DeleteKey(Bindings.Pref);else PlayerPrefs.SetString(Bindings.Pref,original);
+                PlayerPrefs.Save();
+                Bindings.Close(false);
+            }
             checkingBindings=true;
             yield return null;yield return null;
             ScreenCapture.CaptureScreenshot(prefix+"keyboard.png");

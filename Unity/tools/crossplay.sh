@@ -117,8 +117,10 @@ adb shell input tap 861 51
 sleep 3
 adb shell input swipe 1220 670 845 290 950
 sleep 2
+adb shell input tap 405 44
+sleep 2
 adb exec-out screencap -p > evidence/layout.png
-adb shell input tap 1082 45
+adb shell input tap 1197 45
 sleep 2
 adb shell input tap 230 515
 sleep 4
@@ -129,7 +131,23 @@ adb shell input tap 210 440
 wait_log 'NLMOBILE chapter 2' 20
 sleep 5
 wait_log 'NLLINK GUEST OK defusal' 1
+adb logcat -d -s Unity > evidence/crossplay.log
+grep -F 'NLLINK input Pickup' evidence/crossplay.log
 grep 'NLLINK HOST OK' player/host.log
 ! adb logcat -d -s Unity | grep -E 'Exception:|NLLINK failed'
 
 adb exec-out screencap -p > evidence/chapter.png
+
+# Restart the actual app to check that the resized control was saved to disk.
+adb shell am force-stop com.northline.wardog
+adb logcat -c
+adb shell am start -n "$component" --es northlineTest roundhud
+wait_log 'NLHUD shop' 65
+adb shell input tap 806 293
+wait_log 'NLHUD test knife' 40
+adb shell input tap 845 290
+wait_log 'NLHUD blade ready' 30
+adb exec-out screencap -p > evidence/rebound.png
+adb logcat -d -s Unity > evidence/rebound.log
+if grep -E 'Exception:|ERROR: Shader|Shader error' evidence/rebound.log; then exit 1; fi
+echo 'NLHUD saved layout reloaded and triggered after app restart'

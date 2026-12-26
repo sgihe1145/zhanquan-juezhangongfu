@@ -146,7 +146,7 @@ namespace Northline
             if (world.sqrMagnitude > 1) world.Normalize();
             // Send raw look angles. Only the simulation applies recoil.
             c.x = world.x; c.z = world.z; c.yaw = yaw; c.pitch = pitch;
-            c.sprint = Bindings.Held("LeftShift") || (Bindings.Name("LeftShift")=="LeftShift" && kb.rightShiftKey.isPressed);
+            c.sprint = Bindings.Held("LeftShift") || (kb.rightShiftKey.isPressed && Bindings.BothShift);
             if(!me.Up)crouchLatch=false;
             else if(Bindings.Down("C"))crouchLatch=!crouchLatch;
             c.crouch=me.Up && (crouchLatch || Bindings.Held("LeftCtrl"));
@@ -481,6 +481,34 @@ namespace Northline
             label.fontSize = size; label.alignment = anchor; label.normal.textColor = color;
             GUI.Label(new Rect(x, y, width, size * 1.4f), value, label);
         }
+        static string KeyHint(string action)
+        {
+            string key=Bindings.Name(action);
+            switch(key)
+            {
+                case "Mouse1":return "左键";
+                case "Mouse2":return "右键";
+                case "Mouse3":return "中键";
+                case "Mouse4":return "侧键1";
+                case "Mouse5":return "侧键2";
+                case "LeftCtrl":return "左Ctrl";
+                case "RightCtrl":return "右Ctrl";
+                case "LeftShift":return Bindings.BothShift?"Shift":"左Shift";
+                case "RightShift":return "右Shift";
+                case "Space":return "空格";
+                case "LeftArrow":return "←";
+                case "RightArrow":return "→";
+                case "UpArrow":return "↑";
+                case "DownArrow":return "↓";
+                default:return key;
+            }
+        }
+        void PauseHint(float x,float y,string value)
+        {
+            label.fontSize=15;
+            float width=label.CalcSize(new GUIContent(value)).x;
+            Text(x+30,y,width>436?Mathf.Max(10,Mathf.FloorToInt(15*436f/width)):15,Color.white,value,436);
+        }
         bool Button(float x, float y, float width, string value)
         {
             var rect = new Rect(x, y, width, 46);
@@ -549,7 +577,7 @@ namespace Northline
             }
             if (bench && !feedbackTest && !reel && !deploymentTest && hudFrame!=Time.frameCount) return;
             Overlay(s,me,w,h,scoped);
-            if(!paused && !s.finished)MobilePad.Draw(font,me,aim);
+            if(!paused && !s.finished)MobilePad.Draw(font,me,aim,transferLabel,!s.Defuse || s.mission.HasGun(local));
             if(!s.finished && !paused) return;
             float x=w*.5f-248,y=h*.5f-184;
             Panel(new Rect(x,y,496,368),Ink);
@@ -585,9 +613,12 @@ namespace Northline
                 }
                 else
                 {
-                Text(x+30,y+141,15,Color.white,"WASD 移动   Shift 疾跑   空格 跳跃   C 蹲姿   F3 画质");
-                Text(x+30,y+170,15,Color.white,s.Sport?"左键 触碰      携旗回到己方基地得分":"左键开火  右键瞄准  R 换弹  V 切枪  按住 G 备雷，松开投掷");
-                if(!s.Sport) Text(x+30,y+199,15,Color.white,s.Defuse && MobilePad.Active?"点按购买    长按安装或拆除    点武器栏切枪":s.Defuse?Bindings.Name("B")+" 购买   "+Bindings.Name("E")+" 互动   "+Bindings.Name("T")+" 切刀   "+Bindings.Name("J")+" 丢换":"E 救援    X 装备    Q 标记    H 请求    F 检视");
+                    var move=KeyHint("W")+KeyHint("A")+KeyHint("S")+KeyHint("D");
+                    PauseHint(x,y+141,move+" 移动   "+KeyHint("LeftShift")+" 疾跑   "+KeyHint("Space")+" 跳跃   "+KeyHint("C")+" 蹲姿   F3 画质");
+                    PauseHint(x,y+170,KeyHint("Mouse1")+(s.Sport?" 触碰      携旗回到己方基地得分":
+                        " 开火   "+KeyHint("Mouse2")+" 瞄准   "+KeyHint("R")+" 换弹   "+KeyHint("V")+" 切枪   "+KeyHint("G")+" 手雷"));
+                    if(!s.Sport)PauseHint(x,y+199,s.Defuse?KeyHint("B")+" 购买   "+KeyHint("E")+" 互动   "+KeyHint("T")+" 切刀   "+KeyHint("J")+" 丢换":
+                        KeyHint("E")+" 救援   "+KeyHint("X")+" 装备   "+KeyHint("Q")+" 标记   "+KeyHint("H")+" 请求   "+KeyHint("T")+" 切刀");
                 }
                 if(Button(x+30,y+238,436,"继续对战      Esc")) TogglePause();
                 if(Button(x+30,y+291,436,"返回主页      0")){Exit();return;}
