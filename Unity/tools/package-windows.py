@@ -47,6 +47,13 @@ A 区在二号院露天操场，B 区在地下安全屋前厅，找雷达上标�
 左键开火，右键瞄准，V 或滚轮切枪，R 换弹，G 按住准备松开投掷，F 检视，Tab 查看战绩。
 存活保留装备，换边重置。出局后自动观战队友。
 """
+ if subprocess.run(['git','cat-file','-e',commit+':Unity/Assets/Northline/Bindings.cs'],stderr=subprocess.DEVNULL).returncode==0:
+  guide=guide.replace('同版 Windows 包','同一版本的 Windows 或安卓安装包').replace('购买阶段有 12 秒','购买阶段有 8 秒')
+  guide+="""准备期选择另一把主武器，原枪自动按原价抵扣。更贵的补差价，便宜的退差价，余额最高 12000。
+行动中按 T 或 3 切刀，持刀跑得更快，按左键挥刀。再按 T 返回枪械。
+按 J 丢下当前枪械。靠近地面枪械后，J 优先拾取或换枪，余弹与备弹随枪保留。
+主菜单右上角「自定义键位」可更改对战键盘和鼠标操作。以下说明使用默认键位，剧情按键独立。
+"""
  notes=notes.replace('双章剧情与跨端联机  |  Windows x64',guide.replace('\n','\r\n').rstrip())
 extras={'START-HERE.txt':notes.encode('utf-8-sig')}
 for name in ['DejaVu','Library','Noto','PolyHaven','Runner']:
