@@ -77,7 +77,7 @@ namespace Northline
                 Panel(rect,current?new Color(.19f,.26f,.30f,.91f):hover?Navy:Night);
                 if(current)RectAt(a,y+96,209,3,Amber);
                 TextAt(a+14,y+62,16,current?Amber:Pale,j==0?"1    破碎的午后":"2    血肉防线");
-                if(GUI.Button(rect,GUIContent.none,GUIStyle.none) && !current){SelectChapter(j==1);return;}
+                if(MobilePad.ButtonAt(rect,GUIContent.none,GUIStyle.none) && !current){SelectChapter(j==1);return;}
             }
             TextAt(x-2,y+111,49,Color.white,s.Title);
             TextAt(x,y+190,18,Color.white,s.second?"同一个下午，另一支六人巡逻队。":"哈尔滨，秋末。数学课还没上完。");
@@ -91,7 +91,7 @@ namespace Northline
                 bool open=i<=s.latest;
                 RectAt(a,y+307,cell-6,38,i==s.selected?Amber:Night);
                 TextAt(a,y+311,15,i==s.selected?Navy:open?Color.white:Rule,"0"+(i+1),cell-6,TextAnchor.MiddleCenter);
-                if(open && GUI.Button(new Rect(a,y+307,cell-6,38),GUIContent.none,GUIStyle.none))s.selected=i;
+                if(open && MobilePad.ButtonAt(new Rect(a,y+307,cell-6,38),GUIContent.none,GUIStyle.none))s.selected=i;
             }
             if(MenuAction(x,y+365,428,54,s.selected==0?"从头开始":s.selected==s.saved && !s.finished?"继续剧情":"重玩本节","Enter",true))
             {PlayStory(s.selected);return;}
@@ -182,7 +182,7 @@ namespace Northline
             if(r.Now.action!=Act.Farewell)
             {
                 RectAt(x-2,y-2,4,4,Color.white);
-                if(r.Now.action!=Act.Escort && r.Now.action!=Act.Resist && r.Now.action!=Act.Free)
+                if(!MobilePad.Active && r.Now.action!=Act.Escort && r.Now.action!=Act.Resist && r.Now.action!=Act.Free)
                 {
                     RectAt(32,h-98,115,38,Navy);TextAt(42,h-94,15,Ice,r.Low?"蹲姿   C":"站立   C",100);
                 }
@@ -256,8 +256,8 @@ namespace Northline
             if(!reading)TextAt(55,y+31,21,Color.white,b.goal);
             if(!reading)
             {
-                RectAt(w-216,30,186,32,Navy);
-                TextAt(w-204,31,14,Pale,s.accessible?"辅助开    /    Esc 暂停":"Esc   暂停 / 回看对白",172);
+                if(!MobilePad.Active)RectAt(w-216,30,186,32,Navy);
+                if(!MobilePad.Active)TextAt(w-204,31,14,Pale,s.accessible?"辅助开    /    Esc 暂停":"Esc   暂停 / 回看对白",172);
                 Objective(w,h,r);
                 return;
             }
@@ -282,8 +282,8 @@ namespace Northline
                 RectAt(left,h-265,4,56,Amber);
                 TextAt(left+15,h-252,17,Ice,b.goal+"    /    "+Instruction(r),734);
             }
-            TextAt(left,h-42,14,Pale,"Esc  暂停和回顾     /     T  "+(s.automatic?"自动翻页":"手动翻页")+"     /     H  辅助"+(s.accessible?"开":"关"),640);
-            TextAt(w-left-344,h-42,16,Color.white,r.Brief?"空格或单击    开始行动":"空格或单击    继续",344,TextAnchor.MiddleRight);
+            TextAt(left,h-42,14,Pale,MobilePad.Active?"轻触右上角暂停、回顾对白或开启辅助":"Esc  暂停和回顾     /     T  "+(s.automatic?"自动翻页":"手动翻页")+"     /     H  辅助"+(s.accessible?"开":"关"),640);
+            TextAt(w-left-344,h-42,16,Color.white,MobilePad.Active?(r.Brief?"轻触开始行动":"轻触继续"):r.Brief?"空格或单击    开始行动":"空格或单击    继续",344,TextAnchor.MiddleRight);
             if(s.automatic)RectAt(0,h-3,w*Mathf.Clamp01(r.Time/(r.Brief?6.5f:b.duration)),3,Amber);
         }
     }

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using UnityEngine;
+using PadKey=Northline.MobilePad.Key;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -50,6 +51,7 @@ namespace Northline
             local = side;
             QualitySettings.vSyncCount = bench ? 0 : 1;
             Application.targetFrameRate = bench ? -1 : 144;
+            if(MobilePad.Active)NorthlineQuality.MobileFrameRate(false);
             sim = new MatchSimulation(mode);
             reel=bench && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-northline-reel")>=0;
             if(reel)
@@ -84,6 +86,7 @@ namespace Northline
             mode = room.Mode; local = room.Slot; online = true;
             QualitySettings.vSyncCount = 1;
             Application.targetFrameRate = 144;
+            if(MobilePad.Active)NorthlineQuality.MobileFrameRate(false);
             sim = room.Hosting ? room.Simulation : null;
             yaw = room.State.players[local].yaw; pitch = 0f;
             drawing = new MatchView(view, room.State, local);
@@ -113,6 +116,7 @@ namespace Northline
         {
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;
+            if(MobilePad.Active){ReadTouch();return;}
             if (kb == null) return;
             var mouse = Mouse.current;
             var c = new Controls();
@@ -167,6 +171,46 @@ namespace Northline
             if (room != null) room.Submit(c);
             else sim.Input[local].Append(c);
 #endif
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if(!focused && MobilePad.Active)
+            {
+                MobilePad.Reset();grenadeKey=aim=examine=false;
+                if(!paused && !bench && drawing!=null)TogglePause();
+            }
+        }
+        void ReadTouch()
+        {
+            var state=online?room.State:sim.State;
+            var actor=state.players[local];
+            if(MobilePad.Down(PadKey.Pause)){TogglePause();return;}
+            if(actor.staging || onMap || dive>0){crouchLatch=false;return;}
+            if(!actor.Up)crouchLatch=false;
+            else if(MobilePad.Down(PadKey.Crouch))crouchLatch=!crouchLatch;
+            aim=!state.Sport && MobilePad.Held(PadKey.Aim);
+            examine=MobilePad.Held(PadKey.Inspect);
+            float factor=aim?(actor.weapon==2?.35f:.65f):1;
+            yaw+=MobilePad.Look.x*factor;
+            pitch=Mathf.Clamp(pitch-MobilePad.Look.y*factor,-80,80);
+            var move=Quaternion.Euler(0,yaw,0)*new Vector3(MobilePad.Move.x,0,MobilePad.Move.y);
+            var c=new Controls{x=move.x,z=move.z,yaw=yaw,pitch=pitch,aim=aim,crouch=crouchLatch,
+                sprint=MobilePad.Sprint && !aim && !MobilePad.Held(PadKey.Fire),jump=MobilePad.Down(PadKey.Jump),
+                pressed=MobilePad.Down(PadKey.Fire),fire=MobilePad.Held(PadKey.Fire) && !MatchState.Semi[actor.weapon],
+                aid=MobilePad.Held(PadKey.Aid),kit=MobilePad.Down(PadKey.Kit),swap=MobilePad.Down(PadKey.Swap),
+                reload=MobilePad.Down(PadKey.Reload),request=MobilePad.Down(PadKey.Request),mark=MobilePad.Down(PadKey.Mark)};
+            if(MobilePad.Down(PadKey.Role))c.role=(actor.nextRole+1)%4+1;
+            if(!actor.Up || state.Sport || state.time<0)grenadeKey=false;
+            else
+            {
+                if(MobilePad.Down(PadKey.Grenade) && actor.grenades>0 && actor.swap<=0 && actor.toss<=0 && actor.burst<=0)grenadeKey=true;
+                c.grenade=grenadeKey && MobilePad.Up(PadKey.Grenade);
+                c.holdGrenade=grenadeKey && MobilePad.Held(PadKey.Grenade);
+                grenadeKey=c.holdGrenade;
+                if(c.grenade || c.holdGrenade)aim=c.aim=c.swap=c.pressed=c.fire=false;
+            }
+            if(online)room.Submit(c);else sim.Input[local].Append(c);
         }
 
         void CycleQuality()
@@ -228,6 +272,13 @@ namespace Northline
 
         void Update()
         {
+            if(MobilePad.Active)
+            {
+                if(!paused)NorthlineQuality.Budget();
+                var current=online?room?.State:sim?.State;
+                bool menu=current==null || paused || current.finished || current.players[local].staging || onMap || dive>0;
+                MobilePad.Sample(menu?MobilePad.Page.Menu:current.Sport?MobilePad.Page.Sport:MobilePad.Page.Match);
+            }
             if (online) { UpdateOnline(); return; }
             if (sim == null) return;
             float dt = reel ? 1f/30f : Mathf.Min(Time.unscaledDeltaTime, .1f);
@@ -412,6 +463,7 @@ namespace Northline
         }
         void Text(float x, float y, int size, Color color, string value, float width = 900f, TextAnchor anchor = TextAnchor.MiddleLeft)
         {
+            if(MobilePad.Active)value=MobilePad.Hint(value);
             label.fontSize = size; label.alignment = anchor; label.normal.textColor = color;
             GUI.Label(new Rect(x, y, width, size * 1.4f), value, label);
         }
@@ -422,8 +474,8 @@ namespace Northline
             Panel(rect, hover ? new Color(1, .72f, .4f) : new Color(.19f, .26f, .31f));
             label.fontSize = 19; label.alignment = TextAnchor.MiddleLeft;
             label.normal.textColor = hover ? new Color(.08f, .09f, .1f) : Color.white;
-            if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) return true;
-            GUI.Label(new Rect(x + 14, y, width - 20, 46), value, label);
+            if (MobilePad.ButtonAt(rect, GUIContent.none, GUIStyle.none)) return true;
+            GUI.Label(new Rect(x + 14, y, width - 20, 46), MobilePad.Active?MobilePad.Hint(value):value, label);
             return false;
         }
         void Bar(float x, float y, float width, float height, float fill, Color color)
@@ -479,6 +531,7 @@ namespace Northline
             }
             if (bench && !feedbackTest && !reel && !deploymentTest && hudFrame!=Time.frameCount) return;
             Overlay(s,me,w,h,scoped);
+            if(!paused && !s.finished)MobilePad.Draw(font);
             if(!s.finished && !paused) return;
             float x=w*.5f-248,y=h*.5f-184;
             Panel(new Rect(x,y,496,368),Ink);
@@ -506,9 +559,18 @@ namespace Northline
             {
                 Text(x+27,y+54,34,Color.white,online?"对战菜单":"暂停对战");
                 Text(x+30,y+108,15,Gold,online?"联机期间对局继续":"操作说明");
+                if(MobilePad.Active)
+                {
+                    Text(x+30,y+137,17,Color.white,"左侧移动，推满疾跑。右侧滑动转向。");
+                    Text(x+30,y+166,16,Color.white,s.Sport?"轻触对手，带旗返回己方基地。":"按住瞄准或开火时可拖动。松开投掷键出手。");
+                    if(Button(x+29,y+191,437,"画质    "+NorthlineQuality.Names[NorthlineQuality.Mode]))CycleQuality();
+                }
+                else
+                {
                 Text(x+30,y+141,15,Color.white,"WASD 移动   Shift 疾跑   空格 跳跃   C 蹲姿   F3 画质");
                 Text(x+30,y+170,15,Color.white,s.Sport?"左键 触碰      携旗回到己方基地得分":"左键开火  右键瞄准  R 换弹  V 切枪  按住 G 备雷，松开投掷");
                 if(!s.Sport) Text(x+30,y+199,15,Color.white,"E 救援    X 装备    Q 标记    H 请求    F 检视");
+                }
                 if(Button(x+30,y+238,436,"继续对战      Esc")) TogglePause();
                 if(Button(x+30,y+291,436,"返回主页      0")){Exit();return;}
             }

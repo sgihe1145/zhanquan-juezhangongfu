@@ -17,14 +17,14 @@ namespace Northline
             if(!primary) RectAt(x,y,width,1,hover?Amber:Rule);
             if(hover || primary) RectAt(x,y,4,height,primary?Color.white:Amber);
             TextAt(x+17,y+height*.5f-15,primary && height>50?21:17,ink,title,width-23);
-            if(key.Length>0)
+            if(!MobilePad.Active && key.Length>0)
             {
                 var k=primary?new Color(.05f,.08f,.10f,.84f):new Color(.04f,.075f,.1f,.73f);
                 float kw=key.Length>2?59:32;
                 RectAt(x+width-kw-14,y+height*.5f-13,kw,26,k);
                 TextAt(x+width-kw-14,y+height*.5f-15,14,primary?Amber:Pale,key,kw,TextAnchor.MiddleCenter);
             }
-            return GUI.Button(r,GUIContent.none,GUIStyle.none);
+            return MobilePad.ButtonAt(r,GUIContent.none,GUIStyle.none);
         }
 
         void FrontPage(float w,float h)
@@ -52,7 +52,7 @@ namespace Northline
             if(MenuAction(x,y+406,396,50,"剧情模式   /   两章故事","C")){OpenStory();return;}
             if(MenuAction(x,y+466,188,50,"联机大厅","L")){screen=1;status="";return;}
             if(MenuAction(x+198,y+466,198,50,"自由漫游","Enter")){SelectView(0);return;}
-            TextAt(x,y+537,13,Pale,"1 – 7   切换机位       0   步行       F11   全屏");
+            TextAt(x,y+537,13,Pale,MobilePad.Active?"左侧移动    /    右侧转向    /    推满摇杆疾跑":"1 – 7   切换机位       0   步行       F11   全屏");
             if(MenuAction(w-322,32,160,40,"画质  "+NorthlineQuality.Names[NorthlineQuality.Mode],"F3")) NorthlineQuality.Next();
             if(MenuAction(w-152,32,94,40,"退出","")) Application.Quit();
 
@@ -63,7 +63,7 @@ namespace Northline
             TextAt(edge-298,h-95,20,Color.white,location==0?"旧城校区  ·  全景":Names[Locations[location]],218,TextAnchor.MiddleRight);
             for(int j=0;j<4;j++) RectAt(edge-63+j*11,h-76,7,3,location==j?Amber:Rule);
             Chevron(edge-44,h-102,8,Amber);
-            if(GUI.Button(new Rect(edge-302,h-131,302,80),GUIContent.none,GUIStyle.none))
+            if(MobilePad.ButtonAt(new Rect(edge-302,h-131,302,80),GUIContent.none,GUIStyle.none))
             {
                 location=(location+1)%Locations.Length;
                 Place(Locations[location]);

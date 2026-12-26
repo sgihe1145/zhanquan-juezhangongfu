@@ -1,0 +1,119 @@
+name: Android and crossplay
+on:
+  workflow_dispatch:
+    inputs:
+      windows_run:
+        description: Passed Windows build and player checks on main
+        required: true
+        type: string
+      android_run:
+        description: Optional earlier APK build to retest without rebuilding
+        type: string
+        default: ''
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: unity-manual
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      pc: ${{ steps.source.outputs.pc }}
+      phone: ${{ steps.source.outputs.phone }}
+    steps:
+      - id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PC: ${{ inputs.windows_run }}
+          PHONE: ${{ inputs.android_run }}
+        run: |
+          set -euo pipefail
+          function trusted_sha() {
+            [[ "$1" =~ ^[0-9]+$ ]] || return 1
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" | jq -er --arg path ".github/workflows/$2.yml" --arg repo "$GITHUB_REPOSITORY" 'select(.head_repository.full_name==$repo and .event=="workflow_dispatch" and .path==$path and .head_branch=="main" and ($path==".github/workflows/android.yml" or .conclusion=="success"))|.head_sha'
+          }
+          pc=$(trusted_sha "$PC" unity-checks)
+          phone=$GITHUB_SHA
+          if [[ -n "$PHONE" ]]; then phone=$(trusted_sha "$PHONE" android); fi
+          echo "pc=$pc" >> "$GITHUB_OUTPUT"
+          echo "phone=$phone" >> "$GITHUB_OUTPUT"
+  apk:
+    needs: verify
+    if: inputs.android_run == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - name: Check activation settings before downloading Unity
+        env:
+          CONFIGURED: ${{ secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' }}
+        run: |
+          if [[ "$CONFIGURED" != true ]]; then
+            echo "::error::Set UNITY_EMAIL and UNITY_PASSWORD in repository Actions secrets. See Unity/CI.md."
+            exit 1
+          fi
+      - name: Make room for the Unity image on the disposable hosted VM
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          df -h /
+          # Only preinstalled SDKs on this job's fresh Ubuntu VM. No workspace or user paths.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Unity
+            Client
+            Tools
+      - name: Build ARM64 APK
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          cliVersion: v0.1.83
+          projectPath: Unity
+          targetPlatform: Android
+          customImage: unityci/editor:ubuntu-6000.7.1f1-android-4.0.0
+          versioning: None
+          buildMethod: Northline.Import.ValidationBuild.BuildAndroid
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Android-${{ github.sha }}
+          path: Front/Android/Northline-Android-arm64.apk
+          retention-days: 5
+          if-no-files-found: error
+  crossplay:
+    needs: [verify, apk]
+    if: "!cancelled() && needs.verify.result == 'success' && (needs.apk.result == 'success' || needs.apk.result == 'skipped')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: Unity/tools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.windows_run }}
+          name: Windows-${{ needs.verify.outputs.pc }}
+          path: player
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.android_run || github.run_id }}
+          name: Android-${{ needs.verify.outputs.phone }}
+          path: apk
+      - name: Windows host and Android guest
+        run: bash Unity/tools/crossplay.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Handset-evidence
+          path: evidence
+          retention-days: 3

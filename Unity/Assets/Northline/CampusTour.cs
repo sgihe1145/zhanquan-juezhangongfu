@@ -83,6 +83,13 @@ namespace Northline
         {
             body = GetComponent<CharacterController>();
             NorthlineQuality.Init();
+            if(MobilePad.Active)
+            {
+                Screen.sleepTimeout=SleepTimeout.NeverSleep;
+                MobilePad.Verify();
+                MobilePad.Sample(MobilePad.Page.Menu);
+                Debug.Log("NLMOBILE touch OK");
+            }
             // Immutable campus geometry is never used for runtime queries. Collision uses boxes.
             // Release the CPU copy only in the player, leaving imported editor meshes editable.
             if(!Application.isEditor)
@@ -177,6 +184,7 @@ namespace Northline
         static void IdleScreen(bool idle)
         {
             if(!Application.isPlaying)return;
+            if(MobilePad.Active){NorthlineQuality.MobileFrameRate(idle);return;}
             QualitySettings.vSyncCount=idle?0:1;
             Application.targetFrameRate=idle?30:144;
         }
@@ -195,6 +203,7 @@ namespace Northline
 
         static void Lock(bool active)
         {
+            if(MobilePad.Active)active=false;
             Cursor.lockState = active ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !active;
         }
@@ -202,6 +211,7 @@ namespace Northline
         void OnDisable() { if(story!=null) CloseStory(false); Lock(false); }
         void OnApplicationFocus(bool focused)
         {
+            if(!focused)MobilePad.Reset();
             if(story!=null){ if(!focused) PauseStory(); return; }
             if (!focused && !home) { paused = true; Lock(false); }
         }
@@ -258,7 +268,7 @@ namespace Northline
             if (room != null)
             {
                 try { room.Pump(Mathf.Min(Time.unscaledDeltaTime, .1f)); }
-                catch (System.TimeoutException) { room.Dispose(); room = null; status = "连接超时，已退出房间"; return; }
+                catch (System.TimeoutException) { status = room.Internet?"直连超时，可交换回连码重试。网络受限时需要中继。":"连接超时，已退出房间"; room.Dispose(); room = null; return; }
                 catch (System.Exception) { room.Dispose(); room = null; status = "连接断开，已退出房间"; return; }
                 if (room.State != null) { StartOnline(); return; }
             }
@@ -292,6 +302,22 @@ namespace Northline
 
         void Update()
         {
+            if(MobilePad.Active)
+            {
+                if(!home && !paused || story!=null && story.Locked)NorthlineQuality.Budget();
+                bool reading=story?.run!=null && (story.run.Brief||story.run.Now.Scene);
+                var page=story!=null?(story.gallery!=null?MobilePad.Page.Album:
+                    !story.Locked?MobilePad.Page.Menu:reading?MobilePad.Page.Reading:MobilePad.Page.Story):
+                    home || paused || screen==1?MobilePad.Page.Menu:MobilePad.Page.Tour;
+                MobilePad.Sample(page);
+                bool back=MobilePad.Down(MobilePad.Key.Pause);
+                if(story!=null)UpdateStory(MobilePad.Move,MobilePad.Look,MobilePad.Sprint,
+                    MobilePad.Down(MobilePad.Key.Continue),false,back,false,false,-1);
+                else if(screen==1)UpdateLobby(false,false,false,false,false,false,-1,false,false);
+                else if(!home && !paused)MoveTour(MobilePad.Move,MobilePad.Look,MobilePad.Sprint,MobilePad.Down(MobilePad.Key.Jump),back,
+                    MobilePad.Down(MobilePad.Key.Next)?(shot+1)%8:-1);
+                return;
+            }
             Vector2 move, look;
             bool escape, jump, sprint, enter, help, fullscreen, battle;
             bool qualityKey = false;
@@ -382,6 +408,10 @@ namespace Northline
                 else if (requested >= 0) SelectView(requested);
                 return;
             }
+            MoveTour(move,look,sprint,jump,escape,requested);
+        }
+        void MoveTour(Vector2 move,Vector2 look,bool sprint,bool jump,bool escape,int requested)
+        {
             if (escape) { paused = true; Lock(false); return; }
             if (requested >= 0) SelectView(requested);
             if (move.sqrMagnitude > 0) shot = 0;
@@ -433,7 +463,7 @@ namespace Northline
                 TextAt(x + 28, y + 288, 14, dim, "局域网加入    /    点击输入房主地址，或直接输入数字和小数点");
                 Panel(new Rect(x + 28, y + 312, 420, 46), new Color(.05f, .09f, .13f, .95f));
                 TextAt(x + 42, y + 316, 20, bright, address.Length==0?"点击输入 IP":address,380);
-                if(GUI.Button(new Rect(x+28,y+312,420,46),GUIContent.none,GUIStyle.none)){pad=true;return;}
+                if(MobilePad.ButtonAt(new Rect(x+28,y+312,420,46),GUIContent.none,GUIStyle.none)){pad=true;return;}
                 if (Button(x + 456, y + 311, 196, "加入房间  J")) { JoinRoom(); return; }
                 if(Button(x+28,y+370,300,"异地建房")){CreateRoom(true);return;}
                 if(Button(x+340,y+370,312,"粘贴邀请码加入")){PasteInvite();return;}
@@ -502,7 +532,7 @@ namespace Northline
             float scale = Mathf.Min(Screen.width/1280f, Screen.height/720f);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale,scale,1));
             float w = Screen.width/scale, h = Screen.height/scale;
-            if (story!=null) { StoryGui(w,h);return; }
+            if (story!=null) { StoryGui(w,h);if(story!=null && story.Locked)MobilePad.Draw(font);return; }
             if (screen == 1) { LobbyGui(w, h); return; }
             if(home) { FrontPage(w,h); return; }
             if(paused)
@@ -517,6 +547,7 @@ namespace Northline
             }
             else
             {
+                if(MobilePad.Active){MobilePad.Draw(font);TextAt(36,32,19,Color.white,Names[shot]);return;}
                 Panel(new Rect(28,h-69,694,42), new Color(.026f,.055f,.083f,.76f));
                 TextAt(43,h-69,16,Color.white,Names[shot]+"    /    WASD  移动     Shift  跑     空格  跳     1–7  机位     0  步行     F1  隐藏     F3  画质");
             }
@@ -530,6 +561,7 @@ namespace Northline
         }
         void TextAt(float x, float y, int size, Color color, string value, float width = 660f, TextAnchor anchor = TextAnchor.MiddleLeft)
         {
+            if(MobilePad.Active)value=MobilePad.Hint(value);
             label.fontSize = size;
             label.alignment = anchor;
             label.normal.textColor = color;

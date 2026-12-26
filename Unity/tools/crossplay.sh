@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Runs only on a disposable Actions VM. The installed game needs neither Wine nor adb.
+set -euo pipefail
+mkdir -p evidence
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+export DISPLAY=:99 WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=d'
+sudo setfacl -m "u:$USER:rw" /dev/kvm || sudo chmod 666 /dev/kvm
+image='system-images;android-34;google_apis;x86_64'
+sudo apt-get update -qq >apt.log && sudo apt-get install -y --no-install-recommends wine64 xvfb xauth >>apt.log &
+packages=$!
+sdkmanager "emulator" "platform-tools" "$image" >sdk.log
+echo no | avdmanager create avd -f -n nl -k "$image" -d pixel_2
+emulator -avd nl -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 2 >evidence/emulator.log 2>&1 &
+function diagnostics() {
+    cp player/host.log evidence/ 2>/dev/null || true
+    tail -20 evidence/emulator.log
+    tail -18 evidence/wine.log || true
+    grep -Ei 'NLLINK|error|exception' evidence/host.log | tail -12 || true
+    timeout 10 adb logcat -d >evidence/logcat.txt || true
+    grep -Ei 'NLLINK|NLMOBILE|Unity.*(error|exception)|AndroidRuntime.*FATAL|UnsatisfiedLink|Fatal signal' evidence/logcat.txt | tail -35 || true
+    timeout 10 adb exec-out screencap -p > evidence/final.png || true
+    adb emu kill || true
+}
+trap diagnostics EXIT
+wait "$packages"
+Xvfb :99 -screen 0 1280x720x24 &
+wine=/usr/lib/wine/wine64
+"$wine" cmd /c ver
+timeout 120 adb wait-for-device
+for i in {1..120}; do
+  if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+  sleep 2
+done
+adb shell getprop ro.product.cpu.abilist
+adb shell wm size 720x1280
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+adb shell input keyevent 82
+adb install -r apk/Northline-Android-arm64.apk
+adb reverse tcp:29739 tcp:29739
+component=$(adb shell cmd package resolve-activity --brief com.northline.wardog | tail -1 | tr -d '\r')
+adb logcat -c
+(cd player && "$wine" '战犬：决战工附.exe' -batchmode -nographics -silent-crashes -logFile host.log -runInBackground -northline-hostcheck) >evidence/wine.log 2>&1 &
+for i in {1..60}; do
+  if grep -q 'NLLINK LISTEN' player/host.log 2>/dev/null; then break; fi
+  sleep 1
+done
+adb shell am start -n "$component" --es northlineTest loopback
+function wait_log() {
+  for ((i=0; i<$2; i++)); do
+    if adb logcat -d -s Unity | grep -F "$1" >/dev/null; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+wait_log 'NLMOBILE touch OK' 52
+wait_log 'NLMOBILE HOME' 25
+sleep 3
+adb exec-out screencap -p > evidence/menu.png
+adb shell input tap 230 515
+sleep 4
+adb shell input tap 360 125
+sleep 3
+adb exec-out screencap -p > evidence/story.png
+adb shell input tap 210 440
+wait_log 'NLMOBILE chapter 2' 20
+sleep 5
+wait_log 'NLLINK GUEST OK Android' 1
+grep 'NLLINK HOST OK' player/host.log
+! adb logcat -d -s Unity | grep -E 'Exception:|NLLINK failed'

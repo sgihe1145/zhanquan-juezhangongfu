@@ -11,10 +11,14 @@ namespace Northline
             bool host=Array.IndexOf(args,"-northline-hostcheck")>=0;
             bool client=Array.IndexOf(args,"-northline-joincheck")>=0;
 #if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
             using(var unity=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
             using(var activity=unity.GetStatic<AndroidJavaObject>("currentActivity"))
             using(var intent=activity.Call<AndroidJavaObject>("getIntent"))
                 client=intent.Call<string>("getStringExtra","northlineTest")=="loopback";
+            }
+            catch(AndroidJavaException){client=false;}
 #endif
             if(!host && !client)return false;
             StartCoroutine(Probe(host));

@@ -15,6 +15,23 @@ namespace Northline.Import
             Build();
         }
 
+#if UNITY_ANDROID
+        public static void BuildAndroid()
+        {
+            EditorUserBuildSettings.buildAppBundle = false;
+            PlayerSettings.Android.useCustomKeystore = false;
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[]{UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3});
+            if (!File.Exists(CampusBuilder.ScenePath)) CampusBuilder.Generate();
+            var folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Front/Android"));
+            Directory.CreateDirectory(folder);
+            var report = BuildPipeline.BuildPlayer(new[] {CampusBuilder.ScenePath},
+                Path.Combine(folder, "Northline-Android-arm64.apk"), BuildTarget.Android, BuildOptions.None);
+            Debug.Log("NLANDROID " + report.summary.result + " size=" + report.summary.totalSize);
+            if (report.summary.result != BuildResult.Succeeded) throw new Exception("Android build failed");
+        }
+#endif
         public static void Build()
         {
             if (!File.Exists(CampusBuilder.ScenePath)) CampusBuilder.Generate();

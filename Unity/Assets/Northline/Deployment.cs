@@ -19,7 +19,7 @@ namespace Northline
 
         void SetCursor()
         {
-            bool free=bench || paused || onMap;
+            bool free=MobilePad.Active || bench || paused || onMap;
             Cursor.lockState=free?CursorLockMode.None:CursorLockMode.Locked;
             Cursor.visible=free;
         }
@@ -135,7 +135,11 @@ namespace Northline
             Text(w/2-160,19,21,Ice,"蓝队   "+s.score[0],100,End);
             Text(w/2-58,19,21,Color.white,timer,116,Middle);
             Text(w/2+60,19,21,Ember,(s.Assault?(3-s.stage)+"/3":s.score[1].ToString())+"   橙队");
-            Text(w-390,24,15,Pale,"Z / C   切换部署点          Esc   菜单",356,End);
+            if(MobilePad.Active)
+            {
+                if(Button(w-177,12,146,"对战菜单")){TogglePause();return;}
+            }
+            else Text(w-390,24,15,Pale,"Z / C   切换部署点          Esc   菜单",356,End);
 
             foreach(var p in s.players)
             {
@@ -166,7 +170,7 @@ namespace Northline
                     RectAt(x+22,y+15,width,3,Navy);
                     RectAt(x+22,y+15,width*Mathf.Abs(s.progress[id-2]),3,s.progress[id-2]>0?Ice:Ember);
                 }
-                if(GUI.Button(hit,GUIContent.none,GUIStyle.none)) ChoosePoint(s,id);
+                if(MobilePad.ButtonAt(hit,GUIContent.none,GUIStyle.none)) ChoosePoint(s,id);
             }
             float bx=w-232,by=98;
             RectAt(bx,by,202,34,Navy);
@@ -184,7 +188,7 @@ namespace Northline
                 Text(bx+13,y+9,15,chosen?Navy:Color.white,Actor(p.slot));
                 Text(bx+80,y+10,14,chosen?Navy:ready?Medic:Pale,p.staging?"待部署":!p.Up?"已倒地":ready?"可跟随":"暂不可用",107,End);
                 if(chosen){var v=MapPoint(p.position,w,h);Diamond(v.x,v.y,17,Amber);Diamond(v.x,v.y,9,Navy);}
-                if(GUI.Button(hit,GUIContent.none,GUIStyle.none)) ChoosePoint(s,id);
+                if(MobilePad.ButtonAt(hit,GUIContent.none,GUIStyle.none)) ChoosePoint(s,id);
             }
             float bottom=h-153;
             RectAt(0,bottom,w,153,Navy);
@@ -207,7 +211,7 @@ namespace Northline
                 Text(x+175,y+12,16,tone,(j+1).ToString(),24,End);
                 Text(x+14,y+48,18,Color.white,MatchState.Weapons[weapon]);
                 Text(x+94,y+52,13,Pale,Supply[j]+"  "+MatchState.Mag[weapon],107,End);
-                if(GUI.Button(r,GUIContent.none,GUIStyle.none)) selectedRole=j;
+                if(MobilePad.ButtonAt(r,GUIContent.none,GUIStyle.none)) selectedRole=j;
             }
             bool valid=MatchSimulation.Resolve(s,me,selectedPoint,out _);
             float dx=left+922;
@@ -217,7 +221,7 @@ namespace Northline
             Text(dx+22,deploy.y+22,28,Navy,"部署");
             Text(dx+99,deploy.y+32,15,Navy,"Enter / 空格",125,End);
             Chevron(dx+253,deploy.y+44,9,Navy);Chevron(dx+264,deploy.y+44,9,Navy);
-            if(GUI.Button(deploy,GUIContent.none,GUIStyle.none)) RequestDeploy(s);
+            if(MobilePad.ButtonAt(deploy,GUIContent.none,GUIStyle.none)) RequestDeploy(s);
         }
 
         void TestMap()

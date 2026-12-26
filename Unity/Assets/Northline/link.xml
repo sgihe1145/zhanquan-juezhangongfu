@@ -1,0 +1,9 @@
+<linker>
+  <assembly fullname="Assembly-CSharp">
+    <!-- JsonUtility traverses the network payload by reflection on IL2CPP. -->
+    <type fullname="Northline.MatchRoom*" preserve="all"/>
+    <type fullname="Northline.MatchState*" preserve="all"/>
+    <type fullname="Northline.Member" preserve="all"/>
+    <type fullname="Northline.Controls" preserve="all"/>
+  </assembly>
+</linker>

@@ -159,7 +159,7 @@ namespace Northline
                 if(story.cast)GUI.DrawTextureWithTexCoords(new Rect(38,y+4,50,50),story.cast,StoryRoster.Portrait(i));
                 TextAt(106,y+14,18,chosen?Night:Color.white,roles[i].name,135);
                 TextAt(249,y+14,13,chosen?Night:Pale,"0"+(i+1),39,TextAnchor.MiddleRight);
-                if(GUI.Button(hit,GUIContent.none,GUIStyle.none) && !chosen)gallery.Select(i);
+                if(MobilePad.ButtonAt(hit,GUIContent.none,GUIStyle.none) && !chosen)gallery.Select(i);
             }
             if(MenuAction(32,top+643,272,44,"返回章节","Esc")){CloseGallery();return;}
             var role=roles[gallery.Index];

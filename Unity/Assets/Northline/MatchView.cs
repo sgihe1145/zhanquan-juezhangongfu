@@ -333,8 +333,8 @@ namespace Northline
                 float interval=0;
                 if(delta.sqrMagnitude>100 && !GeometryUtility.TestPlanesAABB(cameraPlanes,
                     new Bounds(t.position+Vector3.up,Vector3.one*4)))
-                    interval=delta.sqrMagnitude>900?.083f:.033f;
-                else if(delta.sqrMagnitude>projectedScale*projectedScale)interval=1f/30;
+                    interval=MobilePad.Active?.13f:delta.sqrMagnitude>900?.083f:.033f;
+                else if(delta.sqrMagnitude>projectedScale*projectedScale)interval=MobilePad.Active?1f/18:1f/30;
                 if(poseAge[i]+.0001f<interval && (!held[i] || held[i].activeSelf))return;
             }
             motion[i].Pose(p,t.eulerAngles.y,poseAge[i],snap);

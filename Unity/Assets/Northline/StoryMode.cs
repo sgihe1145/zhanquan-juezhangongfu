@@ -116,6 +116,7 @@ namespace Northline
             s.fx.Stop();s.motor.Stop();SetPausedAudio(false);Lock(true);
             if(!s.silent){if(!s.score.isPlaying)s.score.Play();if(!s.pulse.isPlaying)s.pulse.Play();}
             StartBeat(true);StoryCamera(0);
+            if(MobilePad.Active) Debug.Log("NLMOBILE chapter "+(s.second?2:1));
         }
         // Opaque illustrated pages cover every pixel. Do not submit a hidden campus or
         // render its cascaded shadows underneath. Restore the original camera on exit.
@@ -223,13 +224,13 @@ namespace Northline
             if(s.silent)return;
 #if ENABLE_INPUT_SYSTEM
             var k=Keyboard.current;
-            bool low=k.cKey.wasPressedThisFrame||k.leftCtrlKey.wasPressedThisFrame;
-            bool use=k.eKey.isPressed;
-            bool fire=Mouse.current!=null && Mouse.current.leftButton.isPressed;
-            bool click=Mouse.current!=null && Mouse.current.leftButton.wasPressedThisFrame;
-            bool roster=k.tabKey.wasPressedThisFrame, motion=k.rKey.wasPressedThisFrame;
-            bool autoKey=k.tKey.wasPressedThisFrame;
-            bool prev=k.leftArrowKey.wasPressedThisFrame,next=k.rightArrowKey.wasPressedThisFrame;
+            bool low=MobilePad.Active?MobilePad.Down(MobilePad.Key.Crouch):k!=null && (k.cKey.wasPressedThisFrame||k.leftCtrlKey.wasPressedThisFrame);
+            bool use=MobilePad.Active?MobilePad.Held(MobilePad.Key.Aid):k!=null && k.eKey.isPressed;
+            bool fire=MobilePad.Active?MobilePad.Held(MobilePad.Key.Fire)||s.gallery!=null:Mouse.current!=null && Mouse.current.leftButton.isPressed;
+            bool click=!MobilePad.Active && Mouse.current!=null && Mouse.current.leftButton.wasPressedThisFrame;
+            bool roster=k!=null && k.tabKey.wasPressedThisFrame, motion=k!=null && k.rKey.wasPressedThisFrame;
+            bool autoKey=k!=null && k.tKey.wasPressedThisFrame;
+            bool prev=k!=null && k.leftArrowKey.wasPressedThisFrame,next=k!=null && k.rightArrowKey.wasPressedThisFrame;
 #else
             bool low=Input.GetKeyDown(KeyCode.C)||Input.GetKeyDown(KeyCode.LeftControl);
             bool use=Input.GetKey(KeyCode.E),fire=Input.GetMouseButton(0),click=Input.GetMouseButtonDown(0);
