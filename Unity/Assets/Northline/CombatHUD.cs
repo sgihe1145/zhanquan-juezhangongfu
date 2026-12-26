@@ -10,7 +10,7 @@ namespace Northline
         static readonly Color Medic=new Color(.43f,1,.73f);
         static string Actor(int id) => (id%2==0?"蓝队 ":"橙队 ")+(id/2+1).ToString("00");
         static string Cause(int code) => code==MatchState.Touch?"触碰":
-            code==MatchState.Explosion?"手雷":MatchState.Weapons[Mathf.Clamp(code,0,4)];
+            code==MatchState.Knife?"短刀":code==MatchState.Explosion?"手雷":MatchState.Weapons[Mathf.Clamp(code,0,4)];
         static string ActionName(MatchState.Outcome type) => type==MatchState.Outcome.Down?"击倒":
             type==MatchState.Outcome.Tagged?"触碰":"淘汰";
 

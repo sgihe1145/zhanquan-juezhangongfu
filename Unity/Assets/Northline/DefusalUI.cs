@@ -35,9 +35,9 @@ namespace Northline
 #if ENABLE_INPUT_SYSTEM
         bool RoundKeys(MatchState s,Keyboard keys)
         {
-            table=keys.tabKey.isPressed;
+            table=Bindings.Held("Tab");
             if(s.mission.phase!=Phase.Buy)return !s.players[local].Up || s.mission.phase==Phase.Result;
-            if(keys.bKey.wasPressedThisFrame){shop=!shop;SetCursor();}
+            if(Bindings.Down("B")){shop=!shop;SetCursor();}
             if(shop && !table)for(int i=0;i<7;i++)
                 if(keys[(Key)((int)Key.Digit1+i)].wasPressedThisFrame)Purchase(i);
             return true;
@@ -48,21 +48,21 @@ namespace Northline
             float x=cx-400,y=cy-188;
             RectAt(x,y,800,392,Ink);RectAt(x,y,800,3,Amber);
             Text(x+30,y+20,26,Color.white,"回合补给");
-            Text(x+220,y+26,16,Pale,MobilePad.Active?"点按购买    /    倒计时结束自动关闭":"数字键或点击购买     /     B  收起");
+            Text(x+220,y+26,16,Pale,MobilePad.Active?"点按购买    /    倒计时结束自动关闭":"数字键或点击购买     /     "+Bindings.Name("B")+" 收起");
             Text(x+530,y+17,27,Medic,"$ "+r.money[local],236,End);
-            Text(x+30,y+70,14,Amber,"主武器     /     限一把");
+            Text(x+30,y+70,14,Amber,"主武器     /     换购按原价抵扣");
             Text(x+410,y+70,14,Amber,"装备");
             for(int i=0;i<7;i++)
             {
                 float px=x+30+(i/4)*380,py=y+98+(i%4)*54;
                 var rect=new Rect(px,py,356,47);
-                bool valid=r.Eligible(me,i),can=valid && r.money[local]>=DefusalRound.Price[i];
+                int net=r.Cost(me,i);bool valid=r.Eligible(me,i),can=valid && r.money[local]>=net;
                 bool hot=can && rect.Contains(Event.current.mousePosition);
                 RectAt(px,py,356,47,hot?new Color(.24f,.37f,.4f):new Color(.11f,.17f,.20f));
                 RectAt(px,py,3,47,can?Medic:Rule);
                 Text(px+15,py+12,16,can?Gold:Pale,(i+1).ToString());
                 Text(px+52,py+10,19,can?Color.white:Pale,DefusalRound.Goods[i]);
-                string cost=valid?"$ "+DefusalRound.Price[i]:i==5 && me.Side==r.attack?"防守方专属":i<4?"主武器已满":"已装备";
+                string cost=valid?(net<0?"返还 $ "+(-net):"$ "+net):i==5 && me.Side==r.attack?"防守方专属":i<4?"已装备":"已装备";
                 Text(px+175,py+12,16,can?Medic:valid?Warning:Pale,cost,163,End);
                 if(can && MobilePad.ButtonAt(rect,GUIContent.none,GUIStyle.none))Purchase(i);
             }
@@ -151,13 +151,13 @@ namespace Northline
             Text(cx+74,18,28,Ember,s.score[1].ToString(),60,Middle);
             Text(cx+120,22,17,Ember,"橙  "+orange+" 人",78,End);
             bool touch=MobilePad.Active;
-            string task=r.phase==Phase.Result?r.reason:r.phase==Phase.Buy?(touch?"准备阶段   ·   点击购买":"准备阶段   ·   B  购买"):armed?(attack?"守住 ":"拆除 ")+Letters[r.site]+" 区装置":
-                !attack?"防守 A、B 两区":r.carrier==local?(touch?"你携带装置   ·   到区后长按安装":"你携带装置   ·   进入目标区按住 E"):r.carrier<0?"装置掉落   ·   靠近拾取":"护送 "+Actor(r.carrier)+" 安装装置";
+            string task=r.phase==Phase.Result?r.reason:r.phase==Phase.Buy?(touch?"准备阶段   ·   点击购买":"准备阶段   ·   "+Bindings.Name("B")+"  购买"):armed?(attack?"守住 ":"拆除 ")+Letters[r.site]+" 区装置":
+                !attack?"防守 A、B 两区":r.carrier==local?(touch?"你携带装置   ·   到区后长按安装":"你携带装置   ·   进入目标区按住 "+Bindings.Name("E")):r.carrier<0?"装置掉落   ·   靠近拾取":"护送 "+Actor(r.carrier)+" 安装装置";
             RectAt(cx-185,75,370,34,Shadow);
             Text(cx-185,80,17,armed?Warning:Gold,task,370,Middle);
             Gradient(new Rect(0,18,306,69),Ink);
             Text(26,25,19,me.Side==0?Ice:Ember,(attack?"进攻":"防守")+"    /    折翼之盾");
-            Text(26,55,14,Pale,"二号院     "+(DefusalHall.Below(me.position)?"安全屋":"操场")+(touch?"    $"+r.money[local]+(r.tools[local]?"   拆除工具":""):"     TAB  战绩"));
+            Text(26,55,14,Pale,"二号院     "+(DefusalHall.Below(me.position)?"安全屋":"操场")+(touch?"    $"+r.money[local]+(r.tools[local]?"   拆除工具":""):"     "+Bindings.Name("Tab")+"  战绩"));
             if(table){RoundTable(s,cx,cy);return;}
             if(shop){ShopPanel(cx,cy,me,r);return;}
             if(r.phase==Phase.Result)
@@ -205,14 +205,16 @@ namespace Northline
                 Text(142,h-83,17,Ice,"护甲  "+r.armor[local]);
                 Text(38,h-51,16,Medic,"$ "+r.money[local]+(r.tools[local]?"     拆除工具":"")+(local==r.carrier?"     携带装置":""));
                 RectAt(w-290,h-96,268,76,Ink);
-                Text(w-272,h-85,18,Color.white,MatchState.Weapons[me.weapon]);
-                Text(w-183,h-91,24,me.rounds<=5?Gold:Color.white,me.rounds+" / "+me.reserve,142,End);
-                Text(w-271,h-51,15,Pale,(me.reload>0?"换弹中":"R  换弹")+"    V  切枪    G  手雷 × "+me.grenades);
+                Text(w-272,h-85,18,Color.white,me.blade?"短刀":MatchState.Weapons[me.weapon]);
+                Text(w-183,h-91,24,me.rounds<=5?Gold:Color.white,me.blade?"轻装":me.rounds+" / "+me.reserve,142,End);
+                Text(w-271,h-51,15,Pale,Bindings.Name("T")+" 切刀   "+Bindings.Name("J")+" 丢换   "+Bindings.Name("V")+" 切枪");
             }
+            int nearby=r.Nearby(me);
+            if(nearby>=0)Text(cx-200,cy+82,17,Gold,(touch?"点丢换":Bindings.Name("J"))+"   拾取 / 替换   "+MatchState.Weapons[r.loose[nearby].id-1],400,Middle);
             if(r.worker==local || r.CanUse(me)>=0)
             {
                 RectAt(cx-150,h-153,300,53,Ink);
-                Text(cx-150,h-146,17,Gold,me.reload>0?"等待换弹结束":(touch?"停稳并长按   /   ":"停稳并按住 E   /   ")+(armed?"拆除":"安装"),300,Middle);
+                Text(cx-150,h-146,17,Gold,me.reload>0?"等待换弹结束":(touch?"停稳并长按   /   ":"停稳并按住 "+Bindings.Name("E")+"   /   ")+(armed?"拆除":"安装"),300,Middle);
                 Bar(cx-130,h-114,260,7,r.worker==local?r.progress:0,Medic);
             }
             else if(s.time<s.messageUntil)Text(cx-210,h-137,17,Gold,s.message,420,Middle);

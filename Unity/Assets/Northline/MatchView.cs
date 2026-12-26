@@ -79,6 +79,12 @@ namespace Northline
         GameObject frag;
         float raise;
         int viewWeapon=-1;
+        BladeArt knives;
+        GameObject firstKnife;
+        readonly GameObject[] remoteKnives=new GameObject[12],groundItems=new GameObject[12];
+        readonly int[] groundCodes=new int[12];
+        float lastSwing;
+        BladeArt Blades=>knives??(knives=new BladeArt());
         float switchLeft,drawLeft=.8f,kickLeft,ads,phase,soundStep,lastLoad;
         float shotAge=5, kickWeight, kickSide, roll, sprint, blastShake, lensKick, inspect;
         readonly ImpactCloud cloud;
@@ -116,6 +122,7 @@ namespace Northline
             // Equipment() restores the camera-mounted model on the next first-person frame.
             if(viewWeapon>=0) view[viewWeapon].SetActive(false);
             if(frag) frag.SetActive(false);
+            if(firstKnife)firstKnife.SetActive(false);
         }
         static GameObject Model(string id,Transform parent)
         {
@@ -354,13 +361,27 @@ namespace Northline
                     new Bounds(t.position+Vector3.up,Vector3.one*4)))
                     interval=MobilePad.Active?.13f:delta.sqrMagnitude>900?.083f:.033f;
                 else if(delta.sqrMagnitude>projectedScale*projectedScale)interval=MobilePad.Active?1f/18:1f/30;
-                if(poseAge[i]+.0001f<interval && (!held[i] || held[i].activeSelf))return;
+                if(poseAge[i]+.0001f<interval && (!held[i] || held[i].activeSelf!=p.blade))return;
             }
             motion[i].Pose(p,t.eulerAngles.y,poseAge[i],snap);
             poseAge[i]=0;
             if(!held[i]) return;
-            if(held[i].activeSelf==down)held[i].SetActive(!down);
-            if(down) return;
+            bool firearm=!down && !p.blade;
+            if(held[i].activeSelf!=firearm)held[i].SetActive(firearm);
+            if(remoteKnives[i])remoteKnives[i].SetActive(!down && p.blade && !p.holding);
+            if(down)return;
+            if(p.blade)
+            {
+                if(p.holding)return;
+                if(!remoteKnives[i])remoteKnives[i]=Blades.Create(t);
+                float cut=Mathf.Sin(Mathf.PI*p.slash/.36f);
+                var blade=remoteKnives[i].transform;
+                blade.localPosition=new Vector3(.275f-.32f*cut,1.14f-.46f*p.Low+.12f*cut,.39f+.13f*cut);
+                blade.localRotation=Quaternion.Euler(-15,-20-47*cut,24);
+                right[i].Reach(blade.TransformPoint(0,0,-.073f),t.TransformDirection(.67f,-1,.1f));
+                left[i].Reach(t.TransformPoint(-.21f,1.15f-.46f*p.Low,.32f),t.TransformDirection(-.76f,-1,.1f));
+                return;
+            }
             float load=MatchState.Load[Mathf.Clamp(p.weapon,0,4)];
             float dip=Mathf.Sin(Mathf.PI*Mathf.Clamp01(p.reload/load));
             var weapon=held[i].transform;
@@ -449,8 +470,62 @@ namespace Northline
                 tracerMat.SetColor("_Color",new Color(1,.9f,.65f,Mathf.Clamp01(tracerLife[i]/.055f)));
             }
         }
+        void GroundWeapons(DefusalRound round)
+        {
+            for(int i=0;i<groundCodes.Length;i++)
+            {
+                var item=round.loose[i];
+                if(item.id!=groundCodes[i])
+                {
+                    if(groundItems[i])Object.Destroy(groundItems[i]);
+                    groundCodes[i]=item.id;
+                    if(item.id==0)continue;
+                    var obj=groundItems[i]=new GameObject("Dropped "+ViewModels[item.id-1]);
+                    obj.transform.SetParent(root.transform,false);
+                    var gun=Model(ViewModels[item.id-1],obj.transform);
+                    if(item.id==5)rifle.SampleAnimation(gun,2.04f);
+                    gun.transform.localScale=Vector3.one*(item.id==5?.411f:1);
+                    gun.transform.localRotation=Quaternion.Euler(0,0,90);
+                    Bounds bounds=default;bool found=false;
+                    foreach(var renderer in gun.GetComponentsInChildren<Renderer>())
+                    {
+                        if(renderer.name=="Object_51" || renderer.name.ToLowerInvariant().Contains("body_hd") ||
+                            renderer.sharedMaterial && renderer.sharedMaterial.name=="TEXTURA")
+                        {renderer.enabled=false;continue;}
+                        if(!found)bounds=renderer.bounds;else bounds.Encapsulate(renderer.bounds);
+                        found=true;
+                    }
+                    gun.transform.localPosition=new Vector3(-bounds.center.x,.056f-bounds.min.y,-bounds.center.z);
+                    obj.transform.localRotation=Quaternion.Euler(0,52,0);
+                }
+                if(item.id!=0)groundItems[i].transform.position=item.pos;
+            }
+        }
         void Equipment(Member p,float dt,bool examine,bool fired)
         {
+            if(firstKnife && (!p.Up || !p.blade || p.holding))
+            {
+                if(firstKnife.activeSelf)switchLeft=.28f;
+                firstKnife.SetActive(false);
+            }
+            if(p.blade && p.Up && !p.holding)
+            {
+                if(viewWeapon>=0)view[viewWeapon].SetActive(false);
+                if(frag)frag.SetActive(false);
+                if(!firstKnife)firstKnife=Blades.Create(camera.transform);
+                firstKnife.SetActive(true);
+                if(p.slash>lastSwing && cloth)audio.PlayOneShot(cloth,.72f);
+                lastSwing=p.slash;
+                switchLeft=kickLeft=ads=raise=lastLoad=0;
+                shotAge=5;
+                inspect=Mathf.MoveTowards(inspect,examine && p.slash<=0?1:0,dt*4);
+                sprint=Mathf.Lerp(sprint,Mathf.Clamp01(p.speed/9.35f),1-Mathf.Exp(-9*dt));
+                float arc=Mathf.Sin(Mathf.PI*p.slash/.36f),lift=Mathf.Clamp01(p.swap/.28f);
+                firstKnife.transform.localPosition=new Vector3(.159f-.236f*arc+.012f*sprint*Mathf.Sin(phase),
+                    -.133f+.056f*arc-.143f*lift+.008f*sprint*Mathf.Cos(2*phase)+.049f*inspect,.254f+.064f*arc);
+                firstKnife.transform.localRotation=Quaternion.Euler(-27+arc*30+lift*35,-35-35*arc-inspect*29,12-48*arc+29*inspect);
+                return;
+            }
             int w=Mathf.Clamp(p.weapon,0,4);
             if(w!=viewWeapon)
             {
@@ -593,7 +668,7 @@ namespace Northline
             swayYaw=Mathf.Lerp(swayYaw,Mathf.Clamp(-dy/span*.0007f,-.03f,.03f),1-Mathf.Exp(-dt*10));
             swayPitch=Mathf.Lerp(swayPitch,Mathf.Clamp(dp/span*.0007f,-.03f,.03f),1-Mathf.Exp(-dt*10));
             int wq=Mathf.Clamp(me.weapon,0,4);
-            bool ready=aim && !me.holding && !s.Sport && me.Up && me.reload<=0 && switchLeft<=0 && drawLeft<=0 && me.toss<=0;
+            bool ready=aim && !me.blade && !me.holding && !s.Sport && me.Up && me.reload<=0 && switchLeft<=0 && drawLeft<=0 && me.toss<=0;
             ads=Mathf.MoveTowards(ads,ready?1:0,dt*6);
             bool fired=armed && me.Up && me.shots!=shots[local];
             shotAge+=dt;
@@ -627,6 +702,7 @@ namespace Northline
             if(s.Defuse)
             {
                 hallArt.Update(s);
+                GroundWeapons(s.mission);
                 var round=s.mission;
                 if(lastPhase!=round.phase)
                 {
@@ -702,6 +778,8 @@ namespace Northline
         {
             if(hallArt!=null && MobilePad.Active && camera)camera.farClipPlane=originalFar;
             hallArt?.Dispose();
+            if(firstKnife)Object.Destroy(firstKnife);
+            knives?.Dispose();
             if(frag) Object.Destroy(frag);
             foreach(var rig in view) if(rig) Object.Destroy(rig);
             root.SetActive(false);Object.Destroy(root);

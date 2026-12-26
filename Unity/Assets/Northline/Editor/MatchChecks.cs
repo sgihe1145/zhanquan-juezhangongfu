@@ -38,9 +38,45 @@ namespace Northline.Import
             foreach(float x in new[]{-5.4f,-.6f})
                 Require(Physics.Raycast(DefusalHall.At(x,1,-1.3f),Vector3.forward,2.6f,1,QueryTriggerInteraction.Ignore),
                     "broken wall collider");
+            var buyer=s.players[4];
+            int k=buyer.slot;
+            r.money[k]=3000;
+            Require(r.Buy(buyer,0) && r.money[k]==1750 && !r.Buy(buyer,0),"one primary");
+            Require(r.Buy(buyer,1) && r.money[k]==350 && buyer.weapon==0,"upgrade difference");
+            Require(!r.Buy(buyer,3) && r.money[k]==350 && buyer.weapon==0,"no partial charge");
+            Require(r.Buy(buyer,0) && r.money[k]==1750 && buyer.weapon==1,"downgrade difference");
+            Require(r.left==8,"eight-second shop");
             Require(!r.Buy(a,1) && !r.Buy(a,5) && r.Buy(a,4) && !r.Buy(a,4) && r.money[0]==150,"purchase policy");
             Require(r.Buy(d,5),"defuse kit");
-            r.Advance(s,c,12);
+            r.Advance(s,c,DefusalRound.BuySeconds);
+            buyer.rounds=7;buyer.reserve=29;
+            Require(!r.Buy(buyer,1) && r.Exchange(buyer) && buyer.weapon==3 && r.primary[k]==-1,"drop primary");
+            var receiver=s.players[5];
+            Require(r.Nearby(receiver)<0,"no distant pickup");
+            var home=receiver.position;
+            receiver.position=buyer.position;
+            Require(r.Exchange(receiver) && receiver.weapon==1 && receiver.rounds==7 && receiver.reserve==29,"pickup magazines");
+            Require(r.Nearby(receiver)<0 && !r.Exchange(receiver),"atomic pickup and switch lockout");
+            receiver.position=home;
+            buyer.swap=0;
+            Require(r.Exchange(buyer) && buyer.blade && !r.HasGun(k),"drop last firearm");
+            buyer.swap=0;
+            Require(r.Exchange(buyer) && buyer.weapon==3 && !buyer.blade && r.HasGun(k),"recover sidearm");
+            buyer.swap=0;
+            Require(r.Exchange(buyer),"leave a loose item");
+            a.blade=true;
+            Require(WeaponHandling.Advance(a,new Controls{sprint=true},.016f)>8.6f,"knife mobility");
+            var old=a.position;var enemyHome=d.position;
+            a.position=DefusalHall.At(-3,0,-.63f);d.position=DefusalHall.At(-3,0,.63f);
+            int rounds=a.rounds;
+            sim.Slash(a,Vector3.forward);sim.Slash(a,Vector3.forward);
+            Require(d.health==45 && d.hitBy==MatchState.Knife && a.rounds==rounds,"melee hit and cooldown");
+            a.cooldown=a.slash=0;
+            a.position=DefusalHall.At(-5.4f,0,-.84f);d.position=DefusalHall.At(-5.4f,0,.84f);
+            sim.Slash(a,Vector3.forward);
+            Require(d.health==45,"opaque wall blocks melee");
+            a.position=old;d.position=enemyHome;d.health=100;
+            a.blade=false;a.cooldown=a.slash=0;
             s.Hit(d,a,50);Require(a.health==66 && r.armor[0]==34,"armor");
             a.position=DefusalRound.Point(1);
             c[0].aid=true;r.Advance(s,c,2);
@@ -58,8 +94,9 @@ namespace Northline.Import
             r.Advance(s,c,3);Require(r.worker==1 && r.progress>.7f,"armed after elimination");
             r.Advance(s,c,1);Require(s.score[1]==1 && r.lastWinner==1,"defused");
             r.Advance(s,c,4);Require(r.number==2 && r.tools[1] && a.Up && a.deaths==1 && r.armor[0]==0,"new round");
+            Require(r.loose.All(item=>item.id==0) && r.hasPistol.All(value=>value),"clear loose and issue sidearms");
             c=new Controls[6];
-            r.Advance(s,c,12);
+            r.Advance(s,c,DefusalRound.BuySeconds);
             b.position=DefusalRound.Point(0);c[2].aid=true;
             r.Advance(s,c,3);r.Advance(s,c,40);
             Require(s.score[0]==1 && s.blasts==1,"timer");
@@ -67,7 +104,7 @@ namespace Northline.Import
             {
                 r.Advance(s,c,4);
                 if(i==7)Require(r.attack==1 && r.money[1]==800 && !r.tools[1],"half time");
-                r.Advance(s,c,12);
+                r.Advance(s,c,DefusalRound.BuySeconds);
                 if(i==7)foreach(var p in s.players)if(p.Side==0)s.Hit(d,p,200);
                 r.Advance(s,c,100);
             }
@@ -270,6 +307,14 @@ namespace Northline.Import
                     guests[0].Submit(new Controls{pressed=true,yaw=70});
                     Pump(22);
                     Require(guests[1].State.players[slot].shots==1,"network shot");
+                    guests[0].Submit(new Controls{knife=true});Pump(26);
+                    Require(guests[1].State.players[slot].blade,"network draw blade");
+                    guests[0].Submit(new Controls{knife=true});Pump(26);
+                    Require(!guests[1].State.players[slot].blade,"network return gun");
+                    guests[0].Submit(new Controls{drop=true});Pump(26);
+                    Require(guests[2].State.mission.loose.Any(item=>item.id==4) && host.State.players[slot].blade,"network dropped pistol");
+                    guests[0].Submit(new Controls{drop=true});Pump(26);
+                    Require(guests[2].State.mission.hasPistol[slot] && !host.State.players[slot].blade,"network recovered pistol");
                     host.State.mission.left=.01f;Pump(18);
                     Require(guests[2].State.score[1]==1 && guests[0].State.mission.lastWinner==1,"network result");
                     host.State.mission.left=.01f;Pump(18);

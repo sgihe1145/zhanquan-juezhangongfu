@@ -9,10 +9,10 @@ namespace Northline
 {
     // Finger ownership lasts until release, including when a finger crosses another control.
     // All geometry is in the same 1280 x 720 reference space as the existing HUD.
-    internal static class MobilePad
+    internal static partial class MobilePad
     {
         internal enum Page { Menu, Tour, Album, Reading, Story, Match, Sport, Down }
-        internal enum Key { None, Move, Look, Menu, Continue, Pause, Next, Jump, Crouch, Fire, Aim, Reload, Swap, Grenade, Aid, Kit, Mark, Request, Inspect, Role, More, Table }
+        internal enum Key { None, Move, Look, Menu, Continue, Pause, Next, Jump, Crouch, Fire, Aim, Reload, Swap, Grenade, Aid, Kit, Mark, Request, Inspect, Role, More, Table, Knife, Drop }
         const int N=12;
         static readonly Key[] owners=new Key[N];
         static readonly Vector2[] starts=new Vector2[N];
@@ -76,6 +76,11 @@ namespace Northline
         }
         static void Layout()
         {
+            Defaults();
+            if(!checking && Active && mode==Page.Match)ApplyLayout();
+        }
+        static void Defaults()
+        {
             count=0;
             if(mode==Page.Menu || mode==Page.Album)return;
             Add(Key.Pause,"暂停",w-65,62,72);
@@ -109,6 +114,8 @@ namespace Northline
             Add(Key.Aim,"",w-74,h-382,92);
             Add(Key.Reload,"",w-267,h-163,86);
             Add(Key.Grenade,"",w-361,h-85,84);
+            Box(Key.Knife,"切刀",w-108,h-77,97,60);
+            if(defuse)Box(Key.Drop,"丢换",300,h-99,112,65);
             if(defuse)
             {
                 if(rescue)Box(Key.Aid,armed?"长按拆除":"长按安装",w-372,h-321,150,83);
@@ -143,6 +150,7 @@ namespace Northline
         static void Input(int i,Vector2 p,bool begin,bool finish,bool cancel)
         {
             if(i<0 || i>=N)return;
+            if(Bindings.open && EditTouch(i,p,begin,finish,cancel))return;
             if(begin)
             {
                 starts[i]=previous[i]=p;
@@ -286,8 +294,10 @@ namespace Northline
                 return value.Substring(0,value.LastIndexOf(' ')).TrimEnd();
             return value;
         }
+        static bool checking;
         public static void Verify()
         {
+            checking=true;
             foreach(int width in new[]{1280,1440,1600,1728})
             {
                 expanded=rescue=true;
@@ -332,7 +342,7 @@ namespace Northline
             Input(0,new Vector2(640,575),true,false,false);
             if(!Down(Key.Jump))throw new System.Exception("Redeploy");
             canGiveUp=false;
-            Frame(Page.Menu,1280,720);Reset();
+            Frame(Page.Menu,1280,720);Reset();checking=false;
         }
     }
 }

@@ -6,6 +6,7 @@ namespace Northline
 {
     public sealed partial class MatchSession
     {
+        bool checkingBindings;
         // Only entered with -northline-defusal, in an isolated local match.
         internal IEnumerator DefusalCheck()
         {
@@ -65,7 +66,32 @@ namespace Northline
                 ScreenCapture.CaptureScreenshot(prefix+shot.Item1+".png");
                 yield return null;yield return null;
             }
+            var me=s.players[0];
+            me.blade=true;me.swap=0;
+            s.players[2].blade=true;
+            yaw=-150;pitch=11;
+            body.enabled=false;body.transform.position=me.position=DefusalHall.At(1.5f,.08f,-23.4f);body.enabled=true;
+            for(int i=0;i<7;i++)yield return null;
+            ScreenCapture.CaptureScreenshot(prefix+"knife.png");
+            yield return null;yield return null;
+            me.blade=false;me.airborne=false;me.swap=0;
+            if(!r.Exchange(me))throw new System.Exception("Drop for display test");
+            pitch=47;
+            body.enabled=false;body.transform.position=me.position=me.position+new Vector3(.77f,.05f,1.32f);body.enabled=true;
+            for(int i=0;i<7;i++)yield return null;
+            ScreenCapture.CaptureScreenshot(prefix+"pickup.png");
             for(int i=0;i<12;i++)yield return null;
+            Bindings.Reset();
+            Bindings.selected=System.Array.IndexOf(Bindings.Keys,"T");
+            Bindings.Assign("Mouse2");
+            if(Bindings.Name("T")!="Mouse2" || Bindings.Name("Mouse2")!="T")
+                throw new System.Exception("Duplicate binding swap");
+            Bindings.Close(false);
+            checkingBindings=true;
+            yield return null;yield return null;
+            ScreenCapture.CaptureScreenshot(prefix+"keyboard.png");
+            for(int i=0;i<8;i++)yield return null;
+            checkingBindings=false;
             enabled=false;
             Exit();
             if(district.Active || district.transform.position!=Vector3.zero)

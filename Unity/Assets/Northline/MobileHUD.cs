@@ -26,6 +26,16 @@ namespace Northline
             Physics.SyncTransforms();
             while(r.CanUse(me)<0)yield return null;
             yield return new WaitForEndOfFrame();
+            Debug.Log("NLHUD test knife");
+            while(!me.blade || me.swap>0)yield return null;
+            Debug.Log("NLHUD blade ready");
+            while(me.blade || me.swap>0)yield return null;
+            Debug.Log("NLHUD draw pistol");
+            while(r.hasPistol[local] || me.swap>0)yield return null;
+            if(!me.blade || r.Nearby(me)<0)throw new System.Exception("Drop pistol");
+            Debug.Log("NLHUD dropped");
+            while(!r.hasPistol[local] || me.swap>0)yield return null;
+            if(me.blade || me.rounds!=MatchState.Mag[3])throw new System.Exception("Recover pistol");
             Debug.Log("NLHUD device");
             while(r.worker!=local)yield return null;
             yield return new WaitForEndOfFrame();
@@ -181,6 +191,12 @@ namespace Northline
             bool empty=me.rounds<=MatchState.Mag[me.weapon]*.22f;
             RectAt(x,y,324,74,Shadow);
             RectAt(x,y,4,74,empty?Warning:Gold);
+            if(me.blade)
+            {
+                bool emptySlot=s.Defuse && !s.mission.HasGun(local);
+                Text(x+17,y+20,20,Gold,emptySlot?"短刀      /      尚无枪械":"短刀      /      点此切回枪械");
+                return;
+            }
             Text(x+17,y+3,19,Color.white,MatchState.Weapons[me.weapon],112);
             Text(x+17,y+35,15,Pale,me.holding?"松手投掷":me.reload>0?"换弹中":me.swap>0?"切换中":"点此切枪",110);
             Text(x+119,y+7,38,empty?Warning:Color.white,me.rounds.ToString(),64,End);

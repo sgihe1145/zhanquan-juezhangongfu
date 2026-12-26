@@ -314,6 +314,14 @@ namespace Northline
 
         void Update()
         {
+            if(Bindings.open)
+            {
+                if(MobilePad.Active)MobilePad.Sample(MobilePad.Page.Menu);
+#if ENABLE_INPUT_SYSTEM
+                else Bindings.Capture();
+#endif
+                return;
+            }
             if(MobilePad.Active)
             {
                 if(!home && !paused || story!=null && story.Locked)NorthlineQuality.Budget();
@@ -549,7 +557,7 @@ namespace Northline
             float w = Screen.width/scale, h = Screen.height/scale;
             if (story!=null) { StoryGui(w,h);if(story!=null && story.Locked)MobilePad.Draw(font);return; }
             if (screen == 1) { LobbyGui(w, h); return; }
-            if(home) { FrontPage(w,h); return; }
+            if(home) { if(Bindings.open)BindMenu(w,h);else FrontPage(w,h); return; }
             if(paused)
             {
                 float y=h*.5f-130,x=w*.5f-194;

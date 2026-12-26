@@ -32,8 +32,10 @@ namespace Northline
             p.kickUp=p.kickSide=p.bloom=p.focus=0;
         }
 
-        internal static float Advance(Member p,Controls input,float dt)
+        public static float Advance(Member p,Controls input,float dt)
         {
+            if(p.blade)
+                return p.slash>0?4.5f:input.sprint?9.35f:6.05f;
             var a=profiles[p.weapon];
             float decay=Mathf.Exp(-a.recovery*dt);
             p.kickUp*=decay;

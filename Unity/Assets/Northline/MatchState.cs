@@ -9,6 +9,8 @@ namespace Northline
     public sealed class Member
     {
         public int slot, role, nextRole, tags, captures, revives, points, deaths;
+        public bool blade;
+        public float slash;
         public int weapon, stowed, grenades;
         public int[] mag = new int[5], pool = new int[5];
         public bool staging, holding;
@@ -39,7 +41,7 @@ namespace Northline
             for (int i = 0; i < mag.Length; i++) { mag[i] = 0; pool[i] = 0; }
             mag[weapon] = MatchState.Mag[weapon]; pool[weapon] = MatchState.Pool[weapon];
             mag[3] = MatchState.Mag[3]; pool[3] = MatchState.Pool[3];
-            grenades = 2; holding = false;
+            grenades = 2; holding = blade = false;slash=0;
             WeaponHandling.Reset(this);
             reload = swap = toss = burst = 0;
         }
@@ -53,7 +55,7 @@ namespace Northline
     [Serializable]
     public sealed class MatchState
     {
-        public const int Touch=-2, Explosion=-1;
+        public const int Knife=-3, Touch=-2, Explosion=-1;
         public enum Outcome { Down, Eliminated, Tagged }
         [Serializable]
         public struct Report
@@ -189,7 +191,7 @@ namespace Northline
             target.received++;
             target.damageBearing=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
             target.hitRange=Vector3.Distance(source.position,target.position);
-            target.hitBy=Sport?Touch:explosion.HasValue?Explosion:source.weapon;
+            target.hitBy=Sport?Touch:explosion.HasValue?Explosion:source.blade?Knife:source.weapon;
             target.lastDamage=Mathf.Min(target.health,amount);
             target.health=Mathf.Max(0,target.health-amount);
             target.sinceHit=0;

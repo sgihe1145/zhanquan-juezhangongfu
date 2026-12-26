@@ -85,6 +85,15 @@ adb shell am start -n "$component" --es northlineTest roundhud
 wait_log 'NLHUD shop' 65
 adb exec-out screencap -p > evidence/shop.png
 adb shell input tap 806 293
+wait_log 'NLHUD test knife' 40
+adb shell input tap 1220 670
+wait_log 'NLHUD blade ready' 30
+adb exec-out screencap -p > evidence/blade.png
+adb shell input tap 1220 670
+wait_log 'NLHUD draw pistol' 30
+adb shell input tap 354 650
+wait_log 'NLHUD dropped' 30
+adb shell input tap 354 650
 wait_log 'NLHUD device' 40
 adb shell input swipe 981 440 981 440 3000
 wait_log 'NLHUD round OK' 35
@@ -104,6 +113,13 @@ wait_log 'NLMOBILE touch OK' 45
 wait_log 'NLMOBILE HOME' 25
 sleep 3
 adb exec-out screencap -p > evidence/menu.png
+adb shell input tap 861 51
+sleep 3
+adb shell input swipe 1220 670 845 290 950
+sleep 2
+adb exec-out screencap -p > evidence/layout.png
+adb shell input tap 1082 45
+sleep 2
 adb shell input tap 230 515
 sleep 4
 adb shell input tap 360 125

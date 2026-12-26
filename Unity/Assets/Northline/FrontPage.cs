@@ -54,6 +54,7 @@ namespace Northline
             if(MenuAction(x,y+466,188,50,"联机大厅","L")){screen=1;status="";return;}
             if(MenuAction(x+198,y+466,198,50,"自由漫游","Enter")){SelectView(0);return;}
             TextAt(x,y+537,13,Pale,MobilePad.Active?"左侧移动    /    右侧转向    /    推满摇杆疾跑":"1 – 7   切换机位       0   步行       F11   全屏");
+            if(MenuAction(w-485,32,151,40,"自定义键位",""))Bindings.open=true;
             if(MenuAction(w-322,32,160,40,"画质  "+NorthlineQuality.Names[NorthlineQuality.Mode],"F3")) NorthlineQuality.Next();
             if(MenuAction(w-152,32,94,40,"退出","")) Application.Quit();
 

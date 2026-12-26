@@ -10,10 +10,7 @@ namespace Northline
     public sealed class MatchRoom : IDisposable
     {
         public const int Port=29739, Limit=5;
-        const int Version=5;
-        // Older players have the isolated arena. Reject that map only, preserving
-        // compatibility with unaffected game modes on the previous mobile build.
-        static int WireVersion(GameMode mode)=>mode==GameMode.Defusal?6:Version;
+        const int Version=7;
         [Serializable] public class Roster
         {
             public bool[] present=new bool[6], ready=new bool[6];
@@ -233,7 +230,7 @@ namespace Northline
         void Receive(string json)
         {
             var packet=JsonUtility.FromJson<Snapshot>(json);
-            if(packet==null || packet.version!=WireVersion(packet.mode) || packet.slot<0 || packet.slot>=6 ||
+            if(packet==null || packet.version!=Version || packet.slot<0 || packet.slot>=6 ||
                packet.roster?.present?.Length!=6 || packet.roster.ready?.Length!=6 || packet.roster.role?.Length!=6 ||
                (int)packet.mode<0 || (int)packet.mode>3) throw new FormatException();
             if(!packet.playing) packet.state=null;
@@ -243,9 +240,11 @@ namespace Northline
             {
                 var st=packet.state;
                 if(st.Defuse && (st.mission?.money?.Length!=6 || st.mission.armor?.Length!=6 ||
-                    st.mission.tools?.Length!=6 || st.mission.primary?.Length!=6 ||
+                    st.mission.loose?.Length!=12 || st.mission.hasPistol?.Length!=6 || st.mission.tools?.Length!=6 || st.mission.primary?.Length!=6 ||
                     st.mission.carrier < -1 || st.mission.carrier>=6 || st.mission.site>1))
                     throw new FormatException();
+                if(st.Defuse)foreach(var item in st.mission.loose)
+                    if(item.id<0 || item.id>MatchState.Weapons.Length)throw new FormatException();
                 for(int i=0;i<st.players.Length;i++)
                 {
                     var p=st.players[i];
@@ -275,7 +274,7 @@ namespace Northline
                     {
                         peer.Pump(dt,json=>CommandFrom(i,json));
                         if(sendIn<=0 && peer.Available)
-                            peer.Send(new Snapshot{version=WireVersion(Mode),round=round,slot=i,mode=Mode,roster=Seats,state=State,playing=State!=null});
+                            peer.Send(new Snapshot{version=Version,round=round,slot=i,mode=Mode,roster=Seats,state=State,playing=State!=null});
                     }
                     catch(Exception)
                     {

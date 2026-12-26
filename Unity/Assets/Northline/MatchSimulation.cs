@@ -8,13 +8,13 @@ namespace Northline
     public struct Controls
     {
         public float x,z,yaw,pitch;
-        public bool crouch,sprint,aim,fire,pressed,aid,jump,reload,kit,mark,request,swap,grenade,holdGrenade;
+        public bool drop,knife,crouch,sprint,aim,fire,pressed,aid,jump,reload,kit,mark,request,swap,grenade,holdGrenade;
         public int buy,role,order,deploy; // One-based selections. Zero leaves the current selection alone.
 
         public void Append(Controls next)
         {
             next.jump|=jump;next.reload|=reload;next.kit|=kit;next.mark|=mark;next.request|=request;
-            next.swap|=swap;next.grenade|=grenade;next.pressed|=pressed;
+            next.drop|=drop;next.knife|=knife;next.swap|=swap;next.grenade|=grenade;next.pressed|=pressed;
             if(next.buy==0) next.buy=buy;
             if(next.role==0) next.role=role;
             if(next.order==0) next.order=order;
@@ -23,7 +23,7 @@ namespace Northline
         }
         public void Consume()
         {
-            pressed=jump=reload=kit=mark=request=swap=grenade=false;
+            drop=knife=pressed=jump=reload=kit=mark=request=swap=grenade=false;
             buy=role=order=deploy=0;
         }
     }
@@ -367,6 +367,24 @@ namespace Northline
             nav.focus.Update(p,target,nav.idleYaw,dt,random,ref c);
         }
 
+        public void Slash(Member p,Vector3 forward)
+        {
+            if(!p.blade || !p.Up || p.swap>0 || p.toss>0 || p.cooldown>0 || p.slash>0)return;
+            p.cooldown=.55f;p.slash=.36f;
+            var eye=p.position+Vector3.up*p.EyeHeight;
+            Member target=null;
+            float nearest=1.85f;
+            foreach(var q in State.players)
+            {
+                if(!q.Up || q.Side==p.Side || q.safe>0)continue;
+                var centre=q.position+Vector3.up*(q.Height*.64f);
+                var d=centre-eye;
+                if(d.magnitude>=nearest || Vector3.Dot(d.normalized,forward)<.72f ||
+                    Physics.Linecast(eye,centre,1,QueryTriggerInteraction.Ignore))continue;
+                nearest=d.magnitude;target=q;
+            }
+            if(target!=null)State.Hit(p,target,55);
+        }
         void Shoot(Member p,Vector3 forward)
         {
             if(p.cooldown>.00001f || p.reload>0 || p.swap>0 || p.toss>0 || !State.Sport && p.rounds<=0) return;
@@ -568,7 +586,8 @@ namespace Northline
                     if(!p.Up)continue;
                     c.role=c.order=0;c.request=c.mark=c.kit=false;
                     if(c.aid && State.mission.CanUse(p)>=0)
-                        c.fire=c.pressed=c.grenade=c.holdGrenade=c.reload=c.swap=false;
+                        c.fire=c.pressed=c.grenade=c.holdGrenade=c.reload=c.swap=c.knife=false;
+                    if(c.drop && !c.aid && State.mission.Exchange(p))c.fire=c.pressed=c.swap=c.knife=c.reload=false;
                     roundInput[i]=c;
                 }
                 if(c.role>=1 && c.role<=4 && !State.Sport)
@@ -594,8 +613,20 @@ namespace Northline
                     continue;
                 }
                 p.cooldown-=dt;p.safe-=dt;p.flash-=dt;p.kit-=dt;p.marked-=dt;p.request-=dt;p.sinceHit+=dt;
+                p.slash=Mathf.Max(0,p.slash-dt);
                 p.swap-=dt;p.toss-=dt;p.burst-=dt;
                 if(!State.Defuse && p.sinceHit>5) p.health=Mathf.Min(100,p.health+dt*10);
+                // Preserve the selected gun and both magazines while the blade is out.
+                bool canDraw=!State.Defuse || State.mission.HasGun(i);
+                if(p.blade && !Human[i] && canDraw){p.blade=false;p.swap=.28f;p.slash=0;}
+                if(!State.Sport && canDraw && (c.knife || p.blade && c.swap) && p.swap<=0 && p.toss<=0 &&
+                    p.slash<=0 && !p.holding && !c.grenade && !c.holdGrenade)
+                {
+                    p.blade=!p.blade;
+                    p.swap=.28f;p.reload=p.burst=0;
+                    c.swap=c.reload=c.pressed=c.fire=false;
+                    WeaponHandling.Reset(p);
+                }
                 if(p.reload>0 && (p.reload-=dt)<=0)
                 {
                     int amount=Math.Min(MatchState.Mag[p.weapon]-p.rounds,p.reserve);
@@ -642,6 +673,12 @@ namespace Northline
                     if(c.mark) Mark(p,forward,false);
                     if(c.kit) Equipment(p,forward);
                     if(c.request && (p.health<100 || p.reserve<MatchState.Pool[p.weapon])) p.request=8;
+                    if(p.blade)
+                    {
+                        if((c.pressed || !Human[i] && c.fire) && !c.aid)Slash(p,forward);
+                        if(!State.Defuse && c.aid)Aid(p,dt);
+                        continue;
+                    }
                     if(c.reload || p.rounds<=0 && !(State.Defuse && c.aid && State.mission.CanUse(p)>=0)) p.Reload();
                     if(c.swap && p.stowed!=p.weapon && p.swap<=0 && p.toss<=0 && p.reload<=0)
                     {

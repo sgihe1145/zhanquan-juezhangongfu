@@ -18,12 +18,13 @@ namespace Northline
         public static readonly string[] Goods={"MP9","AK-47","HK416","AWP","护甲","拆除工具","手雷"};
         public static readonly int[] Price={1250,2650,2900,4450,650,400,300};
         static readonly int[] Gun={1,0,4,2};
-        public const float BuySeconds=12, RoundSeconds=100, Fuse=40;
+        public const float BuySeconds=8, RoundSeconds=100, Fuse=40;
         public const int Cap=12000;
         public static Vector3 Point(int id)=>id==0?DefusalHall.At(11,0,0):DefusalHall.At(-6,-6,0);
         public Vector3 Home(int slot)=>DefusalHall.At((slot/2-1)*3,.04f,(slot%2==attack?-26:26));
         public void Begin(MatchState s)
         {
+            Array.Clear(loose,0,loose.Length);
             number++;
             attack=number>6?1:0;
             phase=Phase.Buy;left=BuySeconds;progress=0;worker=site=-1;
@@ -37,18 +38,65 @@ namespace Northline
                 int nades=reset || !p.Up?0:p.grenades;
                 if(reset || !p.Up){primary[k]=-1;armor[k]=0;tools[k]=false;}
                 s.Deploy(p);
-                p.safe=0;p.lastDamage=0;p.yaw=p.Side==attack?0:180;
+                hasPistol[k]=true;p.safe=0;p.lastDamage=0;p.yaw=p.Side==attack?0:180;
                 p.weapon=primary[k]<0?3:primary[k];p.stowed=3;p.grenades=nades;
                 p.rounds=MatchState.Mag[p.weapon];p.reserve=MatchState.Pool[p.weapon];
             }
             device=s.players[carrier].position;
             s.messageUntil=0;s.nades=Array.Empty<Vector3>();
         }
+        [Serializable] public struct Loose {public int id,mag,reserve;public Vector3 pos;}
+        public Loose[] loose=new Loose[12];
+        public bool[] hasPistol=new bool[6];
+        public bool HasGun(int k)=>hasPistol[k] || primary[k]>=0;
+        public int Cost(Member p,int item)
+        {
+            int old=Array.IndexOf(Gun,primary[p.slot]);
+            return Price[item]-(item<4 && old>=0?Price[old]:0);
+        }
+        public int Nearby(Member p)
+        {
+            int best=-1;float distance=3.24f;
+            for(int i=0;i<loose.Length;i++)
+            {
+                if(loose[i].id==0)continue;
+                float d=(p.position-loose[i].pos).sqrMagnitude;
+                if(d>=distance || Physics.Linecast(p.position+Vector3.up,loose[i].pos+Vector3.up*.16f,1,QueryTriggerInteraction.Ignore))continue;
+                best=i;distance=d;
+            }
+            return best;
+        }
+        public bool Exchange(Member p)
+        {
+            if(!p.Up || phase!=Phase.Live && phase!=Phase.Armed || p.swap>0 || p.toss>0 || p.holding || p.airborne || p.slash>0)return false;
+            int k=p.slot,i=Nearby(p);
+            bool take=i>=0;
+            if(!take)
+            {
+                if(p.blade || !HasGun(k))return false;
+                for(int j=0;j<loose.Length;j++)if(loose[j].id==0){i=j;break;}
+            }
+            if(i<0)return false;
+            var item=loose[i];
+            bool pistol=take?item.id==4:p.weapon==3;
+            int give=pistol?(hasPistol[k]?3:-1):primary[k];
+            // Exchange the matching slot atomically. Dropping the last firearm
+            // leaves the player on the knife, even after a switch request.
+            loose[i]=give<0?default:new Loose{id=give+1,mag=p.mag[give],reserve=p.pool[give],pos=p.position};
+            if(give>=0)p.mag[give]=p.pool[give]=0;
+            if(pistol)hasPistol[k]=take;
+            else primary[k]=item.id-1;
+            p.weapon=take?item.id-1:primary[k]>=0?primary[k]:3;
+            p.stowed=hasPistol[k] && primary[k]>=0?(p.weapon==3?primary[k]:3):p.weapon;
+            if(take){p.rounds=item.mag;p.reserve=item.reserve;}
+            p.blade=!HasGun(k);p.reload=p.burst=p.slash=0;p.swap=.3f;
+            WeaponHandling.Reset(p);return true;
+        }
         public bool Eligible(Member p,int item)
         {
             int k=p.slot;
             if(phase!=Phase.Buy || !p.Up || item<0 || item>=Price.Length)return false;
-            if(item<4)return primary[k]<0;
+            if(item<4)return primary[k]!=Gun[item];
             if(item==4)return armor[k]==0;
             if(item==5)return !tools[k] && p.Side!=attack;
             return p.grenades==0;
@@ -56,8 +104,10 @@ namespace Northline
         public bool Buy(Member p,int item)
         {
             int k=p.slot;
-            if(!Eligible(p,item) || money[k]<Price[item])return false;
-            money[k]-=Price[item];
+            if(!Eligible(p,item))return false;
+            int cost=Cost(p,item);
+            if(money[k]<cost)return false;
+            money[k]=Math.Min(Cap,money[k]-cost);
             if(item<4)
             {
                 primary[k]=p.weapon=Gun[item];p.stowed=3;
@@ -71,7 +121,7 @@ namespace Northline
         }
         public void AutoBuy(Member p)
         {
-            if(!Buy(p,p.slot/2==2?3:1) && !Buy(p,1))Buy(p,0);
+            if(primary[p.slot]<0 && !Buy(p,p.slot/2==2?3:1) && !Buy(p,1))Buy(p,0);
             if(p.Side!=attack && p.slot/2==0)Buy(p,5);
             Buy(p,4);Buy(p,5);
         }

@@ -135,43 +135,44 @@ namespace Northline
                 var d = mouse.delta.ReadValue();
                 yaw += d.x * .135f;
                 pitch = Mathf.Clamp(pitch - d.y * .135f, -80f, 80f);
-                bool down = mouse.leftButton.isPressed;
-                // AWP and Glock are semi-automatic: one click per shot. AK-47 and MP9 stay automatic while held.
-                c.pressed = mouse.leftButton.wasPressedThisFrame;
-                c.fire = !MatchState.Semi[wp] && down;
-                aim = mouse.rightButton.isPressed;
                 c.swap = Mathf.Abs(mouse.scroll.ReadValue().y) > .01f;
             }
-            float ax = (kb.dKey.isPressed ? 1 : 0) - (kb.aKey.isPressed ? 1 : 0);
-            float az = (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0);
+            c.pressed=Bindings.Down("Mouse1");
+            c.fire=!me.blade && !MatchState.Semi[wp] && Bindings.Held("Mouse1");
+            aim=Bindings.Held("Mouse2");
+            float ax = (Bindings.Held("D") ? 1 : 0) - (Bindings.Held("A") ? 1 : 0);
+            float az = (Bindings.Held("W") ? 1 : 0) - (Bindings.Held("S") ? 1 : 0);
             Vector3 world = Quaternion.Euler(0, yaw, 0) * new Vector3(ax, 0, az);
             if (world.sqrMagnitude > 1) world.Normalize();
             // Send raw look angles. Only the simulation applies recoil.
             c.x = world.x; c.z = world.z; c.yaw = yaw; c.pitch = pitch;
-            c.sprint = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
+            c.sprint = Bindings.Held("LeftShift") || (Bindings.Name("LeftShift")=="LeftShift" && kb.rightShiftKey.isPressed);
             if(!me.Up)crouchLatch=false;
-            else if(kb.cKey.wasPressedThisFrame)crouchLatch=!crouchLatch;
-            c.crouch=me.Up && (crouchLatch || kb.leftCtrlKey.isPressed);
-            c.aid = kb.eKey.isPressed;
-            c.jump = kb.spaceKey.wasPressedThisFrame;
-            c.reload = kb.rKey.wasPressedThisFrame;
-            c.kit = kb.xKey.wasPressedThisFrame;
-            c.mark = kb.qKey.wasPressedThisFrame;
-            c.request = kb.hKey.wasPressedThisFrame;
-            c.swap |= kb.vKey.wasPressedThisFrame;
+            else if(Bindings.Down("C"))crouchLatch=!crouchLatch;
+            c.crouch=me.Up && (crouchLatch || Bindings.Held("LeftCtrl"));
+            c.aid = Bindings.Held("E");
+            c.jump = Bindings.Down("Space");
+            c.reload = Bindings.Down("R");
+            c.kit = Bindings.Down("X");
+            c.mark = Bindings.Down("Q");
+            c.request = Bindings.Down("H");
+            c.swap |= Bindings.Down("V");
             if(!Application.isFocused || s.Sport || !me.Up || s.time<0) grenadeKey=false;
             else
             {
-                if(kb.gKey.wasPressedThisFrame && me.grenades>0 && me.swap<=0 && me.toss<=0 && me.burst<=0) grenadeKey=true;
-                c.grenade=grenadeKey && kb.gKey.wasReleasedThisFrame;
-                c.holdGrenade=grenadeKey && kb.gKey.isPressed;
+                if(Bindings.Down("G") && me.grenades>0 && me.swap<=0 && me.toss<=0 && me.burst<=0) grenadeKey=true;
+                c.grenade=grenadeKey && Bindings.Released("G");
+                c.holdGrenade=grenadeKey && Bindings.Held("G");
                 grenadeKey=c.holdGrenade;
                 if(c.grenade || c.holdGrenade){aim=false;c.swap=c.fire=c.pressed=false;}
             }
             for (int i = 0; i < 4; i++)
                 if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) { c.role = i + 1; break; }
+            c.knife=Bindings.Down("T") || s.Defuse && kb.digit3Key.wasPressedThisFrame;
+            c.drop=Bindings.Down("J");
+            if(me.blade || c.knife)aim=false;
             c.aim = aim && !s.Sport;
-            examine = kb.fKey.isPressed;
+            examine = Bindings.Held("F");
             if (room != null) room.Submit(c);
             else sim.Input[local].Append(c);
 #endif
@@ -200,7 +201,7 @@ namespace Northline
             if(!actor.Up)crouchLatch=aim=false;
             else if(MobilePad.Down(PadKey.Crouch))crouchLatch=!crouchLatch;
             if(MobilePad.Down(PadKey.Aim))aim=!aim;
-            if(state.Sport || MobilePad.Down(PadKey.Swap) || MobilePad.Down(PadKey.Reload))aim=false;
+            if(actor.blade || MobilePad.Down(PadKey.Knife) || state.Sport || MobilePad.Down(PadKey.Swap) || MobilePad.Down(PadKey.Reload))aim=false;
             examine=MobilePad.Held(PadKey.Inspect);
             float factor=aim?(actor.weapon==2?.35f:.65f):1;
             yaw+=MobilePad.Look.x*factor;
@@ -208,8 +209,8 @@ namespace Northline
             var move=Quaternion.Euler(0,yaw,0)*new Vector3(MobilePad.Move.x,0,MobilePad.Move.y);
             var c=new Controls{x=move.x,z=move.z,yaw=yaw,pitch=pitch,aim=aim,crouch=crouchLatch,
                 sprint=MobilePad.Sprint && !aim && !MobilePad.Held(PadKey.Fire),jump=MobilePad.Down(PadKey.Jump),
-                pressed=MobilePad.Down(PadKey.Fire),fire=MobilePad.Held(PadKey.Fire) && !MatchState.Semi[actor.weapon],
-                aid=MobilePad.Held(PadKey.Aid),kit=MobilePad.Down(PadKey.Kit),swap=MobilePad.Down(PadKey.Swap),
+                pressed=MobilePad.Down(PadKey.Fire),fire=!actor.blade && MobilePad.Held(PadKey.Fire) && !MatchState.Semi[actor.weapon],
+                knife=MobilePad.Down(PadKey.Knife),drop=MobilePad.Down(PadKey.Drop),aid=MobilePad.Held(PadKey.Aid),kit=MobilePad.Down(PadKey.Kit),swap=MobilePad.Down(PadKey.Swap),
                 reload=MobilePad.Down(PadKey.Reload),request=MobilePad.Down(PadKey.Request),mark=MobilePad.Down(PadKey.Mark)};
             if(MobilePad.Down(PadKey.Role))c.role=(actor.nextRole+1)%4+1;
             if(!actor.Up || state.Sport || state.time<0)grenadeKey=false;
@@ -509,6 +510,7 @@ namespace Northline
             float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             float w = Screen.width / scale, h = Screen.height / scale;
+            if(checkingBindings){tour.BindMenu(w,h);return;}
             var s = state;
             var me = s.players[local];
             if(me.staging && !paused && !s.finished){DeploymentPanel(s,me,w,h);return;}
@@ -585,7 +587,7 @@ namespace Northline
                 {
                 Text(x+30,y+141,15,Color.white,"WASD 移动   Shift 疾跑   空格 跳跃   C 蹲姿   F3 画质");
                 Text(x+30,y+170,15,Color.white,s.Sport?"左键 触碰      携旗回到己方基地得分":"左键开火  右键瞄准  R 换弹  V 切枪  按住 G 备雷，松开投掷");
-                if(!s.Sport) Text(x+30,y+199,15,Color.white,s.Defuse && MobilePad.Active?"点按购买    长按安装或拆除    点武器栏切枪":s.Defuse?"B 购买   按住 E 安装或拆除   Tab 战绩   F 检视":"E 救援    X 装备    Q 标记    H 请求    F 检视");
+                if(!s.Sport) Text(x+30,y+199,15,Color.white,s.Defuse && MobilePad.Active?"点按购买    长按安装或拆除    点武器栏切枪":s.Defuse?Bindings.Name("B")+" 购买   "+Bindings.Name("E")+" 互动   "+Bindings.Name("T")+" 切刀   "+Bindings.Name("J")+" 丢换":"E 救援    X 装备    Q 标记    H 请求    F 检视");
                 }
                 if(Button(x+30,y+238,436,"继续对战      Esc")) TogglePause();
                 if(Button(x+30,y+291,436,"返回主页      0")){Exit();return;}
