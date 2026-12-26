@@ -6,7 +6,7 @@ export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDR
 export DISPLAY=:99 WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES='mscoree,mshtml=d'
 sudo setfacl -m "u:$USER:rw" /dev/kvm || sudo chmod 666 /dev/kvm
 image='system-images;android-34;google_apis;x86_64'
-sudo apt-get update -qq >apt.log && sudo apt-get install -y --no-install-recommends wine64 xvfb xauth >>apt.log &
+sudo apt-get update -qq >apt.log && sudo apt-get install -y --no-install-recommends wine64 xvfb xauth libgl1-mesa-dri mesa-utils >>apt.log &
 packages=$!
 sdkmanager "emulator" "platform-tools" "$image" >sdk.log
 export ANDROID_AVD_HOME="$RUNNER_TEMP/nl-devices"
@@ -15,10 +15,16 @@ echo no | avdmanager create avd -f -n nl -k "$image" -d pixel_2 -p "$ANDROID_AVD
 test -s "$ANDROID_AVD_HOME/nl.avd/config.ini"
 printf 'avd.ini.encoding=UTF-8\npath=%s/nl.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" >"$ANDROID_AVD_HOME/nl.ini"
 emulator -list-avds | grep -Fx nl
-emulator -avd nl -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 2 >evidence/emulator.log 2>&1 &
+wait "$packages"
+export LIBGL_ALWAYS_SOFTWARE=1
+Xvfb :99 -screen 0 1280x720x24 &
+sleep 1
+glxinfo -B
+emulator -avd nl -no-window -no-audio -no-boot-anim -no-snapshot -gpu host -feature GLESDynamicVersion -memory 4096 -cores 2 >evidence/emulator.log 2>&1 &
 function diagnostics() {
     cp player/host.log evidence/ 2>/dev/null || true
-    tail -20 evidence/emulator.log
+    grep "Graphics API Version" evidence/emulator.log || true
+    tail -9 evidence/emulator.log
     tail -18 evidence/wine.log || true
     tail -15 evidence/host.log || true
     grep -Ei 'NLLINK|error|exception' evidence/host.log | tail -12 || true
@@ -29,8 +35,6 @@ function diagnostics() {
     adb emu kill || true
 }
 trap diagnostics EXIT
-wait "$packages"
-Xvfb :99 -screen 0 1280x720x24 &
 wine=/usr/lib/wine/wine64
 "$wine" cmd /c ver
 timeout 65 adb wait-for-device
@@ -39,6 +43,7 @@ for i in {1..120}; do
   sleep 2
 done
 adb shell getprop ro.product.cpu.abilist
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell wm size 720x1280
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
@@ -60,7 +65,9 @@ function wait_log() {
   done
   return 1
 }
-wait_log 'NLMOBILE touch OK' 52
+sleep 8
+adb shell input tap 918 526
+wait_log 'NLMOBILE touch OK' 45
 wait_log 'NLMOBILE HOME' 25
 sleep 3
 adb exec-out screencap -p > evidence/menu.png
