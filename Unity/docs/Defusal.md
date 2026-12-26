@@ -43,3 +43,19 @@ A 区位于二号院的露天操场，白线是球场边界，黄圈以内可以
 - Windows 工作流用两个独立进程验证购买、开火、结算、装备继承和掉线补位。使用启动参数 `-northline-defusal` 在本地运行截图检查，结束时自动退出。
 - 用简化碰撞做了 100 组对调阵营的模拟。调整后的 200 回合中进攻方胜 102 回合，按人机预定目标区分，A 区 64 胜，B 区 38 胜。两区表现仍有差异，后续需结合真人比赛调整。该样本无法代表实际玩家胜率或 Unity 性能。
 - 当前安卓安装包没有爆破模式。第三章只保留[剧情备忘](Chapter3.md)。
+
+## Windows 游戏截图
+
+下图由 Windows x64 客户端以 1280 × 720 分辨率自动截取。测试使用 Direct3D 11 软件渲染，无法反映独立显卡的实际帧率。
+
+![露天操场](defusal/defuse-yard.png)
+
+| A 区 · 露天操场 | B 区 · 地下安全屋前厅 |
+| --- | --- |
+| ![A 区](defusal/defuse-A.png) | ![B 区](defusal/defuse-B.png) |
+| **中路断墙** | **地下坡道** |
+| ![中路断墙](defusal/defuse-breach.png) | ![地下坡道](defusal/defuse-ramp.png) |
+| **受损楼体** | **出生区** |
+| ![破损立面](defusal/defuse-ruin.png) | ![出生区](defusal/defuse-spawn.png) |
+
+![回合开始时的购买界面](defusal/defuse-shop.png)

@@ -1,8 +1,10 @@
 # 战犬：决战工附
 
-Unity 6 第一人称游戏。支持单人剧情、6 对 6 人机对战、局域网及异地直连和校园漫游。
+Unity 6 第一人称游戏。支持两章单人剧情、3 对 3 爆破行动、6 对 6 对战、局域网及异地直连和校园漫游。
 
 ## 开始游戏
+
+[下载 Windows 二号院爆破测试版](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/yard-23201d5/Northline-Windows-x64.zip) · [查看实机画面](Unity/docs/Defusal.md#Windows-游戏截图)
 
 解压完整的 Windows 构建包，运行 `战犬：决战工附.exe`。GitHub 的「Download ZIP」下载的是开发源码。
 
@@ -24,7 +26,7 @@ Unity 6 第一人称游戏。支持单人剧情、6 对 6 人机对战、局域�
 
 异地房通过公开 STUN 服务查询公网映射，游戏数据走 UDP 直连。邀请码和回连码含网络地址和房间凭据，只私发给信任的朋友。不要公开贴码。局域网使用 TCP，房主默认端口均为 29739。仅允许游戏本身通过系统防火墙。部分校园网、移动数据网络或多层 NAT 会阻断双向直连。当前没有托管的中继服务，这类网络可能无法互联。
 
-[爆破模式前期设计（尚未实装）](Unity/docs/Defusal.md)
+[爆破行动 · 二号院地图、经济和回合规则](Unity/docs/Defusal.md)
 
 ### 手机操作
 
