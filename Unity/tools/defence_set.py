@@ -679,7 +679,7 @@ def bake():
         yield key,p,n,uv,rgb,np.ascontiguousarray(f[:,::-1])
 
 
-def export():
+def export(custom=None, filename="DefenceSet.glb"):
     blob=bytearray()
     gltf=dict(asset=dict(version='2.0',generator='Northline | Fourth courtyard'),
               scene=0,scenes=[dict(nodes=list(range(len(data))))],nodes=[],meshes=[],
@@ -699,17 +699,19 @@ def export():
         if position:acc.update(min=a.min(axis=0).tolist(),max=a.max(axis=0).tolist())
         gltf['accessors'].append(acc)
         return len(gltf['accessors'])-1
-    for key,p,n,uv,rgb,f in bake():
+    for key,p,n,uv,rgb,f in (custom if custom is not None else bake()):
         print(key,len(p),'vertices',len(f),'triangles',flush=True)
         attrs={'POSITION':accessor(p,'VEC3',position=True),'NORMAL':accessor(n,'VEC3'),
-               'TEXCOORD_0':accessor(uv,'VEC2'),'COLOR_0':accessor(rgb,'VEC4')}
+               'TEXCOORD_0':accessor(uv[:,:2],'VEC2'),'COLOR_0':accessor(rgb,'VEC4')}
+        if uv.shape[1]==4:
+            attrs['TEXCOORD_1']=accessor(uv[:,2:],'VEC2')
         idx=accessor(f.astype('u4' if len(p)>=65535 else 'u2').ravel(),'SCALAR',index=True)
         gltf['nodes'].append(dict(name=key,mesh=len(gltf['meshes'])))
         gltf['meshes'].append(dict(name=key,primitives=[dict(attributes=attrs,indices=idx,material=0)]))
     gltf['buffers'].append(dict(byteLength=len(blob)))
     header=json.dumps(gltf,separators=(',',':')).encode()
     header+=b' '*(-len(header)%4)
-    with open(DEST/'DefenceSet.glb','wb') as file:
+    with open(DEST/filename,'wb') as file:
         file.write(struct.pack('<4s4I',b'glTF',2,28+len(header)+len(blob),len(header),0x4e4f534a))
         file.write(header)
         file.write(struct.pack('<I4s',len(blob),b'BIN\0'))

@@ -456,7 +456,7 @@ namespace Northline
             TextAt(x + 28, y + 52, 38, bright, room == null ? "联机大厅" : (room.Hosting ? "联机房间 · 房主" : "联机房间 · 客机"));
             if (room == null)
             {
-                TextAt(x + 28, y + 108, 17, bright, chosen==GameMode.Defusal?"爆破行动    /    双层馆    ·    3 对 3    ·    每回合购买装备":$"模式  {MatchState.Modes[(int)chosen]}      队伍  {(side == 0 ? "蓝队" : "橙队")}      兵种  {MatchState.Roles[lobbyRole]}（K 切换）");
+                TextAt(x + 28, y + 108, 17, bright, chosen==GameMode.Defusal?"爆破行动    /    二号院    ·    3 对 3    ·    每回合购买装备":$"模式  {MatchState.Modes[(int)chosen]}      队伍  {(side == 0 ? "蓝队" : "橙队")}      兵种  {MatchState.Roles[lobbyRole]}（K 切换）");
                 TextAt(x + 28, y + 140, 14, dim, "同一网络用下方地址。异地请建异地房，复制邀请码发给朋友。");
                 Panel(new Rect(x + 28, y + 166, 624, 42), new Color(.05f, .09f, .13f, .95f));
                 TextAt(x + 42, y + 166, 19, accent, ips,600);
@@ -493,7 +493,7 @@ namespace Northline
                     TextAt(x+28,y+506,14,dim,status,305);
                 }
                 else if(room.Hosting)TextAt(x+28,y+350,15,accent,"房主地址    "+ips,624);
-                string mine = room.Slot < 0 ? "等待房主分配位置…" : room.Mode==GameMode.Defusal?"爆破行动   /   双层馆      "+SlotName(room.Slot):$"你是 {SlotName(room.Slot)}  ·  {MatchState.Roles[seats.role[room.Slot]]}";
+                string mine = room.Slot < 0 ? "等待房主分配位置…" : room.Mode==GameMode.Defusal?"爆破行动   /   二号院      "+SlotName(room.Slot):$"你是 {SlotName(room.Slot)}  ·  {MatchState.Roles[seats.role[room.Slot]]}";
                 TextAt(x + 28, y + 108, 17, accent, mine);
                 for (int i = 0; i < 6; i++)
                 {

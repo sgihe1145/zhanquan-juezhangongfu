@@ -613,7 +613,7 @@ namespace Northline
                 yaw+me.kickSide,roll+shake*1.4f*Mathf.Sin(s.time*46)));
             if(s.Defuse)
             {
-                hallArt.Update(s.mission);
+                hallArt.Update(s);
                 var round=s.mission;
                 if(lastPhase!=round.phase)
                 {

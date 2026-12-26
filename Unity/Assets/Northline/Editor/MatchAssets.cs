@@ -33,10 +33,13 @@ namespace Northline.Import
             CheckMaterials("Assets/Northline/Resources/Soldier.glb");
             CheckMaterials("Assets/Northline/Resources/Student.glb");
             CheckMaterials("Assets/Northline/Resources/DefenceSet.glb");
+            CheckMaterials("Assets/Northline/Resources/AutumnYard.glb");
             foreach(var role in StoryRoster.Roles)
                 CheckMaterials("Assets/Northline/Resources/"+role.resource+".glb");
             var paths = new[] { "art/Courier.glb", "art/Varsity.glb", "interior/Desk.glb", "interior/Palm.glb",
                 "surfaces/WinterSky1.png", "interior/tile_diff.jpg", "world/dirty_concrete_diff.jpg",
+                "world/rubberized_track_diff.jpg","world/rubberized_track_nor_gl.jpg","world/painted_worn_brick_diff.jpg",
+                "surfaces/rusty_painted_metal_diff.jpg","surfaces/peeling_painted_wall_diff.jpg",
                 "equipment/HK416.glb", "equipment/Frag.glb", "equipment/Compact.glb", "equipment/Scout.glb", "equipment/Pistol.glb",
                 "equipment/cs2/AK47.glb", "equipment/cs2/AWP.glb", "equipment/cs2/Glock18.glb", "equipment/cs2/MP9.glb",
                 "art/step.wav", "art/report.wav", "art/latch.wav", "art/pave.wav",
@@ -48,6 +51,12 @@ namespace Northline.Import
                 if (!File.Exists(dest) || File.GetLastWriteTimeUtc(src) != File.GetLastWriteTimeUtc(dest))
                     File.Copy(src, dest, true);
                 AssetDatabase.ImportAsset(dest, ImportAssetOptions.ForceSynchronousImport);
+                if (p.EndsWith("_nor_gl.jpg") && AssetImporter.GetAtPath(dest) is TextureImporter height && height.sRGBTexture)
+                {
+                    height.sRGBTexture=false;
+                    height.anisoLevel=4;
+                    height.SaveAndReimport();
+                }
                 if (!dest.EndsWith(".glb")) continue;
                 CheckMaterials(dest);
                 var obj = AssetDatabase.LoadAssetAtPath<GameObject>(dest);

@@ -46,7 +46,10 @@ namespace Northline
             bool attack=p.Side==r.attack,armed=r.phase==Phase.Armed;
             int zone=armed?r.site:attack?(r.number-1)%2:(k/2)%2;
             if(!armed && attack && r.carrier>=0 && Human[r.carrier])
-                zone=State.players[r.carrier].position.x<DefusalHall.Origin-6?1:0;
+            {
+                var carrier=State.players[r.carrier].position;
+                zone=DefusalHall.Below(carrier) || carrier.x<DefusalHall.Origin-6?1:0;
+            }
             Vector3 goal=DefusalRound.Point(zone);
             bool handle=attack?!armed && (r.carrier<0 || r.carrier==k):armed && (r.worker<0 || r.worker==k);
             if(handle && (armed || r.carrier<0))goal=r.device;
@@ -55,7 +58,7 @@ namespace Northline
                 // Screen opposite sides rather than stack on the carrier.
                 goal+=new Vector3((k/2-1)*2.6f,0,(attack?-1:1)*(2+k/2));
                 if(!attack && !armed && zone==0)
-                    goal=DefusalRound.Point(0)+new Vector3(k/2==0?-3.7f:2.8f,0,k/2==0?6:8);
+                    goal=DefusalRound.Point(0)+new Vector3(k/2==0?-2.5f:2.2f,0,k/2==0?5.25f:6.75f);
                 if(attack && armed && zone==1)
                     goal=DefusalRound.Point(1)+new Vector3(k/2==1?1:-2,0,k/2==0?-4:k/2==1?0:4);
             }

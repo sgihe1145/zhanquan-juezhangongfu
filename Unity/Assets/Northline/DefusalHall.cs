@@ -28,34 +28,45 @@ namespace Northline
             box(0,-18,-.25f,0,6,.5f,60);
             box(0,-12,-.25f,0,6,.5f,16);
             box(3,0,-6.26f,0,42,.52f,16);
-            box(6,0,10.25f,0,42,.5f,60);
             foreach(int dir in new[]{-1,1})
             {
                 box(0,-12,-.25f,26*dir,6,.5f,8);
-                box(1,21.25f*dir,2,0,.5f,17,61);
+                box(1,21.25f*dir,dir>0?-1.75f:2,0,.5f,dir>0?8.5f:17,61);
                 box(1,0,5,30.25f*dir,42,10,.5f);
                 box(4,6,-3.1f,8.25f*dir,30,6,.5f);
                 box(4,-18,-3.1f,8.25f*dir,6,6,.5f);
                 foreach(float x in new[]{-15.18f,-8.82f})
                     box(4,x,-1.52f,15*dir,.36f,9.2f,14);
                 box(4,-12,1.52f,7.8f*dir,6.7f,3.04f,.4f);
+                box(4,-12,-1.33f,7.8f*dir,6,1.98f,.4f);
                 float angle=-dir*Mathf.Atan2(6,14)*Mathf.Rad2Deg;
                 var rotation=Quaternion.Euler(angle,0,0);
                 parts.Add(new Block{pos=At(-12,-3,15*dir)-rotation*Vector3.up*.2f,
                     tilt=angle,size=new Vector3(6,.4f,Mathf.Sqrt(232)),finish=2});
                 box(1,0,1.8f,19*dir,8,3.6f,1);
                 box(5,6.5f,1.1f,12*dir,3,2.2f,4);
+                box(5,6.5f,.46f,14.24f*dir,1.48f,.92f,.62f);
+                box(5,2.7f,-5.54f,7*dir,.62f,.92f,1.98f);
+                box(5,-2.05f*dir,.27f,19.76f*dir,2,.54f,.52f);
+                box(4,-6.36f,-4.11f,7.77f*dir,4,3.78f,.44f);
                 box(5,16,.65f,9*dir,3,1.3f,2);
                 box(1,1.1f,1.64f,6*dir,1.2f,3.28f,7);
                 box(5,-4,.73f,14*dir,3,1.46f,2);
                 box(5,-18,1,3.8f*dir,2,2,3);
+                box(5,11,.57f,17*dir,3.2f,1.14f,1);
+                box(5,19,1.15f,13*dir,3,2.3f,1.1f);
+                box(5,-17.5f,.62f,17*dir,2,1.24f,1);
+                box(5,7,.62f,6*dir,2,1.24f,1);
                 box(5,-2,-5.2f,4.8f*dir,3,1.6f,2.2f);
                 box(4,4,-3.25f,4*dir,1.2f,5.5f,1.2f);
                 box(5,12,-5,3*dir,3,2,2);
             }
             box(5,16,1.17f,0,2,2.34f,3);
             box(5,5,.7f,0,2,1.4f,2);
-            box(1,-3,1.55f,0,4,3.1f,1);
+            // The breach under the broken lintel is open to both players and bots.
+            box(1,-5.4f,1.55f,0,2.2f,3.1f,1);
+            box(1,-.6f,1.55f,0,2.2f,3.1f,1);
+            box(1,-3,2.93f,0,2.6f,.34f,1);
             box(4,-13,-4.45f,0,4,3.1f,1.5f);
             return parts;
         }

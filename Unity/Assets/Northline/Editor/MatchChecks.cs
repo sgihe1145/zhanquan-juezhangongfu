@@ -24,6 +24,14 @@ namespace Northline.Import
                 sim.BeginDeployment(p.slot);
                 for(int j=0;j<2;j++)Require(sim.hall.Distance(p.slot,p.position,DefusalRound.Point(j))>0,"hall route "+j);
             }
+            // Move a player-sized capsule through the opening. Check both solid
+            // jambs separately so a misplaced or missing wall also fails the test.
+            var gap=DefusalHall.At(-3,0,-1.3f);
+            Require(!Physics.CapsuleCast(gap+Vector3.up*.47f,gap+Vector3.up*1.43f,.41f,
+                Vector3.forward,2.6f,1,QueryTriggerInteraction.Ignore),"open courtyard passage");
+            foreach(float x in new[]{-5.4f,-.6f})
+                Require(Physics.Raycast(DefusalHall.At(x,1,-1.3f),Vector3.forward,2.6f,1,QueryTriggerInteraction.Ignore),
+                    "broken wall collider");
             Require(!r.Buy(a,1) && !r.Buy(a,5) && r.Buy(a,4) && !r.Buy(a,4) && r.money[0]==150,"purchase policy");
             Require(r.Buy(d,5),"defuse kit");
             r.Advance(s,c,12);

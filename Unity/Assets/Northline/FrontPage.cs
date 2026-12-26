@@ -40,7 +40,7 @@ namespace Northline
             RectAt(x,y+84,51,3,Amber);
             TextAt(x-3,y+99,55,Color.white,"战犬：决战工附");
             TextAt(x,y+187,14,Amber,"人 机 对 战      /      "+(chosen==GameMode.Flags || chosen==GameMode.Defusal?"3   VS   3":"6   VS   6"));
-            string brief=chosen==GameMode.Defusal?"双层馆 · 购置装备，攻守 A / B 区。先赢七局。":
+            string brief=chosen==GameMode.Defusal?"二号院 · 购置装备，攻守 A / B 区。先赢七局。":
                 chosen==GameMode.Flags?"夺取对方队旗并带回基地，先得三分获胜。":
                 chosen==GameMode.Conquest?"争夺三处据点，耗尽对方兵力。":
                 side==0?"进攻方   /   依次攻下 A、B、C 三个区域。":"防守方   /   守住区域，耗尽蓝队增援。";

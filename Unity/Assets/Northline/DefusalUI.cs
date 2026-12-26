@@ -115,6 +115,7 @@ namespace Northline
                     continue;
                 }
                 if(part.finish!=1 && part.finish!=4 && part.finish!=5 || DefusalHall.Below(part.pos)!=lower)continue;
+                if(part.pos.y-part.size.y*.5f>1.9f)continue; // keep the opening visible below the lintel
                 float x=ox+(part.pos.x-DefusalHall.Origin)*zoom,y=oy-part.pos.z*zoom;
                 RectAt(x-part.size.x*zoom*.5f,y-part.size.z*zoom*.5f,part.size.x*zoom,part.size.z*zoom,Rule);
             }
@@ -152,7 +153,7 @@ namespace Northline
             Text(cx-185,80,17,armed?Warning:Gold,task,370,Middle);
             Gradient(new Rect(0,18,306,69),Ink);
             Text(26,25,19,me.Side==0?Ice:Ember,(attack?"进攻":"防守")+"    /    折翼之盾");
-            Text(26,55,14,Pale,"双层馆     "+(DefusalHall.Below(me.position)?"地下层":"场馆层")+"     TAB  战绩");
+            Text(26,55,14,Pale,"二号院     "+(DefusalHall.Below(me.position)?"安全屋":"操场")+"     TAB  战绩");
             if(table){RoundTable(s,cx,cy);return;}
             if(shop){ShopPanel(cx,cy,me,r);return;}
             if(r.phase==Phase.Result)
@@ -175,8 +176,8 @@ namespace Northline
                 if(armed)SiteLabel(r.device,"装置 "+Letters[r.site],Warning,w,h,0);
                 else
                 {
-                    SiteLabel(DefusalRound.Point(0)+Vector3.up*2,"A  场馆",Gold,w,h,-23);
-                    SiteLabel(DefusalRound.Point(1)+Vector3.up*2,"B  地下",Ice,w,h,17);
+                    SiteLabel(DefusalRound.Point(0)+Vector3.up*2,"A  操场",Gold,w,h,-23);
+                    SiteLabel(DefusalRound.Point(1)+Vector3.up*2,"B  安全屋",Ice,w,h,17);
                     if(attack && r.carrier<0)SiteLabel(r.device,"拾取",Medic,w,h,54);
                 }
                 foreach(var q in s.players)
