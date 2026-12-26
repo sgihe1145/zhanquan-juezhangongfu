@@ -8,7 +8,7 @@ namespace Northline
     // visibility atlas. Updating six contact shadows doesn't require another camera.
     sealed class HallArt
     {
-        readonly GameObject root;
+        readonly GameObject root,campus;
         readonly List<Material> paint=new List<Material>();
         readonly Transform beacon;
         readonly Material shell,indicator;
@@ -53,6 +53,12 @@ namespace Northline
             Part(.56f,.24f,.39f,0,.12f,0,shell);
             Part(.16f,.03f,.1f,0,.24f,0,indicator);
             for(int s=-1;s<=1;s+=2)Part(.03f,.263f,.411f,.19f*s,.13f,0,shell);
+            // The old district's background Roads mesh spans 1,550 metres at
+            // y=-0.13. It covers both ramps even outside the collision bounds.
+            // Only suspend the visual root that was active on entry. Shared sky,
+            // sun, player and the separate collider hierarchy stay untouched.
+            campus=GameObject.Find("旧城校区");
+            if(campus)campus.SetActive(false);
         }
         void Part(float w,float h,float d,float x,float y,float z,Material material)
         {
@@ -76,6 +82,7 @@ namespace Northline
         public void Dispose()
         {
             root.SetActive(false);Object.Destroy(root);
+            if(campus)campus.SetActive(true);
             foreach(var m in paint)Object.Destroy(m);
             Object.Destroy(shell);Object.Destroy(indicator);
         }

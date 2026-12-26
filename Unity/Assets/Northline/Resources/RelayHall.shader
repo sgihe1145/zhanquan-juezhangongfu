@@ -144,7 +144,14 @@ Shader "Northline/RelayHall"
                     float3 exposed=float3(.34,.116,.055)*joint;
                     albedo=id==6?tint*joint:lerp(tint*(.65+paint.r*.73+grit*.48),exposed,peel*.84);
                     albedo=lerp(albedo,float3(.28,.24,.19),mortar*(id==6?.71:.36*peel));
+                    // Irregular bands of soot around the two exposed floor plates.
+                    float endWall=1-smoothstep(1,4,abs(abs(p.z)-30.3));
+                    float dx=abs(p.x-(p.z<0?14:-10));
+                    float soot=(1-smoothstep(1,7,dx+grit*3+grime*5))*endWall;
+                    float trails=READ(_Dirt,uv*float2(.9,.19)+float2(.37,.16)).r;
+                    float deposits=saturate((.27-trails)*2.59+(.23-grit)*2.1);
                     albedo*=1-.5*damage;
+                    albedo*=1-.22*deposits-.62*soot*(.32+.68*deposits);
                     relief*=.45;
                 }
                 if(id==7)

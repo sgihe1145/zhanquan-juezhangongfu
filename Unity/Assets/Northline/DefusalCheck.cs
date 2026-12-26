@@ -13,6 +13,7 @@ namespace Northline
             var r=s.mission;
             string prefix=Path.GetFullPath(Path.Combine(Application.dataPath,"..","defuse-"));
             for(int i=0;i<5;i++)yield return null;
+            if(GameObject.Find("旧城校区"))throw new System.Exception("district overlaps courtyard ramps");
             ScreenCapture.CaptureScreenshot(prefix+"shop.png");
             yield return null;yield return null;
             Purchase(4);
@@ -48,6 +49,9 @@ namespace Northline
                 yield return null;yield return null;
             }
             for(int i=0;i<12;i++)yield return null;
+            enabled=false;
+            Exit();
+            if(!GameObject.Find("旧城校区"))throw new System.Exception("district not restored on exit");
             UnityEngine.Debug.Log("NLDEF PLAYER OK");
             Application.Quit();
         }

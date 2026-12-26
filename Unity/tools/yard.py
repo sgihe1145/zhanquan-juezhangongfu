@@ -127,7 +127,28 @@ def portal(z):
 def ruined(x,z,yaw,w,floors):
     # Open shell. Sill fragments, exposed floor plates, piers and joists have real depth.
     with at((x,0,z),yaw):
-        box(0,4,5.9,w,9,.46,0x543e32,BRICK)
+        box(0,3.6,5.9,w,7.5,.46,0x493931,BRICK)
+        # Interior partitions and damaged return walls behind the torn frontage.
+        for j in range(-2,3):
+            x=j*2.54
+            for y in [1.75,5.05]:
+                box(x,y,5.62,1.79,2.56,.07,0x272728,STEEL)
+                box(x-.31,y,5.54,.074,2.56,.12,iron,STEEL)
+                box(x,y+.44,5.54,1.82,.074,.12,iron,STEEL)
+            box(x+1.14,3.5,4.58,.26,7,2.15,0x765f49,PLASTER)
+        for y in [3.31,6.72]:
+            box(0,y,4.86,w,.31,2.25,0x534942)
+            for k in range(-5,6):
+                x=k*1.14
+                depth=1.96+1.58*m.sin(x*.88+y)
+                box(x,y-.12,3.9-depth*.5,1.18,.29,depth+.1,0x766d60,STONE,pitch=7*(4-depth))
+                for r in [-1,1]:
+                    rod=x+.36*r
+                    tube((rod,y,4.07),(rod+.2*r,y-.68,3.32-depth),.031,0x432c26)
+        for i in range(24):
+            x=-6.65+.554*i
+            for j in range(1+int(2.9*(1+m.sin(x*.8)))):
+                box(x,7.36+j*.17,5.9,.55,.17,.45,shade(0x85523c,u(.7,1.11)),STONE,roll=u(-5,5))
         for side in (-1,1):
             box(side*(w*.5-.2),3.15,3,.42,7,5.8,0x774735,BRICK)
         for i in range(floors):
@@ -151,6 +172,14 @@ def ruined(x,z,yaw,w,floors):
                     box(a+1.18,y+2.69,.12,1.63,.066,.09,iron,STEEL,roll=u(-17,13))
                 scatter(a,y*.04+.5,35,1.48,y+.17)
             wire((-w/2,y+2.98,.05),(w/2,y+3.23,.1),u(.7,2.1))
+        # Slipped casement, its crossbars and a run of severed service pipes.
+        with at((1.8,5.2,.17),-11,pitch=22,roll=31):
+            for j in [-.81,0,.81]:box(j,0,0,.066,2.28,.095,0x61574c,STEEL)
+            for j in [-1.14,.32,1.14]:box(0,j,0,1.72,.067,.095,0x64574d,STEEL)
+        for x in [-3.86,-3.69,4.04]:
+            tube((x,.1,.21),(x,5.78,.21),.061,0x463729)
+            tube((x,5.78,.21),(x-.64,6.11,.44),.061,0x463729)
+        wire((-6.6,6.32,.13),(5.35,6.06,.06),1.19,.028)
         for j in range(4):
             box(-2+j*1.7,3.4*u(.6,1),1.4,3,.29,2.9,0x736e65,STONE,roll=u(-41,28),pitch=u(-21,30))
 def yard():
@@ -174,8 +203,20 @@ def yard():
         box(21.17,1.24,i,.64,2.48,.58,0x9b5a3a,BRICK)
         box(21.13,2.55,i,.75,.18,.75,0xb0a599)
     for side in [-1,1]:
-        box(0,1.2,side*30.2,42,2.4,.31,0x926749,BRICK)
-        for x in [-19,-12,5,17]:
+        box(0,1.15,side*30.16,42.3,2.54,.38,0x926749,BRICK)
+        box(0,.24,side*30.09,42,.53,.37,0x746d61)
+        for x in range(-20,21,4):
+            box(x,1.24,side*30.12,.51,2.63,.47,0x865339,BRICK)
+            box(x,2.55,side*30.1,.59,.12,.54,0x998874)
+        bx=-10 if side>0 else 14
+        for j in range(7):
+            x=bx+(j-3)*1.72
+            scatter(x,side*29.53,56,1.36)
+            for n in range(9):
+                box(x+u(-.72,.72),u(.03,.115),side*u(29.49,29.94),
+                    u(.12,.46),u(.09,.235),u(.2,.44),pick([0x81402c,0x5e5142,0x938371]),
+                    STONE,u(-21,21),u(-21,21),u(-22,22))
+        for x in ([-19,5,17] if side>0 else [-19,-12,5]):
             tree(x+u(-1.2,1.2),side*32,u(.84,1.4))
     group('Grove')
     for i in range(11):tree(u(22,25),-28+5.5*i,u(.94,1.46))
@@ -225,6 +266,16 @@ def yard():
     stonework(16,0,2,2.34,3,True)
     emblem(14.978,1.32,0,2.41,1.32,2,90)
     for a in [-.66,0,.66]:sackline(5,a,2,5)
+    # Existing reinforced opening. Preserve the entire playable width.
+    for side in [-1,1]:
+        for x in [-4.38,-1.62]:
+            box(x,1.39,side*.536,.132,2.78,.083,0x423831,STEEL)
+            for y in [.29,1.45,2.39]:
+                box(x,y,side*.58,.154,.23,.046,0x6f5b49,STEEL)
+                tube((x,y,side*.59),(x,y,side*.64),.027,iron,STEEL,6)
+            scatter(x,side*.77,56,.88)
+        box(-3,2.79,side*.517,2.86,.118,.14,0x504336,STEEL)
+        wire((-5.3,3.24,side*.62),(-.22,3.41,side*.62),.68,.019)
     scatter(16,0,77,2.8)
     for z in [-4,-1,2.8]:
         wire((1.15,3.7,z+3),(15.98,2.52,z*.28),u(.56,1.12),.013)
