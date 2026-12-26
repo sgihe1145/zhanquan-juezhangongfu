@@ -4,7 +4,7 @@ Unity 6 第一人称游戏。支持两章单人剧情、3 对 3 爆破行动、6
 
 ## 开始游戏
 
-[下载 Windows x64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/district-0ecf87b/Northline-Windows-x64.zip) · [下载 Android ARM64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/district-0ecf87b/Northline-Android-arm64.apk) · [查看实机画面](Unity/docs/Defusal.md#Windows-游戏截图)
+[下载 Windows x64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/loadout-7f6ecf1/Northline-Windows-x64.zip) · [下载 Android ARM64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/loadout-7f6ecf1/Northline-Android-arm64.apk) · [查看实机画面](Unity/docs/Defusal.md#windows-游戏截图)
 
 解压完整的 Windows 构建包，运行 `战犬：决战工附.exe`。GitHub 的「Download ZIP」下载的是开发源码。
 
@@ -15,9 +15,20 @@ Unity 6 第一人称游戏。支持两章单人剧情、3 对 3 爆破行动、6
 | **L** 联机大厅 | 一名玩家开房，同一发行版的 Windows 和安卓可以同局，最多五名真人，其余位置由人机补齐。 |
 | **Enter** 自由漫游 | WASD 移动，鼠标转向，1 至 7 切换机位，0 返回步行。 |
 
+### 对战键位
+
+在主菜单右上角点「自定义键位」。电脑支持键盘与鼠标改绑，手机可拖动、缩放主要战斗按键，点保存后在本机生效。以下为默认操作。
+
+| 操作 | Windows | Android |
+| --- | --- | --- |
+| 准备阶段换购主武器（8 秒） | 1 到 4 或点击商品 | 点商品，显示补差或返还金额 |
+| 短刀与枪械切换 | T，爆破行动阶段也可按 3 | 切刀 |
+| 挥刀 | 鼠标左键 | 开火键 |
+| 爆破丢枪、拾取或换枪 | J | 按钮会显示当前可用的动作 |
+
 ### 和朋友一起玩
 
-电脑和 Android 请下载同一个 [Release](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases) 中的两个对应安装包。安卓需要 64 位 ARM 系统、Android 8 或更新版本以及 OpenGL ES 3.0 及以上。单人剧情和存档各自独立。爆破模式使用新版上下层地图，两个端都需要更新。
+电脑和 Android 请下载同一个 [Release](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases) 中的两个对应安装包。安卓需要 64 位 ARM 系统、Android 8 或更新版本以及 OpenGL ES 3.0 及以上。联机协议已更新，房主和客机请同时更新。安卓新版名为「战犬 1.1」，可与 1.0 并存。两个应用的本地进度独立，需要旧存档时请保留旧版。
 
 1. 建议电脑当房主，房主也能玩。各方打开「联机大厅」，房主选模式。开局后请保持游戏在前台，房主退出会结束本局，客机掉线由人机接手。
 2. **异地**点「异地建房」→「复制邀请码」。私发给朋友，朋友复制整段后点「粘贴邀请码加入」。如一直等待，朋友复制「回连码」发给房主，房主在同一间房点「粘贴回连码」。回连码每人单独操作。
@@ -40,7 +51,7 @@ Unity 6 第一人称游戏。支持两章单人剧情、3 对 3 爆破行动、6
 
 [安卓主菜单截图](Unity/docs/android/home.png) · [第二章截图（安卓 16 模拟器）](Unity/docs/android/chapter-2.png)
 
-[Windows 检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51941253356)使用两个独立游戏进程。[安卓与跨端检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51942758240)在安卓 16 模拟器里点选护甲、长按安装，另启客户端连入 Wine 运行的 Windows 房间。通过本机 TCP 转发检查购买、开火、结算、装备继承和断线补位。安卓 14 模拟器的 ARM64 转译环境曾在加载时崩溃，尚未确认实体机是否受影响。异地 UDP 直连只做过本地模拟，未实测不同运营商。性能目标尚待真机验证。
+[Windows 检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51971192402)使用两个独立游戏进程。[安卓与跨端检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51975090444)在安卓 16 模拟器里点选护甲、切刀、丢枪、捡回、长按安装，重启后复测自定义按键。另启客户端连入 Wine 运行的 Windows 房间。通过本机 TCP 转发检查换购时的退款和补差、切刀、丢枪、拾取、弹药同步、结算、装备继承和断线补位。安卓 14 模拟器的 ARM64 转译环境曾在加载时崩溃，尚未确认实体机是否受影响。异地 UDP 直连只做过本地模拟，未实测不同运营商。性能目标尚待真机验证。
 
 ### 第一章《破碎的午后》
 
