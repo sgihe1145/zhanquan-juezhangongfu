@@ -36,6 +36,8 @@ namespace Northline
         static readonly float[] FlashSize={.22f,.16f,.32f,.15f,.18f};
         static readonly float[] DrawDrop={.22f,.17f,.26f,.12f,.17f};
         readonly GameObject root=new GameObject("Match view");
+        readonly HallArt hallArt;
+        internal int watch=-1;
         readonly Camera camera;
         readonly int local;
         readonly bool armed;
@@ -221,6 +223,7 @@ namespace Northline
         }
         public MatchView(Camera view,MatchState state,int slot)
         {
+            if(state.Defuse)hallArt=new HallArt();
             camera=view;local=slot;armed=!state.Sport;
             int n=state.players.Length;
             models=new GameObject[n];rigs=new GameObject[n];held=new GameObject[n];
@@ -277,7 +280,7 @@ namespace Northline
                 lr.shadowCastingMode=ShadowCastingMode.Off;lr.enabled=false;
                 tracers[i]=lr;
             }
-            for(int i=0;i<(state.Sport?2:3);i++)
+            for(int i=0;i<(state.Defuse?0:state.Sport?2:3);i++)
             {
                 Vector3 center=state.Sport?MatchState.Bases[i]:MatchState.Nodes[i];
                 var line=rings[i]=Line(state.Sport?i:2,.14f,96);
@@ -289,7 +292,7 @@ namespace Northline
             }
             // The student skin shares the Soldier bone paths. Keep only one copy of the clips.
             bool soldier=Resources.Load<GameObject>("Soldier");
-            bool student=soldier && Resources.Load<GameObject>("Student");
+            bool student=!state.Defuse && soldier && Resources.Load<GameObject>("Student");
             string suit=student?"Student":state.Sport?"Varsity":soldier?"Soldier":"Courier";
             foreach(var clip in Resources.LoadAll<AnimationClip>(student?"Soldier":suit)) clips[clip.name]=clip;
             foreach(var clip in clips.Values) { fallback=clip; break; }
@@ -606,6 +609,19 @@ namespace Northline
             float shake=blastShake*blastShake;
             camera.transform.SetPositionAndRotation(eye,Quaternion.Euler(pitch-me.kickUp+shake*1.22f*Mathf.Cos(s.time*65),
                 yaw+me.kickSide,roll+shake*1.4f*Mathf.Sin(s.time*46)));
+            if(s.Defuse)
+            {
+                hallArt.Update(s.mission);
+                watch=-1;
+                if(!me.Up)foreach(var ally in s.players)
+                {
+                    if(ally.Side!=me.Side || !ally.Up)continue;
+                    watch=ally.slot;
+                    camera.transform.SetPositionAndRotation(ally.position+Vector3.up*ally.EyeHeight,
+                        Quaternion.Euler(ally.pitch-ally.kickUp,ally.yaw+ally.kickSide,0));
+                    break;
+                }
+            }
             if(armed) Equipment(me,dt,examine,fired);
             UpdateEffects(dt,me);
             cloud.Update(dt);
@@ -616,7 +632,7 @@ namespace Northline
             {
                 if(p.slot!=local)
                 {
-                    if(me.staging && p.Side!=me.Side) rigs[p.slot].SetActive(false);
+                    if(p.slot==watch || me.staging && p.Side!=me.Side) rigs[p.slot].SetActive(false);
                     else Body(p.slot,p,dt,smooth);
                 }
                 if(p.shots==shots[p.slot]) continue;
@@ -637,7 +653,7 @@ namespace Northline
                 if(live){bombs[i].transform.position=s.nades[i];bombs[i].transform.Rotate(140*dt,90*dt,60*dt,Space.Self);}
             }
             first=false;
-            for(int i=0;i<(s.Sport?2:3);i++)
+            for(int i=0;i<(s.Defuse?0:s.Sport?2:3);i++)
             {
                 if(!s.Sport)
                 {
@@ -655,6 +671,7 @@ namespace Northline
         }
         public void Dispose()
         {
+            hallArt?.Dispose();
             if(frag) Object.Destroy(frag);
             foreach(var rig in view) if(rig) Object.Destroy(rig);
             root.SetActive(false);Object.Destroy(root);

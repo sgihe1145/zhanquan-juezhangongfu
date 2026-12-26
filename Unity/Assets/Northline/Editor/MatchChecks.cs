@@ -12,6 +12,52 @@ namespace Northline.Import
         {
             if(!value) throw new InvalidDataException("Northline match: "+label);
         }
+        static void Defusal()
+        {
+            var c=new Controls[6];
+            using var sim=new MatchSimulation(GameMode.Defusal);
+            var s=sim.State;
+            var r=s.mission;
+            var a=s.players[0];var d=s.players[1];
+            foreach(var p in s.players)
+            {
+                sim.BeginDeployment(p.slot);
+                for(int j=0;j<2;j++)Require(sim.hall.Distance(p.slot,p.position,DefusalRound.Point(j))>0,"hall route "+j);
+            }
+            Require(!r.Buy(a,1) && !r.Buy(a,5) && r.Buy(a,4) && !r.Buy(a,4) && r.money[0]==150,"purchase policy");
+            Require(r.Buy(d,5),"defuse kit");
+            r.Advance(s,c,12);
+            s.Hit(d,a,50);Require(a.health==66 && r.armor[0]==34,"armor");
+            a.position=DefusalRound.Point(1);
+            c[0].aid=true;r.Advance(s,c,2);
+            Require(r.worker==0 && r.progress>.6f,"plant");
+            c[0].aid=false;r.Advance(s,c,.1f);
+            Require(r.progress==0,"release resets");
+            s.Hit(d,a,200);r.Advance(s,c,.1f);
+            Require(r.carrier<0 && a.deaths==1,"drop");
+            var b=s.players[2];b.position=a.position;
+            r.Advance(s,c,.1f);Require(r.carrier==2,"pickup");
+            c[2].aid=true;r.Advance(s,c,3);
+            Require(r.site==1 && r.phase==DefusalRound.Phase.Armed,"armed");
+            d.position=b.position; c[1].aid=true;
+            s.Hit(d,b,200);s.Hit(d,s.players[4],200);
+            r.Advance(s,c,3);Require(r.worker==1 && r.progress>.7f,"armed after elimination");
+            r.Advance(s,c,1);Require(s.score[1]==1 && r.lastWinner==1,"defused");
+            r.Advance(s,c,4);Require(r.number==2 && r.tools[1] && a.Up && a.deaths==1 && r.armor[0]==0,"new round");
+            c=new Controls[6];
+            r.Advance(s,c,12);
+            b.position=DefusalRound.Point(0);c[2].aid=true;
+            r.Advance(s,c,3);r.Advance(s,c,40);
+            Require(s.score[0]==1 && s.blasts==1,"timer");
+            for(int i=3;i<=12;i++)
+            {
+                r.Advance(s,c,4);
+                if(i==7)Require(r.attack==1 && r.money[1]==800 && !r.tools[1],"half time");
+                r.Advance(s,c,12);r.Advance(s,c,100);
+            }
+            Require(s.finished && s.winner<0 && s.score[0]==6,"draw after 12");
+            Debug.Log("NLDEF rules OK");
+        }
         static void Rules()
         {
             var s=new MatchState(GameMode.Conquest){time=0};
@@ -197,6 +243,23 @@ namespace Northline.Import
                 host.Begin();Pump(20);
                 Require(guests.All(g=>g.State!=null && g.State.mode==mode && g.State.players.Length==host.State.players.Length),"sync");
                 var slot=guests[0].Slot;
+                if(mode==GameMode.Defusal)
+                {
+                    guests[0].Submit(new Controls{buy=5});
+                    Pump(24);
+                    Require(guests[1].State.mission.armor[slot]==50 && host.State.mission.money[slot]==150,"network purchase");
+                    host.State.mission.left=.01f;
+                    Pump(20);
+                    Require(guests[2].State.mission.phase==DefusalRound.Phase.Live,"network round start");
+                    guests[0].Submit(new Controls{pressed=true,yaw=70});
+                    Pump(22);
+                    Require(guests[1].State.players[slot].shots==1,"network shot");
+                    host.State.mission.left=.01f;Pump(18);
+                    Require(guests[2].State.score[1]==1 && guests[0].State.mission.lastWinner==1,"network result");
+                    host.State.mission.left=.01f;Pump(18);
+                    Require(guests[2].State.mission.number==2 && guests[0].State.mission.armor[slot]==50,"network carry");
+                    Debug.Log("NLDEF loopback OK");return;
+                }
                 if(mode!=GameMode.Flags)
                 {
                     Require(guests.All(g=>g.State.players[g.Slot].staging),"remote deployment");
@@ -323,7 +386,7 @@ namespace Northline.Import
             TestCrouch("StoryLiu","StoryLiu","Rest","","FootL","FootR");
             StoryChecks.Verify();
             Debug.Log("Northline story OK: 2 chapters, 11 sections, manual and automatic reading, retries and assist");
-            foreach (GameMode mode in Enum.GetValues(typeof(GameMode)))
+            foreach (GameMode mode in new[]{GameMode.Flags,GameMode.Conquest,GameMode.Breakthrough})
             {
                 var match=new MatchState(mode);
                 foreach(var member in match.players)
@@ -346,12 +409,14 @@ namespace Northline.Import
             Weapons();
             BotChecks.Verify();
             Deployment();
+            Defusal();
+            Network(0,GameMode.Defusal);
             Network(0,GameMode.Conquest);
             Network(1,GameMode.Breakthrough);
             Network(0,GameMode.Flags);
             CheckInvites();
             var routes=new CampusRoutes(GameObject.Find("Campus collision").GetComponentsInChildren<BoxCollider>());
-            foreach(GameMode mode in Enum.GetValues(typeof(GameMode)))
+            foreach(GameMode mode in new[]{GameMode.Flags,GameMode.Conquest,GameMode.Breakthrough})
             using(var sim=new MatchSimulation(mode))
             {
                 var s=sim.State;

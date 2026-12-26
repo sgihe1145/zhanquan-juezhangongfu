@@ -19,13 +19,14 @@ namespace Northline
 
         void SetCursor()
         {
-            bool free=MobilePad.Active || bench || paused || onMap;
+            bool free=MobilePad.Active || bench || paused || onMap || shop || roundOver;
             Cursor.lockState=free?CursorLockMode.None:CursorLockMode.Locked;
             Cursor.visible=free;
         }
         void SyncDeployment(MatchState s)
         {
             var p=s.players[local];
+            if(s.Defuse){SyncRound(s);return;}
             if(onMap==p.staging && frames>0) return;
             bool old=onMap;
             onMap=p.staging;

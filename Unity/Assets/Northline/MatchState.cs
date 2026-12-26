@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Northline
 {
-    public enum GameMode { Flags, Conquest, Breakthrough }
+    public enum GameMode { Flags, Conquest, Breakthrough, Defusal }
 
     [Serializable]
     public sealed class Member
@@ -77,7 +77,7 @@ namespace Northline
         public static readonly Vector3[] Nodes = {new Vector3(-6,0,0),new Vector3(24,0,53),new Vector3(-22.3f,0,109)};
         public static readonly string[] Labels = {"环形跑道","中央广场","三联球场"};
         public static readonly string[] Roles = {"突击","医疗","支援","侦察"};
-        public static readonly string[] Modes = {"运动夺旗","据点征服","分区突破"};
+        public static readonly string[] Modes = {"运动夺旗","据点征服","分区突破","爆破行动"};
         // Slot 3 is the common sidearm.
         public static readonly string[] Weapons = {"AK-47","MP9","AWP","Glock-18","HK416"};
         public static readonly int[] Mag = {30,30,10,20,40}, Pool = {90,120,30,120,160};
@@ -90,6 +90,8 @@ namespace Northline
         static readonly Vector3[] Starts={new Vector3(-5,0,-18),new Vector3(-23,0,129)};
         public Member[] players;
         public GameMode mode;
+        public DefusalRound mission;
+        public bool Defuse => mode==GameMode.Defusal;
         public bool Sport => mode == GameMode.Flags;
         public bool Assault => mode == GameMode.Breakthrough;
         public float Duration => Sport ? 300 : 420;
@@ -109,6 +111,13 @@ namespace Northline
         public MatchState(GameMode mode)
         {
             this.mode = mode;
+            if(Defuse)
+            {
+                players=new Member[6];
+                for(int k=0;k<6;k++)players[k]=new Member{slot=k};
+                mission=new DefusalRound();mission.Begin(this);
+                return;
+            }
             players = new Member[Sport ? 6 : 12];
             time = Sport ? -3 : -6;
             if (Assault)
@@ -127,6 +136,7 @@ namespace Northline
         public void Notice(string text) {message=text;messageUntil=time+2.6f;}
         public Vector3 Spawn(int slot)
         {
+            if(Defuse)return mission.Home(slot);
             int side=slot%2, i=slot/2;
             if (Sport) return Bases[side]+new Vector3(i==0?0:i==1?-3:3,.01f,(side==0?-1:1)*(i==0?5:1));
             return Starts[side]+new Vector3((i%3-1)*3,.01f,(side==0?-1:1)*(i/3)*3.2f);
@@ -135,7 +145,7 @@ namespace Northline
         public void LeaveField(Member p)
         {
             if(p.staging) return;
-            if (p.health<=0)
+            if (!Defuse && p.health<=0)
             {
                 if(!Sport) ReportResult(p,Outcome.Eliminated);
                 p.deaths++;
@@ -167,6 +177,11 @@ namespace Northline
         public void Hit(Member source,Member target,float amount,Vector3? explosion=null)
         {
             if (finished || time<0 || source.Side==target.Side || !source.Up || target.safe>0 || !target.Up) return;
+            if(Defuse)
+            {
+                if(mission.phase!=DefusalRound.Phase.Live && mission.phase!=DefusalRound.Phase.Armed)return;
+                amount=mission.Reduce(target,amount);
+            }
             source.hits++;
             int previous=target.sinceHit<6?target.lastAttacker:-1;
             target.lastAttacker=source.slot;
@@ -182,6 +197,7 @@ namespace Northline
             target.holding=false;
             WeaponHandling.Reset(target);
             target.down=Sport ? 4 : 9;
+            if(Defuse){target.down=999;target.deaths++;mission.Credit(source.slot,300);}
             ReportResult(target,Sport?Outcome.Tagged:Outcome.Down);
             target.speed=0;target.travel=Vector3.zero;target.airborne=false;
             source.tags++;

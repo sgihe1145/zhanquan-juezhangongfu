@@ -172,6 +172,8 @@ jobs:
               Add-Content -Path $env:GITHUB_STEP_SUMMARY
           }
           Invoke-PlayerCheck 'startup' '-northline-verify' 'Northline player check: True'
+          Invoke-PlayerCheck 'defusal' '-northline-defusal' 'NLDEF PLAYER OK'
+          if (@(Get-ChildItem player/defuse*.png).Count -lt 3) { throw 'Missing arena shots' }
       - name: Run the packaged bot match with software rendering
         if: "!cancelled() && steps.package.outcome == 'success'"
         shell: pwsh
@@ -202,6 +204,8 @@ jobs:
             host.log
             join.log
             startup.log
+            defusal.log
+            player/defuse*.png
             render.log
             player/nlbench*.png
           if-no-files-found: warn

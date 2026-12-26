@@ -167,6 +167,7 @@ namespace Northline
             for(int i=0;i<6;i++) if(Seats.present[i])
             {
                 Simulation.BeginDeployment(i);
+                if(State.Defuse)continue;
                 var p=State.players[i];p.role=p.nextRole=Seats.role[i];
                 p.Equip();
                 Simulation.Input[i].yaw=p.yaw;
@@ -231,13 +232,17 @@ namespace Northline
             var packet=JsonUtility.FromJson<Snapshot>(json);
             if(packet==null || packet.version!=Version || packet.slot<0 || packet.slot>=6 ||
                packet.roster?.present?.Length!=6 || packet.roster.ready?.Length!=6 || packet.roster.role?.Length!=6 ||
-               (int)packet.mode<0 || (int)packet.mode>2) throw new FormatException();
+               (int)packet.mode<0 || (int)packet.mode>3) throw new FormatException();
             if(!packet.playing) packet.state=null;
             else if(packet.state==null || packet.state.mode!=packet.mode ||
-                packet.state.players?.Length!=(packet.mode==GameMode.Flags?6:12)) throw new FormatException();
+                packet.state.players?.Length!=(packet.mode==GameMode.Flags || packet.mode==GameMode.Defusal?6:12)) throw new FormatException();
             if(packet.playing)
             {
                 var st=packet.state;
+                if(st.Defuse && (st.mission?.money?.Length!=6 || st.mission.armor?.Length!=6 ||
+                    st.mission.tools?.Length!=6 || st.mission.primary?.Length!=6 ||
+                    st.mission.carrier < -1 || st.mission.carrier>=6 || st.mission.site>1))
+                    throw new FormatException();
                 for(int i=0;i<st.players.Length;i++)
                 {
                     var p=st.players[i];

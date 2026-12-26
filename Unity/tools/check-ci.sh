@@ -26,7 +26,7 @@ HASH
 )
 args=(-noconfig -nostdlib -target:library "-out:$work/Match.dll"
     "-r:$work/netstandard.dll" "-r:$work/UnityEngine.CoreModule.dll" "-r:$work/UnityEngine.PhysicsModule.dll"
-    "$n"/{MatchState,MatchSimulation,WeaponHandling,CampusRoutes,BotFocus,Editor/BotChecks}.cs)
+    "$n"/{MatchState,MatchSimulation,DefusalRound,DefusalHall,DefusalBots,WeaponHandling,CampusRoutes,BotFocus,Editor/BotChecks}.cs)
 if command -v dotnet >/dev/null; then
     sdk=$(dotnet --list-sdks | tail -1 | awk '{gsub(/[][]/,"",$2); print $2 "/" $1}')
     dotnet "$sdk/Roslyn/bincore/csc.dll" "${args[@]}"

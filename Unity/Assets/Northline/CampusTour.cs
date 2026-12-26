@@ -83,6 +83,7 @@ namespace Northline
         {
             body = GetComponent<CharacterController>();
             NorthlineQuality.Init();
+            if(!MobilePad.Active)chosen=GameMode.Defusal;
             if(MobilePad.Active)
             {
                 Screen.sleepTimeout=SleepTimeout.NeverSleep;
@@ -104,6 +105,11 @@ namespace Northline
             ShowHome();
             var args = System.Environment.GetCommandLineArgs();
             if(CheckLinkArgs(args))return;
+            if(System.Array.IndexOf(args,"-northline-defusal")>=0)
+            {
+                StartMatch(GameMode.Defusal);
+                match.StartCoroutine(match.DefusalCheck());return;
+            }
             int bench = System.Array.IndexOf(args, "-northline-bench");
             bool photo = System.Array.IndexOf(args, "-northline-photo") >= 0;
             MatchSession.ViewModelTest = System.Array.IndexOf(args, "-northline-vm") >= 0;
@@ -399,7 +405,7 @@ namespace Northline
 #else
                     if(Input.GetKeyDown(KeyCode.C)){OpenStory();return;}
 #endif
-                    if (mKey) chosen = (GameMode)(((int)chosen + 1) % 3);
+                    if (mKey) chosen = (GameMode)(((int)chosen + 1) % (MobilePad.Active?3:4));
                     if (nKey) side = 1 - side;
                     if (lKey) { screen = 1; status = ""; return; }
                 }
@@ -450,7 +456,7 @@ namespace Northline
             TextAt(x + 28, y + 52, 38, bright, room == null ? "联机大厅" : (room.Hosting ? "联机房间 · 房主" : "联机房间 · 客机"));
             if (room == null)
             {
-                TextAt(x + 28, y + 108, 17, bright, $"模式  {MatchState.Modes[(int)chosen]}      队伍  {(side == 0 ? "蓝队" : "橙队")}      兵种  {MatchState.Roles[lobbyRole]}（K 切换）");
+                TextAt(x + 28, y + 108, 17, bright, chosen==GameMode.Defusal?"爆破行动    /    双层馆    ·    3 对 3    ·    每回合购买装备":$"模式  {MatchState.Modes[(int)chosen]}      队伍  {(side == 0 ? "蓝队" : "橙队")}      兵种  {MatchState.Roles[lobbyRole]}（K 切换）");
                 TextAt(x + 28, y + 140, 14, dim, "同一网络用下方地址。异地请建异地房，复制邀请码发给朋友。");
                 Panel(new Rect(x + 28, y + 166, 624, 42), new Color(.05f, .09f, .13f, .95f));
                 TextAt(x + 42, y + 166, 19, accent, ips,600);
@@ -459,7 +465,7 @@ namespace Northline
                     CreateRoom(false);
                     return;
                 }
-                if (Button(x + 340, y + 222, 312, "切换兵种      K")) lobbyRole = (lobbyRole + 1) % 4;
+                if (chosen!=GameMode.Defusal && Button(x + 340, y + 222, 312, "切换兵种      K")) lobbyRole = (lobbyRole + 1) % 4;
                 TextAt(x + 28, y + 288, 14, dim, "局域网加入    /    点击输入房主地址，或直接输入数字和小数点");
                 Panel(new Rect(x + 28, y + 312, 420, 46), new Color(.05f, .09f, .13f, .95f));
                 TextAt(x + 42, y + 316, 20, bright, address.Length==0?"点击输入 IP":address,380);
@@ -469,7 +475,7 @@ namespace Northline
                 if(Button(x+340,y+370,312,"粘贴邀请码加入")){PasteInvite();return;}
                 TextAt(x+28,y+418,14,dim,"异地直连会向 STUN 查询公网地址。邀请码含地址，仅与信任的朋友分享。");
                 if(Button(x+28,y+458,300,"返回主页      Esc")){screen=0;status="";return;}
-                if(Button(x+340,y+458,312,"切换模式    "+MatchState.Modes[(int)chosen]))chosen=(GameMode)(((int)chosen+1)%3);
+                if(Button(x+340,y+458,312,"切换模式    "+MatchState.Modes[(int)chosen]))chosen=(GameMode)(((int)chosen+1)%(MobilePad.Active?3:4));
                 if (!string.IsNullOrEmpty(status)) TextAt(x + 28, y + 518, 15, accent, status);
             }
             else
@@ -487,7 +493,7 @@ namespace Northline
                     TextAt(x+28,y+506,14,dim,status,305);
                 }
                 else if(room.Hosting)TextAt(x+28,y+350,15,accent,"房主地址    "+ips,624);
-                string mine = room.Slot < 0 ? "等待房主分配位置…" : $"你是 {SlotName(room.Slot)}  ·  {MatchState.Roles[seats.role[room.Slot]]}";
+                string mine = room.Slot < 0 ? "等待房主分配位置…" : room.Mode==GameMode.Defusal?"爆破行动   /   双层馆      "+SlotName(room.Slot):$"你是 {SlotName(room.Slot)}  ·  {MatchState.Roles[seats.role[room.Slot]]}";
                 TextAt(x + 28, y + 108, 17, accent, mine);
                 for (int i = 0; i < 6; i++)
                 {
@@ -496,7 +502,7 @@ namespace Northline
                     Color bg = on ? (left ? new Color(.10f, .24f, .40f, .92f) : new Color(.42f, .24f, .09f, .92f)) : new Color(.07f, .09f, .12f, .75f);
                     Panel(new Rect(x + 28, ry, 624, 32), bg);
                     if (on)
-                        TextAt(x + 42, ry, 16, bright, (i == room.Slot ? "▶ " : "   ") + SlotName(i) + "   " + MatchState.Roles[seats.role[i]] + "   " + (seats.ready[i] ? "已准备" : "未准备") + (i == room.Slot ? "（你）" : ""));
+                        TextAt(x + 42, ry, 16, bright, (i == room.Slot ? "▶ " : "   ") + SlotName(i) + "   " + (room.Mode==GameMode.Defusal?"":MatchState.Roles[seats.role[i]]) + "   " + (seats.ready[i] ? "已准备" : "未准备") + (i == room.Slot ? "（你）" : ""));
                     else
                         TextAt(x + 42, ry, 16, new Color(.5f, .56f, .62f), "   " + SlotName(i) + "   空位");
                 }
@@ -512,12 +518,12 @@ namespace Northline
                         Panel(new Rect(x + 28, by + 28, 300, 48), new Color(.14f, .18f, .22f, .75f));
                         TextAt(x + 44, by + 28, 17, new Color(.6f, .66f, .72f), room.Seats.Count < 2 ? "等待玩家加入（至少 2 人）" : "等待所有玩家准备…");
                     }
-                    if (Button(x + 340, by + 28, 312, "切换兵种      K")) { lobbyRole = (lobbyRole + 1) % 4; room.SetRole(lobbyRole); }
+                    if (room.Mode!=GameMode.Defusal && Button(x + 340, by + 28, 312, "切换兵种      K")) { lobbyRole = (lobbyRole + 1) % 4; room.SetRole(lobbyRole); }
                 }
                 else
                 {
                     if (room.Slot>=0 && Button(x + 28, by + 28, 300, room.Ready ? "取消准备      R" : "准备      R")) room.ToggleReady();
-                    if (Button(x + 340, by + 28, 312, "切换兵种      K")) { lobbyRole = (lobbyRole + 1) % 4; room.SetRole(lobbyRole); }
+                    if (room.Mode!=GameMode.Defusal && Button(x + 340, by + 28, 312, "切换兵种      K")) { lobbyRole = (lobbyRole + 1) % 4; room.SetRole(lobbyRole); }
                 }
                 if (Button(x + 28, by + 86, 300, "离开房间      Esc")) { room.Dispose(); room = null; status = ""; return; }
             }

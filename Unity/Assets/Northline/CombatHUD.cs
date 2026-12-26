@@ -61,11 +61,11 @@ namespace Northline
                 if(age>4.2f) break;
                 bool mine=report.attacker==local;
                 bool self=report.victim==local;
-                string action=ActionName(report.outcome);
+                string action=s.Defuse?"淘汰":ActionName(report.outcome);
                 if(mine && me.Up && !banner && age<1.65f)
                 {
                     banner=true;
-                    bool confirmed=report.outcome==MatchState.Outcome.Eliminated;
+                    bool confirmed=s.Defuse || report.outcome==MatchState.Outcome.Eliminated;
                     var tint=confirmed?Medic:Gold;
                     float y=c.y+(MobilePad.Active?125:54)+5*Mathf.Clamp01(age*8);
                     Panel(new Rect(c.x-157,y,314,36),Ink);
@@ -94,6 +94,7 @@ namespace Northline
                 }
                 return;
             }
+            if(s.Defuse)return;
             bool rescue=me.rescuer>=0 && !s.Sport;
             Color accent=rescue?Medic:Warning;
             float left=c.x-241, y0=c.y+48;

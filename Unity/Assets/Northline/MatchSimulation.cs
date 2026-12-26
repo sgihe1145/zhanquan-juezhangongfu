@@ -9,12 +9,13 @@ namespace Northline
     {
         public float x,z,yaw,pitch;
         public bool crouch,sprint,aim,fire,pressed,aid,jump,reload,kit,mark,request,swap,grenade,holdGrenade;
-        public int role,order,deploy; // One-based selections. Zero leaves the current selection alone.
+        public int buy,role,order,deploy; // One-based selections. Zero leaves the current selection alone.
 
         public void Append(Controls next)
         {
             next.jump|=jump;next.reload|=reload;next.kit|=kit;next.mark|=mark;next.request|=request;
             next.swap|=swap;next.grenade|=grenade;next.pressed|=pressed;
+            if(next.buy==0) next.buy=buy;
             if(next.role==0) next.role=role;
             if(next.order==0) next.order=order;
             if(next.deploy==0) next.deploy=deploy;
@@ -23,11 +24,11 @@ namespace Northline
         public void Consume()
         {
             pressed=jump=reload=kit=mark=request=swap=grenade=false;
-            role=order=deploy=0;
+            buy=role=order=deploy=0;
         }
     }
 
-    public sealed class MatchSimulation : IDisposable
+    public sealed partial class MatchSimulation : IDisposable
     {
         public readonly MatchState State;
         public readonly bool[] Human;
@@ -56,7 +57,8 @@ namespace Northline
         {
             State=new MatchState(mode);
             Physics.SyncTransforms();
-            paths=new CampusRoutes(GameObject.Find("Campus collision").GetComponentsInChildren<BoxCollider>());
+            if(State.Defuse){hall=new DefusalHall();hall.BuildPaths();}
+            else paths=new CampusRoutes(GameObject.Find("Campus collision").GetComponentsInChildren<BoxCollider>());
             int n=State.players.Length;
             Human=new bool[n];Input=new Controls[n];velocity=new Vector3[n];
             think=new float[n];bodies=new CharacterController[n];victim=new int[n];
@@ -78,6 +80,7 @@ namespace Northline
         }
         public void Dispose()
         {
+            hall?.Dispose();
             root.SetActive(false);
             if(Application.isPlaying) UnityEngine.Object.Destroy(root); else UnityEngine.Object.DestroyImmediate(root);
         }
@@ -134,6 +137,7 @@ namespace Northline
         public void BeginDeployment(int slot)
         {
             Human[slot]=true;
+            if(State.Defuse){Input[slot]=new Controls{yaw=State.players[slot].yaw};return;}
             if(State.Sport) return;
             manual[slot]=true;
             State.LeaveField(State.players[slot]);
@@ -199,6 +203,7 @@ namespace Northline
         void Plan(Member p)
         {
             int k=p.slot;
+            if(State.Defuse){PlanDefusal(p);return;}
             int goal;
             var ctrl=new Controls{ sprint=true };
             if(State.Sport)
@@ -453,7 +458,7 @@ namespace Northline
                     g.velocity=Vector3.Reflect(g.velocity,hit.normal)*.41f;
                     if(g.velocity.magnitude<.65f) g.velocity=Vector3.zero;
                 }
-                if(g.position.y<-2f){grenades.RemoveAt(i);continue;}
+                if(g.position.y<(State.Defuse?-10f:-2f)){grenades.RemoveAt(i);continue;}
                 g.position=next;grenades[i]=g;
             }
             if(State.nades.Length!=grenades.Count) State.nades=new Vector3[grenades.Count];
@@ -533,12 +538,12 @@ namespace Northline
 
         public void Step(float dt=Tick)
         {
-            if(State.finished) return;
+            if(State.finished || State.Defuse && FreezeRound(dt)) return;
             foreach(var p in State.players) p.rescuer=-1;
             foreach(var p in State.players)
             {
                 int i=p.slot;
-                Supply(p,dt);
+                if(!State.Defuse)Supply(p,dt);
                 if(!Human[i] && p.Up && State.time>=0)
                 {
                     if((think[i]-=dt)<=0){Plan(p);think[i]=.18f;}
@@ -552,6 +557,14 @@ namespace Northline
                     Input[i]=default;
                 }
                 var c=Input[i];Input[i].Consume();
+                if(State.Defuse)
+                {
+                    if(!p.Up)continue;
+                    c.role=c.order=0;c.request=c.mark=c.kit=false;
+                    if(c.aid && State.mission.CanUse(p)>=0)
+                        c.fire=c.pressed=c.grenade=c.holdGrenade=c.reload=c.swap=false;
+                    roundInput[i]=c;
+                }
                 if(c.role>=1 && c.role<=4 && !State.Sport)
                 {
                     p.nextRole=c.role-1;
@@ -576,7 +589,7 @@ namespace Northline
                 }
                 p.cooldown-=dt;p.safe-=dt;p.flash-=dt;p.kit-=dt;p.marked-=dt;p.request-=dt;p.sinceHit+=dt;
                 p.swap-=dt;p.toss-=dt;p.burst-=dt;
-                if(p.sinceHit>5) p.health=Mathf.Min(100,p.health+dt*10);
+                if(!State.Defuse && p.sinceHit>5) p.health=Mathf.Min(100,p.health+dt*10);
                 if(p.reload>0 && (p.reload-=dt)<=0)
                 {
                     int amount=Math.Min(MatchState.Mag[p.weapon]-p.rounds,p.reserve);
@@ -607,7 +620,7 @@ namespace Northline
                 p.travel=Flat(p.position-before)/Mathf.Max(.0001f,dt);
                 p.speed=p.travel.magnitude;
                 p.airborne=!body.isGrounded && Mathf.Abs(motion.y)>2.2f;
-                if(p.position.y< -3 || p.position.x< -65 || p.position.x>52 || p.position.z< -67 || p.position.z>155)
+                if(!State.Defuse && (p.position.y< -3 || p.position.x< -65 || p.position.x>52 || p.position.z< -67 || p.position.z>155))
                 {Respawn(p);continue;}
                 if(!State.Sport)
                 {
@@ -624,18 +637,19 @@ namespace Northline
                     if(c.kit) Equipment(p,forward);
                     if(c.request && (p.health<100 || p.reserve<MatchState.Pool[p.weapon])) p.request=8;
                     if(c.reload || p.rounds<=0) p.Reload();
-                    if(c.swap && p.swap<=0 && p.toss<=0 && p.reload<=0)
+                    if(c.swap && p.stowed!=p.weapon && p.swap<=0 && p.toss<=0 && p.reload<=0)
                     {
                         int hold=p.weapon;p.weapon=p.stowed;p.stowed=hold;p.swap=.34f;
                         WeaponHandling.Reset(p);
                     }
-                    if(c.aid && !c.fire && !c.pressed && p.reload<=0) Aid(p,dt);
+                    if(!State.Defuse && c.aid && !c.fire && !c.pressed && p.reload<=0) Aid(p,dt);
                 }
                 if(c.pressed || c.fire) Shoot(p,forward);
             }
             foreach(var p in State.players) if(p.rescuer<0) p.revive=0;
             Grenades(dt);
-            State.Step(dt);
+            if(State.Defuse)State.mission.Advance(State,roundInput,dt);
+            else State.Step(dt);
         }
     }
 }

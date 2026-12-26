@@ -39,12 +39,13 @@ namespace Northline
             RectAt(x,y+85,396,1,Rule);
             RectAt(x,y+84,51,3,Amber);
             TextAt(x-3,y+99,55,Color.white,"战犬：决战工附");
-            TextAt(x,y+187,14,Amber,"人 机 对 战      /      "+(chosen==GameMode.Flags?"3   VS   3":"6   VS   6"));
-            string brief=chosen==GameMode.Flags?"夺取对方队旗并带回基地，先得三分获胜。":
+            TextAt(x,y+187,14,Amber,"人 机 对 战      /      "+(chosen==GameMode.Flags || chosen==GameMode.Defusal?"3   VS   3":"6   VS   6"));
+            string brief=chosen==GameMode.Defusal?"双层馆 · 购置装备，攻守 A / B 区。先赢七局。":
+                chosen==GameMode.Flags?"夺取对方队旗并带回基地，先得三分获胜。":
                 chosen==GameMode.Conquest?"争夺三处据点，耗尽对方兵力。":
                 side==0?"进攻方   /   依次攻下 A、B、C 三个区域。":"防守方   /   守住区域，耗尽蓝队增援。";
             TextAt(x,y+216,16,Pale,brief);
-            if(MenuAction(x,y+267,218,53,MatchState.Modes[(int)chosen],"M")) chosen=(GameMode)(((int)chosen+1)%3);
+            if(MenuAction(x,y+267,218,53,MatchState.Modes[(int)chosen],"M")) chosen=(GameMode)(((int)chosen+1)%(MobilePad.Active?3:4));
             if(MenuAction(x+228,y+267,168,53,side==0?"蓝队":"橙队","N")) side=1-side;
             RectAt(x+301,y+290,8,8,MatchView.Team(side));
             if(MenuAction(x,y+331,396,65,"开始对战","B",true)){StartMatch(chosen,false,20,false,side);return;}

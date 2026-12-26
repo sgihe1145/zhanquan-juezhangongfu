@@ -196,6 +196,7 @@ namespace Northline
                 if(Event.current.type==EventType.Repaint)HandsetOverlay(s,me,w,h,scoped);
                 return;
             }
+            if(s.Defuse){RoundHUD(s,me,w,h,scoped);return;}
             if(me.Up && !scoped) Markers(s,me,w,h);
             if(me.Up && me.lastAttacker>=0 && me.sinceHit<.6f)
             {

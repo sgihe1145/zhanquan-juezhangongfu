@@ -88,6 +88,7 @@ namespace Northline
             Application.targetFrameRate = 144;
             if(MobilePad.Active)NorthlineQuality.MobileFrameRate(false);
             sim = room.Hosting ? room.Simulation : null;
+            if(!room.Hosting && room.State.Defuse)guestHall=new DefusalHall();
             yaw = room.State.players[local].yaw; pitch = 0f;
             drawing = new MatchView(view, room.State, local);
             SyncDeployment(room.State);
@@ -105,6 +106,7 @@ namespace Northline
         public void Exit()
         {
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
+            guestHall?.Dispose();guestHall=null;
             if (drawing != null) { drawing.Dispose(); drawing = null; }
             if (room != null) { room.Dispose(); room = null; sim = null; }
             else if (sim != null) { sim.Dispose(); sim = null; }
@@ -124,6 +126,7 @@ namespace Northline
             MatchState s=online?room.State:sim.State;
             Member me=s.players[local];
             if(kb.escapeKey.wasPressedThisFrame){TogglePause();return;}
+            if(s.Defuse && RoundKeys(s,kb))return;
             if(me.staging || onMap){crouchLatch=false;MapKeys(s,kb);return;}
             if(dive>0) return;
             int wp = Mathf.Clamp(me.weapon,0,4);
@@ -382,7 +385,8 @@ namespace Northline
                     double wall=Time.realtimeSinceStartupAsDouble-benchStart;
                     UnityEngine.Debug.Log($"NLBENCH WALL seconds={wall:F3} fps={frames/System.Math.Max(.001,wall):F2}");
                     UnityEngine.Debug.Log($"NLBENCH DONE mode={mode} seconds={elapsed:F1} avgFps={frames / elapsed:F1} minFps1s={fpsMin:F1} simMsPerTick={(ticks > 0 ? simMs / ticks : 0):F3} worstSimMs={worstSimMs:F2} drawMsPerFrame={(drawMs / frames):F3} ticks={ticks} frames={frames} score={sim.State.score[0]}:{sim.State.score[1]} time={sim.State.time:F1} finished={sim.State.finished}");
-                    if (drawing != null) { drawing.Dispose(); drawing = null; }
+                    guestHall?.Dispose();guestHall=null;
+            if (drawing != null) { drawing.Dispose(); drawing = null; }
                     if (sim != null) { sim.Dispose(); sim = null; }
                     enabled = false;
                     Application.Quit(0);
@@ -549,8 +553,8 @@ namespace Northline
                 Text(x+27,y+57,38,Color.white,result);
                 Text(x+30,y+123,18,Ice,"蓝队   "+s.score[0]);
                 Text(x+180,y+123,18,Ember,"橙队   "+(s.Assault?(3-s.stage)+" 区":s.score[1].ToString()));
-                string[] keys={s.Sport?"触碰":"击倒",s.Sport?"夺旗":"占领","救援","积分"};
-                int[] values={me.tags,me.captures,me.revives,me.points};
+                string[] keys=s.Defuse?new[]{"淘汰","目标","阵亡","积分"}:new[]{s.Sport?"触碰":"击倒",s.Sport?"夺旗":"占领","救援","积分"};
+                int[] values={me.tags,me.captures,s.Defuse?me.deaths:me.revives,me.points};
                 for(int i=0;i<4;i++)
                 {
                     float bx=x+30+110*i;
@@ -574,7 +578,7 @@ namespace Northline
                 {
                 Text(x+30,y+141,15,Color.white,"WASD 移动   Shift 疾跑   空格 跳跃   C 蹲姿   F3 画质");
                 Text(x+30,y+170,15,Color.white,s.Sport?"左键 触碰      携旗回到己方基地得分":"左键开火  右键瞄准  R 换弹  V 切枪  按住 G 备雷，松开投掷");
-                if(!s.Sport) Text(x+30,y+199,15,Color.white,"E 救援    X 装备    Q 标记    H 请求    F 检视");
+                if(!s.Sport) Text(x+30,y+199,15,Color.white,s.Defuse?"B 购买   按住 E 安装或拆除   Tab 战绩   F 检视":"E 救援    X 装备    Q 标记    H 请求    F 检视");
                 }
                 if(Button(x+30,y+238,436,"继续对战      Esc")) TogglePause();
                 if(Button(x+30,y+291,436,"返回主页      0")){Exit();return;}
