@@ -35,7 +35,7 @@ namespace Northline
                 var m=r.M;
                 float delay=m==M.Turn?2:m==M.Slab?2.3f:m==M.Seal?2.5f:m==M.Back?2.85f:m==M.Welcome?1.84f:
                     m==M.Drop?1.25f:m==M.Hand?.87f:m==M.Rear?.15f:m==M.Escape?2.48f:m==M.Barrage?1.28f:
-                    m==M.Coach || m==M.Thanks || m==M.Pace || m==M.Offer || m==M.Balance || m==M.Steps ||
+                    m==M.Descent || m==M.Refuse || m==M.Sorry || m==M.Coach || m==M.Thanks || m==M.Pace || m==M.Offer || m==M.Balance || m==M.Steps ||
                     m==M.Silence || m==M.Cold || m==M.Outside || m==M.Tracks || m==M.Gauze || m==M.Warm? .69f:
                     r.Combat?.12f:-1;
                 if(!Application.isBatchMode && !captured && delay>=0 && r.Time>delay)

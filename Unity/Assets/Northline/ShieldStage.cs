@@ -18,9 +18,9 @@ namespace Northline
         readonly SkinnedMeshRenderer[] jackets=new SkinnedMeshRenderer[9];
         readonly MaterialPropertyBlock blockShield=new MaterialPropertyBlock();
         readonly Color[] coats={
-            new Color(.125f,.11f,.092f),new Color(.10f,.184f,.24f),new Color(.105f,.145f,.102f),
-            new Color(.21f,.24f,.265f),new Color(.43f,.54f,.63f),new Color(.37f,.33f,.25f),
-            new Color(.37f,.33f,.25f),new Color(.37f,.33f,.25f),new Color(.15f,.22f,.35f)};
+            new Color(.125f,.11f,.092f),new Color(.12f,.274f,.48f),new Color(.146f,.25f,.19f),
+            new Color(.275f,.223f,.151f),new Color(.235f,.28f,.241f),new Color(.266f,.23f,.176f),
+            new Color(.266f,.23f,.176f),new Color(.266f,.23f,.176f),new Color(.15f,.22f,.35f)};
         void TintCoat(Renderer skin,Color color)
         {
             blockShield.SetColor("baseColorFactor",color);
@@ -38,7 +38,10 @@ namespace Northline
                 if(skin.name!="StudentHead"){TintCoat(skin,coats[i]);jackets[i]=skin;}
                 skin.shadowCastingMode=ShadowCastingMode.Off;
             }
-            if(i<=3 || i==8)a.head.localScale=Pos(h/w,1,h/w);
+            float face=i==0?1.155f:i==1?.915f:i==2?.982f:i==3?1.069f:1;
+            a.head.localScale=Pos(h/w*face,i==1?1.034f:i==0?.965f:1,h/w);
+            if(i<=3 || i==8)Hair(a,i);
+            else Gear(a,i);
             if(i==0)
             {
                 // Thin oval brass frames centred on the eye line. Parent to the head after posing.
@@ -57,6 +60,7 @@ namespace Northline
                 }
                 Part(0,.003f,0,.018f,.002f,.003f,0xdab266);
                 Bundle(first,glasses);
+                Pin(glasses,a.head,Pos(0,.164f,.151f));
             }
             if(i>=3 && i<=7 && room!=Set.Meeting)
             {
@@ -89,8 +93,7 @@ namespace Northline
         {
             BuildExtras(true);
             damage=Anchor("Aftermath");
-            if(room==Set.Track)
-                root.transform.SetPositionAndRotation(Pos(-16,.04f,70.2f),Quaternion.Euler(0,OutsideYaw,0));
+            if(room==Set.Track)TrackAxis(false);
             if(room==Set.Meeting)MeetingRoom();
             if(room==Set.Lobby)Arrival();
             if(room==Set.Passage)Shell(2.34f,31.6f);
@@ -238,7 +241,30 @@ namespace Northline
             Part(0,3.74f,z,14.5f,.55f,1,Tile);
             Part(0,3.42f,z-.17f,4.58f,.093f,.24f,Steel);
             Part(0,2,z+top,14,5,.2f,Ink);
+            if(room==Set.Track)
+            {
+                Part(0,4.12f,z-.49f,15.12f,.25f,2.24f,Wall);
+                for(int k=-1;k<=1;k+=2)
+                {
+                    for(int j=0;j<3;j++)
+                    {
+                        Part(k*(3.42f+j*1.32f),2.04f,z-.01f,1.19f,1.91f,.24f,Metal);
+                        Part(k*(3.42f+j*1.32f),2.04f,z-.15f,1.07f,1.76f,.07f,Glass);
+                    }
+                    Part(2.48f*k,2,z-.64f,.55f,4,.56f,Wall);
+                    for(int j=0;j<7;j++)Part(2.48f*k,.55f*j+.32f,z-.64f,.568f,.052f,.57f,Tile);
+                }
+                // Shallow concrete ramp into the recessed steel entrance.
+                Part(0,.059f,z-1.21f,4.32f,.117f,2.92f,Tile);
+            }
             Box(0,3.68f,z-.52f,1.46f,.065f,.051f,0xc0e6e9,true);
+        }
+        void TrackAxis(bool memory)
+        {
+            // Match the cut on the helpers. Use the long straight for the school race,
+            // then return to the original oval and the facade bordering its south end.
+            root.transform.SetPositionAndRotation(memory?Pos(28,.073f,19.36f):Pos(-24.4f,.073f,13),
+                Quaternion.Euler(0,memory?-90:180,0));
         }
         void TwoHundred()
         {
@@ -259,6 +285,7 @@ namespace Northline
             }
             Bundle(first,damage);
             Part(0,.015f,39.72f,8,.018f,.16f,Chalk);
+            for(int j=-3;j<=3;j++)Part(j*1.15f,.01f,39.64f,.038f,.013f,1.4f,Chalk);
             watch=Disc(0,0,0,.069f,.027f,.069f,Metal);
             Disc(0,0,0,.06f,.029f,.06f,Chalk).SetParent(watch,true);
         }
@@ -293,7 +320,11 @@ namespace Northline
             var hole=Disc(0,0,0,.048f,.127f,.048f,Ink);
             hole.SetParent(roll,true);
             knifeArt=new BladeArt();blade=knifeArt.Create(root.transform).transform;
-            clouds=Box(0,6.5f,3,37,.16f,31,Glass);
+            Part(0,-.15f,14,16,.3f,8,Tile);
+            Part(0,1.75f,11.47f,11,3.6f,.32f,Metal);
+            Part(0,3.59f,11.48f,11.43f,.22f,.84f,Ink);
+            for(int i=-4;i<=4;i++)Part(i*1.19f,1.85f,11.69f,.05f,3.46f,.08f,Steel);
+            clouds=Box(0,7.2f,14,39,.09f,42,Glass);
         }
     }
 }

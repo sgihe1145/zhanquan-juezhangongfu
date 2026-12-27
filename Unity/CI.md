@@ -15,7 +15,9 @@
 
 ### 第二章检查
 
-`StoryChecks.Verify` 从四个小节分别检查三种时间步长，覆盖说明页、手动和自动翻页、限时重试、辅助、撤退路径、掩护姿态及楼门通行。日志中的 `Northline story OK` 包含两章共 11 节的检查。
+`StoryChecks.Verify` 从四个小节分别检查三种时间步长，覆盖说明页、手动和自动翻页、限时重试、辅助、撤退路径、掩护姿态及楼门通行。日志中的 `Northline story OK` 包含前两章共 11 节的检查。
+
+`ShieldChecks.Verify` 另测第三章的五节入口、手动阅读、15/60 帧时间步、命中与打空、自动换弹、掩体、失败恢复和辅助。Windows 的 `-northline-verify` 还从菜单进入第三章，以模拟输入驱动实际镜头、队友和换枪。检查 `startup.log` 的 `Northline shield player OK` 和 `nlbench_shield_*.png`。演练静音，不写玩家进度。Android 验证在模拟器重启后用触控进入第三章，保留 `shield.log` 与 `shield.png`。
 
 Windows 启动自检在第一章结束后运行 `DefencePlayerCheck`，检查独立选章、暂停回顾、脚本资源、分段掩护、折返救援、五人进楼和退回章节页。搜索 `Northline defence player OK`。在 Player-logs 的 player 目录按文件名排列 `nlbench_defence_*.png` 即可按剧情顺序查看各节画面。Windows 使用软件渲染，不能用来判断玩家显卡的实际帧率。
 

@@ -7,7 +7,7 @@ namespace Northline
     internal sealed partial class StoryStage
     {
         float lastShock;
-        Vector3 EyePoint(Extra a)=>Local(a.head)+Vector3.up*.07f;
+        Vector3 EyePoint(Extra a)=>root.transform.InverseTransformPoint(a.head.TransformPoint(0,16.4f,13.7f));
         Extra Actor(int i,float x,float z,float facing,float low=0,float y=0,float lean=0,float aim=-1)
         {
             var a=Crowd(i,Pos(x,y,z),facing,low,lean);
@@ -24,11 +24,13 @@ namespace Northline
                         -a.root.right-Vector3.up,1);
                 }
             }
-            if(i==0)
+            // Rest both hands on the knees when crouched. Specific gestures
+            // below override this after the feet and torso have been solved.
+            if(low>0 && aim<0 && Mathf.Abs(lean)<30)
             {
-                Show(glasses,true);
-                glasses.localRotation=Quaternion.Euler(0,facing,0);
-                glasses.localPosition=EyePoint(a)+glasses.forward*.111f;
+                a.Reach(a.root.TransformPoint(.22f,.55f,.32f),low);
+                GroundedPose.Solve(a.left,a.fore,a.palm,a.root.TransformPoint(-.22f,.56f,.32f),
+                    -a.root.right-Vector3.up,low);
             }
             return a;
         }
@@ -69,10 +71,10 @@ namespace Northline
             if(m>=M.Slab)
             {
                 float enter=m==M.Slab?Ease(t,0,1.3f):1;
-                var ren=Actor(3,-2.28f,4.45f+2.17f*enter,57,(1-lift)*enter);
+                var ren=Actor(3,-1.94f,4.67f+2.57f*enter,71,(1-lift)*enter);
                 ren.Reach(slab.TransformPoint(.17f,.41f,0),enter*(1-Ease(lift,.64f,.36f)));
             }
-            var eye=Pos(2.37f,1.62f-tilt*1.15f,4.87f);
+            var eye=Pos(2.37f,1.62f-tilt*1.15f,hit?6.84f:4.87f);
             if(m<=M.Dive)
             {
                 float follow=m==M.Blind?Ease(t,0,.78f):m==M.Dive?1:0;
@@ -81,11 +83,11 @@ namespace Northline
             }
             else
             {
-                var look=Pos(-.67f,.91f,7.7f);
+                var look=Pos(-.67f,.87f,7.31f);
                 if(m>=M.Hand)
                 {
                     float pull=m==M.Hand?r.Progress:1;
-                    var yan=Actor(1,2.04f,5.99f+.89f*up,164,1-up);
+                    var yan=Actor(1,2.04f,7.86f+.61f*up,164,1-up);
                     yan.Reach(root.transform.TransformPoint(eye+Pos(-.17f,-.12f,.31f)),1-up);
                     look=Vector3.Lerp(EyePoint(yan)-Pos(0,.19f,0),EyePoint(li)-Pos(0,.2f,0),up);
                     eye.y+=pull*.28f*(1-up);
@@ -127,29 +129,32 @@ namespace Northline
             Opposition(r);
             if(m<=M.Barrage)
             {
-                float z=m==M.Steps?r.Z+2.78f:m==M.Contact?7:m==M.Screen?Mathf.Min(8,r.Z+2.3f):8;
-                float duck=m>=M.Tracks?1:m==M.Contact || m==M.SecondLine?.85f:0;
-                bool split=m!=M.Steps;
+                float z=m==M.Descent?1.66f+1.12f*Ease(t,.21f,2.82f):m==M.Steps?r.Z+2.78f:m==M.Contact || m==M.Flash?7:m==M.Screen?Mathf.Min(8,r.Z+2.3f):8;
+                float duck=m>=M.Tracks?1:m==M.Contact || m==M.SecondLine || m==M.Flash?.85f:0;
+                bool split=m>M.Steps;
                 float x=split?2.09f:1.04f;
                 Actor(0,-x,z,0,duck,Mathf.Max(0,(4-z)*.34f));
                 Actor(1,x,z-.51f,0,duck,Mathf.Max(0,(4.51f-z)*.34f));
-                Actor(2,x+.28f,z+1,0,duck);
-                Actor(3,-x-.12f,z+.9f,12,duck,0,0,11);
-                if(m==M.Steps){
-                    Actor(8,-2.66f-r.Progress*2.47f,5.91f,278);
-                    Actor(6,3.19f+r.Progress*2.47f,6.3f,89);
+                Actor(2,x+.28f,z+.19f,0,duck);
+                Actor(3,-x-.12f,z+.26f,12,duck,0,0,11);
+                if(m==M.Steps || m==M.Descent){
+                    float pass=m==M.Descent?Ease(t,0,2.69f):1+r.Progress;
+                    Actor(8,-1.33f-pass*2.26f,5.91f,278);
+                    Actor(6,2.21f+pass*1.83f,6.3f,89);
                 }
                 float smash=m==M.Barrage?Ease(t,.57f,.49f):0;
                 for(int k=-1;k<=1;k+=2)
                 {
                     float offset=split?3.26f:1.53f;
-                    float front=z+1.9f;
+                    float front=z+1.21f;
                     if(smash<1)Actor(k<0?4:7,k*offset,front,4*k,duck,.07f*smash,-71*smash);
                     var shield=k<0?barrier:twin;
                     shield.localPosition=Pos(k*(offset+.44f*smash),1.07f-.31f*duck-.69f*smash,front+.54f);
                     shield.localRotation=Quaternion.Euler(0,k*12,k*81*smash);
                 }
-                if(m==M.Tracks)Point(cam,Pos(r.X,1.59f,8),Pos(0,1.77f,18.7f),53-20*drive);
+                if(m==M.Descent)Point(cam,Pos(0,2.95f,0),Pos(0,1.46f,4),62);
+                else if(m==M.Flash)Point(cam,Pos(r.X,1.56f,4.2f),Pos(-2.6f,1.28f,7.1f),56);
+                else if(m==M.Tracks)Point(cam,Pos(r.X,1.59f,8),Pos(0,1.77f,18.7f),53-20*drive);
                 else Front(cam,r,yaw,pitch,gait,flash,low);
                 return;
             }
@@ -161,13 +166,19 @@ namespace Northline
             var ren=Actor(3,-.52f-turn*2.61f,7.37f+turn*2.41f,Mathf.Lerp(156,334,turn),1-rise,0,0,m>=M.Yes?25*(1-turn):-1);
             if(m==M.Refuse || m==M.Promise)chi.Reach(ren.upper.position,m==M.Refuse?Ease(t,0,.41f):1-Ease(t,.12f,1));
             if(m==M.Call || m==M.Answer)li.Reach(li.head.position+li.root.right*.1f,1);
+            if(m==M.Offer)
+            {
+                float scratch=Ease(t,.81f,.61f)*(1-Ease(t,2.8f,.64f));
+                ren.Reach(ren.head.TransformPoint(8,15,-5),scratch);
+                ren.head.rotation=Quaternion.AngleAxis(9*scratch,ren.root.right)*ren.head.rotation;
+            }
             var target=m==M.Refuse?chi:m<=M.Short || m==M.Yes?li:ren;
             var p=EyePoint(target)-Pos(0,m==M.Turn?.54f:.22f,0);
             Point(cam,Pos(-.14f,1.04f,4.87f),p,m==M.Turn?54:m==M.Four?64:42,1);
         }
         void Passage(Camera cam,StoryRun r,float yaw,float pitch,float gait)
         {
-            float z=Mathf.Min(30.12f,r.Z+3.31f);
+            float z=Mathf.Min(30.81f,r.Z+3.31f);
             float k=Ease(z,28,2);
             Actor(0,0,z+.39f,0);
             Actor(1,-.74f-.54f*k,z,28*k);
@@ -178,6 +189,7 @@ namespace Northline
         void OnTrack(Camera cam,StoryRun r,float yaw,float pitch,float gait,float flash)
         {
             var m=r.M;var t=r.Time;bool memory=r.Memory;
+            TrackAxis(memory);
             Show(damage,!memory);Show(watch,memory);
             float opening=m==M.Welcome?Ease(t,.11f,1.3f):0;
             Gate(opening);
@@ -194,17 +206,20 @@ namespace Northline
             float fall=m==M.Fall?Ease(t,.08f,.82f):1;
             float back=m<M.Back?0:m==M.Back?Ease(t,0,3):1;
             float lift=m<M.Lift?0:m==M.Lift?r.Progress:1;
-            if(m<=M.Back)Actor(0,-2.51f-(m==M.Fall?0:1),m==M.Fall?29:32+Mathf.Min(8,t),0);
+            if(m<=M.Back)Actor(0,-2.51f-(m==M.Fall?0:1),m==M.Fall?29:(m==M.Back?36.6f:32)+Mathf.Min(5,t),0);
             float walk=Mathf.Sin(r.Breath*Mathf.PI);
             var eye=Pos(x,1.55f-fall*1.25f+lift*(1.09f+.043f*walk),z);
             if(m<M.Welcome)
             {
                 for(int k=-1;k<=1;k+=2)
                 {
-                    float side=Mathf.Lerp(1.23f,.64f,back);
+                    float side=Mathf.Lerp(1.23f,.62f,back);
                     float runZ=Mathf.Lerp(z+9,z+1.17f-.62f*lift,back);
                     var a=Actor(k<0?1:2,x+k*side,runZ,k*(169+18*back-182*lift),back*(1-lift));
                     var point=root.transform.TransformPoint(eye+Pos(.13f*k,-.155f,.123f));
+                    if(m==M.Back || m==M.Lift)a.head.rotation=Quaternion.AngleAxis(24*(1-lift)*back,a.root.right)*a.head.rotation;
+                    if(m==M.Warm && k<0 || m==M.Pace && k>0)
+                        a.head.rotation=Quaternion.AngleAxis(-46*k*Ease(t,0,.57f),Vector3.up)*a.head.rotation;
                     if(k<0)a.Reach(point,back);
                     else GroundedPose.Solve(a.left,a.fore,a.palm,point,-a.root.right-Vector3.up,back);
                 }
@@ -238,7 +253,7 @@ namespace Northline
             Gate(open);
             if(outside)
             {
-                Point(cam,Pos(.45f,.13f,10.64f),Pos(.14f,1.7f+t*.64f,8.56f),69,21);
+                Point(cam,Pos(.45f,.13f,14.7f),Pos(.14f,3.79f+Mathf.Min(t,6)*.7f,11.58f),69,21);
                 return;
             }
             if(m<=M.Seal)
@@ -255,7 +270,7 @@ namespace Northline
             float drop=m<M.Drop?0:m==M.Drop?Ease(t,.02f,.84f):1;
             float loss=m<M.Steel?0:m==M.Steel?Ease(t,.1f,.96f):1;
             float lunge=m<M.Rage?0:m==M.Rage?Ease(t,0,1.17f):1;
-            var yan=Actor(1,-.68f,1.68f,143,1-drop,.21f*drop,-85*drop);
+            var yan=Actor(1,-1.04f,1.62f,143,1-drop,.21f*drop,-85*drop);
             var li=Actor(2,1.19f-.42f*lunge,1.61f+.98f*lunge,-14,1-approach,.22f*loss,-86*loss);
             roll.localPosition=Vector3.Lerp(Local(yan.hand),Pos(-.066f,.082f,.91f),drop);
             roll.localRotation=Quaternion.Euler(0,0,90+drop*430);
@@ -264,9 +279,9 @@ namespace Northline
             var eye=Pos(0,.46f,0);
             Vector3 aim=EyePoint(leader);
             float lens=43;
-            if(m==M.Aid || m==M.Thanks || m==M.Trust || m==M.Seal){aim=Pos(0,1.36f,6.41f);lens=36;}
+            if(m==M.Aid || m==M.Thanks || m==M.Trust || m==M.Seal){aim=Pos(0,1.3f,6.41f);lens=32;}
             if(m==M.Why){aim=Pos(1.03f,1.27f,1.91f);lens=55;}
-            if(m==M.Gauze){aim=EyePoint(yan)-Pos(0,.15f,0);lens=52;}
+            if(m==M.Gauze){aim=EyePoint(yan)-Pos(0,.17f,0);lens=49;}
             if(m==M.Drop){aim=roll.localPosition;lens=38;}
             if(m==M.Rage){aim=EyePoint(li)-Pos(0,.28f,0);lens=58;}
             if(m==M.Steel){aim=Vector3.Lerp(Pos(.64f,1,2.16f),blade.localPosition,loss);lens=50;}
@@ -325,7 +340,7 @@ namespace Northline
                 Show(f,on);if(!on)continue;
                 float y=Mathf.Repeat(17.85f*i-time*(room==Set.Lobby?4.8f:papers?.54f:.14f),3.6f);
                 float x=Mathf.Sin(i*17.71f)*2.9f+Mathf.Cos(time+i)*.32f;
-                f.localPosition=Pos(x,y,papers?8.65f+Mathf.Repeat(i*.713f,1.97f):outside?r.Z+3+i%7:room==Set.Lobby?4.8f+.19f*i:4+.11f*i);
+                f.localPosition=Pos(x,y,papers?11.92f+Mathf.Repeat(i*.713f,2.51f):outside?r.Z+3+i%7:room==Set.Lobby?4.8f+.19f*i:4+.11f*i);
                 if(room==Set.Lobby)f.localScale=Pos(.003f,.138f,.003f);
                 else { f.localRotation=Quaternion.Euler(71*time+i,36*i,49*time);if(papers)f.localScale=Pos(.053f,.002f,.038f);}
             }
@@ -340,7 +355,7 @@ namespace Northline
         {
             bool cut=lastShield!=r.Index;lastShield=r.Index;
             ensembleTime=time;ensembleDt=dt;castMask=0;
-            Show(glasses,false);
+
             switch(room)
             {
                 case Set.Meeting:InMeeting(cam,r,time);break;

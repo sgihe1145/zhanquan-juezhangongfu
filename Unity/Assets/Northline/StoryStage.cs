@@ -446,6 +446,7 @@ namespace Northline
             root.SetActive(false);Object.Destroy(root);
             ReleaseDefence();
             knifeArt?.Dispose();if(firstPerson)Object.Destroy(firstPerson);
+            if(strands)Object.Destroy(strands);
             wardrobe.Dispose();
             foreach(var batch in staticMeshes)Object.Destroy(batch);
             foreach(var m in palette.Values) Object.Destroy(m);

@@ -4,7 +4,7 @@
 
 ## 剧情模式
 
-在首页按 C，按 1 或 2 选择章节。左右方向键切换已解锁的小节，Enter 开始。两章均可直接开始。第一章片尾按 Enter 接续第二章。在暂停菜单点击「选择章节」可随时切换。
+在首页按 C，按 1、2 或 3 选择章节。左右方向键切换已解锁的小节，Enter 开始。三章均可直接开始。前两章片尾按 Enter 接续下一章。在暂停菜单点击「选择章节」可随时切换。
 
 ### 第一章《破碎的午后》
 
@@ -32,7 +32,11 @@
 - 每个小节开头自动保存。第二章的限时动作失败会退回当前动作的说明页。旧存档 `Northline.BrokenAfternoon.v1` 沿用，第二章使用 `Northline.Defence.v1`，两章分别记录当前节、已解锁节和完成状态。
 - [时间线和导航](Assets/Northline/StoryDefence.cs) 用具名镜头连接[镜头运动](Assets/Northline/DefenceCamera.cs)、[人物动作](Assets/Northline/DefenceCast.cs)、[场景演出](Assets/Northline/DefenceStage.cs)和[混音](Assets/Northline/DefenceAudio.cs)。倒塌、烟尘、载具进场与撤离只在剧情布景生效。
 - `DefenceSet.glb`、`DefenceLight.png` 和环境声已随项目提交。可按需在仓库根目录运行 `python Unity/tools/defence_set.py` 与 `python Unity/tools/defence_sound.py` 重建，使用 Python 3、NumPy、SciPy、Pillow 和 embreex 4.4。场景工具读取资源目录里的现有校服和手部模型，输出表面类别、遮蔽系数和庭院光照图。常规 Unity 导入和运行无需 Python。
-- 启动 `-northline-verify` 自动演练两章。可额外带 `-northline-story-reel`，按固定 24 帧步长输出选定段落的 PNG 序列，第二章前缀为 `nlbench_reel2_`。自检不改动个人存档。
+- 启动 `-northline-verify` 自动演练三章。可额外带 `-northline-story-reel`，按固定 24 帧步长输出选定段落的 PNG 序列，第二章前缀为 `nlbench_reel2_`。自检不改动个人存档。
+
+### 第三章《折翼之盾》
+
+[五节剧情及双端操作](docs/Chapter3.md) · Windows 按 C → 3 → Enter。第一人称护卫视角，包含瞄准交火、蹲伏、限时撤离和呼吸节奏。默认自动推进对白，可在暂停菜单改为手动。使用独立的 `Northline.Shield.v1` 存档。动作以运行时骨骼定位和现有片段驱动。
 
 ### 人物档案
 

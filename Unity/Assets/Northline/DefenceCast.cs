@@ -9,7 +9,7 @@ namespace Northline
         Performer qu,cai,li,fan;
         sealed class Extra
         {
-            public Transform root,upper,elbow,hand,head,left,fore,palm,weapon;
+            public Transform root,upper,elbow,hand,head,chest,left,fore,palm,weapon;
             public GameObject model;
             public float phase;
             public GroundedPose legs;
@@ -55,7 +55,7 @@ namespace Northline
                 var a=background[i]=new Extra();
                 a.root=new GameObject("Ensemble "+i).transform;
                 a.root.SetParent(root.transform,false);
-                bool civilian=shield && (i<4 || i==8);
+                bool civilian=shield;
                 a.model=Model(civilian?"Student":"Soldier",0,0,180);
                 if(civilian && !a.model.TryGetComponent<Animator>(out _))a.model.AddComponent<Animator>().enabled=false;
                 a.model.transform.SetParent(a.root,false);
@@ -67,6 +67,7 @@ namespace Northline
                     if(bone.name=="mixamorig:RightForeArm")a.elbow=bone;
                     if(bone.name=="mixamorig:RightHand")a.hand=bone;
                     if(bone.name=="mixamorig:Head")a.head=bone;
+                    if(bone.name=="mixamorig:Spine2")a.chest=bone;
                     if(bone.name=="mixamorig:LeftArm")a.left=bone;
                     if(bone.name=="mixamorig:LeftForeArm")a.fore=bone;
                     if(bone.name=="mixamorig:LeftHand")a.palm=bone;

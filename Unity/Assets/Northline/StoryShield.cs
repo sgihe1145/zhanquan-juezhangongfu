@@ -9,9 +9,9 @@ namespace Northline
         public enum Moment
         {
             Chalk, Balance, Blind, Dive, White, Ringing, Slab, Hand, Up, Orders,
-            Steps, Contact, Screen, SecondLine, Tracks, Barrage, Four, Call, Answer,
+            Descent, Steps, Contact, Flash, Screen, SecondLine, Tracks, Barrage, Four, Call, Answer,
             Short, Offer, Refuse, Promise, Yes, Turn, Escape, Door,
-            Silence, RunOut, Rear, Fall, Leave, Back, Lift, Warm, Pace, Cold, Coach, Sprint, Welcome,
+            Silence, Cost, RunOut, Rear, Fall, Leave, Back, Lift, Warm, Pace, Cold, Coach, Sprint, Welcome,
             Aid, Thanks, Trust, Seal, Why, Gauze, Sorry, Drop, Rage, Steel, Lie, Outside, Ash, Black, End
         }
         public Moment M=>(Moment)Index;
@@ -21,7 +21,7 @@ namespace Northline
             void Cue(Moment m,string name,string line,float sec,Sound sound=Sound.None,Action act=Action.Hear,string goal="")
             {
                 if((int)m!=list.Count)throw new InvalidOperationException("Missing scene before "+m);
-                int part=m<Moment.Steps?0:m<Moment.Short?1:m<Moment.Silence?2:m<Moment.Aid?3:4;
+                int part=m<Moment.Descent?0:m<Moment.Short?1:m<Moment.Silence?2:m<Moment.Aid?3:4;
                 var set=part==0?Set.Meeting:m<Moment.Escape?Set.Lobby:part==2?Set.Passage:
                     part==3?Set.Track:Set.Vault;
                 list.Add(new Beat(part,set,act,name,line,goal,0,0,sec,-1,sound));
@@ -39,9 +39,11 @@ namespace Northline
                 Cue(Moment.Up,"闫铭一","门外只剩四个了，正在楼梯口集结。拿着，手枪火力不够！",4.9f,Sound.Clang);
                 Cue(Moment.Orders,"李鹏宇","王帮已经突破西门，直奔迟主席来的。走一楼大堂，穿过二号院，撤进四号楼地下安全屋！",7,Sound.Radio);
 
-                Cue(Moment.Steps,"任禹翰","同学们靠墙走！别堵在楼梯中间！",0,Sound.Boots,Action.Walk,"跟着警卫队下到一楼");
+                Cue(Moment.Descent,"任禹翰","同学们靠墙走！别堵在楼梯中间！",3.1f,Sound.Boots);
+                Cue(Moment.Steps,"","",0,Sound.None,Action.Walk,"跟着警卫队下到一楼");
                 Cue(Moment.Contact,"警卫","一楼已经接敌了！敌人在大堂！",0,Sound.Shots,Action.Defend,"保护队伍通过大堂");
-                Cue(Moment.Screen,"闫铭一","左边花坛！两个！",0,Sound.Crack,Action.Walk,"趁闪光冲到大理石接待台后");
+                Cue(Moment.Flash,"闫铭一","左边花坛！两个！",2.3f,Sound.Knock);
+                Cue(Moment.Screen,"","",0,Sound.Crack,Action.Walk,"趁闪光冲到大理石接待台后");
                 Cue(Moment.SecondLine,"李鹏宇","反击！掩护迟主席！",0,Sound.Shots,Action.Defend,"挡住第二批追兵");
                 Cue(Moment.Tracks,"我","装甲车！！快趴下！！",2.8f,Sound.Tracks);
                 Cue(Moment.Barrage,"","",6.6f,Sound.Blast,Action.Brace,"蹲在接待台后，等炮火停下");
@@ -59,7 +61,8 @@ namespace Northline
                 Cue(Moment.Door,"","",.85f,Sound.None,Action.Interact,"推开防火门");
 
                 Cue(Moment.Silence,"","身后的枪声停了。",3.3f,Sound.Crack);
-                Cue(Moment.RunOut,"李鹏宇","任禹翰拿命换出来的三十秒，别让他白死！继续跑！",0,Sound.Wind,Action.Walk,"穿过二号院，护送迟主席");
+                Cue(Moment.Cost,"李鹏宇","任禹翰拿命换出来的三十秒，别让他白死！继续跑！",4.47f,Sound.Wind);
+                Cue(Moment.RunOut,"","",0,Sound.None,Action.Walk,"穿过二号院，护送迟主席");
                 Cue(Moment.Rear,"我","冲锋枪空了！",0,Sound.Shots,Action.Defend,"用手枪掩护队友过中线");
                 Cue(Moment.Fall,"我","趴下！别管我！带迟主席走！",3.3f,Sound.Crack);
                 Cue(Moment.Leave,"李鹏宇","迟主席，你自己顺着墙根往四号楼门洞跑！别回头！",4.6f);
@@ -100,7 +103,7 @@ namespace Northline
         public bool Armed=>Combat || M==Moment.Screen;
         public float TargetZ=>M==Moment.Steps?4.2f:M==Moment.Screen?8:M==Moment.Escape?30:M==Moment.RunOut?14:
             M==Moment.Pace?26:M==Moment.Cold?32:39;
-        public float Elevation=>M==Moment.Steps?Math.Max(0,(4-Z)*.34f):0;
+        public float Elevation=>M==Moment.Steps || M==Moment.Descent?Math.Max(0,(4-Z)*.34f):0;
         public float Eye=>Elevation+(Low?.84f:1.59f);
         public float Reload {get;private set;}
         public float Hit {get;private set;}
@@ -221,7 +224,7 @@ namespace Northline
             {
                 bool sync=use==Exhale;
                 Rhythm=Clamp(Rhythm+(sync?dt*.84f:-dt*.58f),0,1);
-                speed=1.12f+Rhythm*1.03f;
+                speed=.89f+Rhythm*.67f;
             }
             float width=Running?.52f:M==Moment.Escape?1.05f:1.24f;
             X=Clamp(X+side*dt*speed,-width,width);
