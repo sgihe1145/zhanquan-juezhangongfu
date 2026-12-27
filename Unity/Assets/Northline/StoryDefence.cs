@@ -19,12 +19,13 @@ namespace Northline
             "奔赴火场与后门伏击","四号院工事与死神降临","钢铁碾压与刺刀肉搏","钢铁奇兵与撤入四号楼"
         };
         public readonly bool Second;
-        public Beat[] Script => Second ? Defence : Book;
-        public string[] Sections => Second ? DefenceTitles : Titles;
+        public Beat[] Script => Third?ShieldBook:Second ? Defence : Book;
+        public string[] Sections => Third?ShieldTitles:Second ? DefenceTitles : Titles;
         public string Place
         {
             get
             {
+                if(Third)return ShieldPlace;
                 if(!Second)return Places[(int)Now.room];
                 var shot=Now.shot;
                 if(shot<=Shot.Approach)return "林荫道";

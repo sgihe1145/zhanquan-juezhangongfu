@@ -5,7 +5,7 @@ namespace Northline
     // A self-contained single player timeline. No network slots, scoring or match damage.
     public sealed partial class StoryRun
     {
-        public enum Set { Lesson, Classroom, Stairs, Bridge, Lab, Office, Yard, Van, Perimeter }
+        public enum Set { Lesson, Classroom, Stairs, Bridge, Lab, Office, Yard, Van, Perimeter, Meeting, Lobby, Passage, Track, Vault }
         public enum Action { Film, Hear, Walk, Interact, Hide, Cross, Struggle, Distract, Escape, Cover, Brace, Aid, Carry, Farewell, Defend, Free, Resist, Escort, End }
         public enum Sound { None, Bell, Blast, Boots, Radio, Glass, Knock, Clang, Shots, Crack, Door, Chime, Ring, Alarm, Rotor, Tracks, Fire, Wind, Rumble }
         public sealed class Beat
@@ -124,9 +124,9 @@ namespace Northline
         public bool Near => Fixed || Distance<=(Second?(Now.action==Action.Aid || Now.action==Action.Interact?.99f:1.11f):(Now.room==Set.Stairs && Now.x>3 ? .46f : 1.55f));
         public float Scan => Now.z-6+5.3f*(float)Math.Sin(Time*1.33f);
         public static int StartOf(int part) => Array.FindIndex(Book,b=>b.part==part);
-        public StoryRun(int part=0,bool second=false)
+        public StoryRun(int part=0,bool second=false,bool third=false)
         {
-            Second=second;
+            Third=third;Second=second && !third;
             int n=Math.Max(0,Math.Min(part,Sections.Length-1));
             Enter(Array.FindIndex(Script,b=>b.part==n),true);
         }
@@ -136,13 +136,15 @@ namespace Northline
             Index=index;
             Brief=!Now.Scene && Now.action!=Action.End && Now.action!=Action.Farewell && (!Second || Now.line.Length>0);
             Time=Progress=Alert=0;
-            if(Second)PlaceDefence();
+            if(Third)PlaceShield(reset);
+            else if(Second)PlaceDefence();
             else if(transition){X=0;Z=1;Low=false;}
         }
         public void Retry()
         {
             // Chapter two has a local retry before each timed action, including the
             // fixed-point struggle. Reconstruct the set at that shot without losing a section.
+            if(Third){Enter(M==Moment.Door?(int)Moment.Escape:Index,true);return;}
             var room=Now.room;
             Enter(Second?Index:Array.FindIndex(Book,b=>b.room==room),true);
         }
@@ -185,6 +187,7 @@ namespace Northline
         }
         public void Step(float dt,float right,float forward,bool sprint,bool toggleLow,bool interact,bool fire,bool advance,bool auto)
         {
+            if(Third){ShieldTick(dt,right,forward,0,0,sprint,toggleLow,interact,fire,advance,auto,false);return;}
             if(Failed || Now.action==Action.End) return;
             Time+=dt;
             var b=Now;

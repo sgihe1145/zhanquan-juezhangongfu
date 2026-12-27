@@ -165,6 +165,7 @@ namespace Northline
             Debug.Log($"Northline story reel 24 fps: {hand} hand, {hide} hide, {stride} stride, {follow} follow, {lab} lab, {carry} carry");
             Debug.Log("Northline story player OK: "+StoryRun.Book.Length+" beats, frames "+images);
             yield return DefencePlayerCheck(prefix,recording);
+            yield return ShieldPlayerCheck(prefix);
             yield return null;
         }
     }

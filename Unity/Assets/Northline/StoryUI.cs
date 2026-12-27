@@ -61,27 +61,28 @@ namespace Northline
         void StoryMenu(float w,float h)
         {
             var s=story;
-            if(s.second && s.defenceArt)GUI.DrawTexture(new Rect(0,0,w,h),s.defenceArt,ScaleMode.ScaleAndCrop);
+            if(s.third)ShieldPoster(w,h);
+            else if(s.second && s.defenceArt)GUI.DrawTexture(new Rect(0,0,w,h),s.defenceArt,ScaleMode.ScaleAndCrop);
             else StoryStill(s.selected<1?0:s.selected<5?1:s.selected==5?2:3,w,h);
             Gradient(new Rect(0,0,w*.92f,h),Night);
             Gradient(new Rect(0,0,790,h),new Color(.01f,.022f,.04f,.96f));
             float x=Mathf.Max(56,w*.055f),y=h*.5f-314;
             RectAt(x,y,53,4,Amber);
             TextAt(x,y+11,15,Amber,"战 犬     /     单 人 剧 情");
-            for(int j=0;j<2;j++)
+            for(int j=0;j<3;j++)
             {
-                bool current=s.second==(j==1);
+                bool current=j==(s.third?2:s.second?1:0);
                 float a=x+219*j;
                 var rect=new Rect(a,y+55,209,44);
                 bool hover=rect.Contains(Event.current.mousePosition);
                 Panel(rect,current?new Color(.19f,.26f,.30f,.91f):hover?Navy:Night);
                 if(current)RectAt(a,y+96,209,3,Amber);
-                TextAt(a+14,y+62,16,current?Amber:Pale,j==0?"1    破碎的午后":"2    血肉防线");
-                if(MobilePad.ButtonAt(rect,GUIContent.none,GUIStyle.none) && !current){SelectChapter(j==1);return;}
+                TextAt(a+14,y+62,16,current?Amber:Pale,j==0?"1    破碎的午后":j==1?"2    血肉防线":"3    折翼之盾");
+                if(MobilePad.ButtonAt(rect,GUIContent.none,GUIStyle.none) && !current){SelectChapter(j==1,j==2);return;}
             }
             TextAt(x-2,y+111,49,Color.white,s.Title);
-            TextAt(x,y+190,18,Color.white,s.second?"同一个下午，另一支六人巡逻队。":"哈尔滨，秋末。数学课还没上完。");
-            TextAt(x,y+221,17,Pale,s.second?"跟着曲以达和才盛杰走到后门，回四号院接应同伴。":"和刘浩翔一起活下来，去二号院找撤离点。");
+            TextAt(x,y+190,18,Color.white,s.third?"14 时 15 分   /   二号楼顶层   ·   与第一章同时":s.second?"同一个下午，另一支六人巡逻队。":"哈尔滨，秋末。数学课还没上完。");
+            TextAt(x,y+221,17,Pale,s.third?"你是迟主席的贴身警卫。把他送到四号楼，别落下同伴。":s.second?"跟着曲以达和才盛杰走到后门，回四号院接应同伴。":"和刘浩翔一起活下来，去二号院找撤离点。");
             TextAt(x,y+266,16,Ice,"第 "+(s.selected+1)+" 节    /    "+s.Sections[s.selected]);
             TextAt(x+280,y+266,14,s.finished?Amber:Pale,s.finished?"本章已完成":"<   选节   >",148,TextAnchor.MiddleRight);
             float cell=(428+6f)/s.Sections.Length;
@@ -95,7 +96,7 @@ namespace Northline
             }
             if(MenuAction(x,y+365,428,54,s.selected==0?"从头开始":s.selected==s.saved && !s.finished?"继续剧情":"重玩本节","Enter",true))
             {PlayStory(s.selected);return;}
-            if(MenuAction(x,y+431,207,44,s.automatic?"自动翻页":"手动翻页","T"))s.automatic=!s.automatic;
+            if(MenuAction(x,y+431,207,44,s.Auto?"自动推进":"手动推进","T"))s.Flip();
             if(MenuAction(x+218,y+431,210,44,s.accessible?"辅助开":"辅助关","H"))ToggleAssist();
             if(MenuAction(x,y+486,207,44,"人物档案","Tab")){OpenGallery();return;}
             if(MenuAction(x+218,y+486,210,44,"返回首页","Esc")){CloseStory();return;}
@@ -114,7 +115,7 @@ namespace Northline
             if(MenuAction(x+231,y+196,185,43,"下一句",">"))History(1);
             if(MenuAction(x+36,y+258,350,48,"继续剧情","Esc",true)){ResumeStory();return;}
             if(MenuAction(x+396,y+258,368,48,"从本节开始","R")){PlayStory(s.run.Now.part);return;}
-            if(MenuAction(x+36,y+318,350,44,s.automatic?"自动翻页":"手动翻页","T"))s.automatic=!s.automatic;
+            if(MenuAction(x+36,y+318,350,44,s.Auto?"自动推进":"手动推进","T"))s.Flip();
             if(MenuAction(x+396,y+318,368,44,s.accessible?"辅助开":"辅助关","H"))ToggleAssist();
             if(MenuAction(x+36,y+375,350,48,"选择章节","")){ChapterMenu();return;}
             if(MenuAction(x+396,y+375,368,48,"返回首页    ·    已保存到本节开头",""))CloseStory();
@@ -221,16 +222,17 @@ namespace Northline
             {
                 RectAt(0,0,w,h,Night);
                 float cx=w/2,cy=h/2;
-                TextAt(cx-300,cy-150,16,Amber,s.second?"第 二 章    /    完":"第 一 章    /    完",600,TextAnchor.MiddleCenter);
+                TextAt(cx-300,cy-150,16,Amber,s.third?"第 三 章    /    完":s.second?"第 二 章    /    完":"第 一 章    /    完",600,TextAnchor.MiddleCenter);
                 TextAt(cx-300,cy-110,40,Color.white,s.Title,600,TextAnchor.MiddleCenter);
-                if(!s.second)TextAt(cx-360,cy-39,17,Pale,"同一个下午，在四号院的另一边……",720,TextAnchor.MiddleCenter);
-                if(MenuAction(cx-216,cy+26,432,53,s.second?"回到章节选择":"下一章    /    血肉防线","Enter",true))
-                {if(s.second)ChapterMenu();else NextChapter();return;}
+                if(!s.second && !s.third)TextAt(cx-360,cy-39,17,Pale,"同一个下午，在四号院的另一边……",720,TextAnchor.MiddleCenter);
+                if(MenuAction(cx-216,cy+26,432,53,s.third?"回到章节选择":s.second?"下一章    /    折翼之盾":"下一章    /    血肉防线","Enter",true))
+                {if(s.third)ChapterMenu();else NextChapter();return;}
                 if(MenuAction(cx-216,cy+91,210,46,"重玩本章","R"))PlayStory(0);
                 else if(MenuAction(cx+6,cy+91,210,46,"返回首页","Esc"))CloseStory();
                 return;
             }
             if(s.paused){PausedStory(w,h);return;}
+            if(r.Third){ShieldHud(w,h);return;}
             if(r.Second)DefenceOverlay(r,w,h);
             if(b.sound==Sound.Blast && r.Time<1.7f)
             {
@@ -282,7 +284,7 @@ namespace Northline
                 RectAt(left,h-265,4,56,Amber);
                 TextAt(left+15,h-252,17,Ice,b.goal+"    /    "+Instruction(r),734);
             }
-            TextAt(left,h-42,14,Pale,MobilePad.Active?"轻触右上角暂停、回顾对白或开启辅助":"Esc  暂停和回顾     /     T  "+(s.automatic?"自动翻页":"手动翻页")+"     /     H  辅助"+(s.accessible?"开":"关"),640);
+            TextAt(left,h-42,14,Pale,MobilePad.Active?"轻触右上角暂停、回顾对白或开启辅助":"Esc  暂停和回顾     /     T  "+(s.Auto?"自动推进":"手动推进")+"     /     H  辅助"+(s.accessible?"开":"关"),640);
             TextAt(w-left-344,h-42,16,Color.white,MobilePad.Active?(r.Brief?"轻触开始行动":"轻触继续"):r.Brief?"空格或单击    开始行动":"空格或单击    继续",344,TextAnchor.MiddleRight);
             if(s.automatic)RectAt(0,h-3,w*Mathf.Clamp01(r.Time/(r.Brief?6.5f:b.duration)),3,Amber);
         }

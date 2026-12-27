@@ -173,6 +173,7 @@ jobs:
               Add-Content -Path $env:GITHUB_STEP_SUMMARY
           }
           Invoke-PlayerCheck 'startup' '-northline-verify' 'Northline player check: True'
+          if (!(Select-String -Quiet -Path startup.log -Pattern 'Northline shield player OK') -or @(Get-ChildItem player/nlbench_shield*.png).Count -lt 18) { throw 'Chapter three replay incomplete' }
           Invoke-PlayerCheck 'defusal' '-northline-defusal' 'NLDEF PLAYER OK'
           if (Select-String -Quiet -Path defusal.log -Pattern 'ERROR: Shader|Shader error') { throw 'Unsupported player shader' }
           if (@(Get-ChildItem player/defuse*.png).Count -lt 17) { throw 'Missing arena shots' }

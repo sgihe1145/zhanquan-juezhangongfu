@@ -22,11 +22,13 @@ namespace Northline
             public StoryGallery gallery;
             public bool cover=true, paused, automatic, accessible, silent, finished;
             public int selected, latest, log, saved;
-            public bool second;
-            public string Key=>second?DefenceKey:StoryKey;
-            public string[] Sections=>second?StoryRun.DefenceTitles:StoryRun.Titles;
-            public string Title=>second?"血肉防线":"破碎的午后";
-            public string Number=>second?"02":"01";
+            public bool second, third, shieldAuto=true;
+            public bool Auto=>third?shieldAuto:automatic;
+            public void Flip(){if(third)shieldAuto=!shieldAuto;else automatic=!automatic;}
+            public string Key=>third?"Northline.Shield.v1":second?DefenceKey:StoryKey;
+            public string[] Sections=>third?StoryRun.ShieldTitles:second?StoryRun.DefenceTitles:StoryRun.Titles;
+            public string Title=>third?"折翼之盾":second?"血肉防线":"破碎的午后";
+            public string Number=>third?"03":second?"02":"01";
             public float horizontal,vertical,clock,step,exertion,flash,soundGap,fade,failClock;
             public float far;
             public Texture2D art,cast,defenceArt;
@@ -58,13 +60,13 @@ namespace Northline
             s.score.clip=s.clips["Chime"];s.score.volume=.32f;
             s.pulse.clip=Resources.Load<AudioClip>("StoryPulse");s.pulse.volume=0;
             if(!s.silent){s.score.Play();s.pulse.Play();}
-            SelectChapter(!testing && PlayerPrefs.GetInt(LastChapter,0)==2);
+            int last=testing?1:PlayerPrefs.GetInt(LastChapter,1);SelectChapter(last==2,last==3);
             Lock(false);
         }
-        void SelectChapter(bool second)
+        void SelectChapter(bool second,bool third=false)
         {
             var s=story;
-            s.second=second;
+            s.second=second && !third;s.third=third;
             int last=s.Sections.Length-1;
             s.saved=s.silent?0:Mathf.Clamp(PlayerPrefs.GetInt(s.Key,0),0,last);
             s.latest=s.silent?0:Mathf.Clamp(PlayerPrefs.GetInt(s.Key+".unlocked",0),s.saved,last);
@@ -77,14 +79,14 @@ namespace Northline
             var s=story;
             if(s.silent)return;
             s.saved=s.run.Now.part;s.latest=Mathf.Max(s.latest,s.saved);
-            PlayerPrefs.SetInt(LastChapter,s.second?2:1);
+            PlayerPrefs.SetInt(LastChapter,s.third?3:s.second?2:1);
             PlayerPrefs.SetInt(s.Key,s.saved);
             PlayerPrefs.SetInt(s.Key+".unlocked",s.latest);
             PlayerPrefs.Save();
         }
         void NextChapter()
         {
-            SelectChapter(true);
+            SelectChapter(!story.second,story.second);
             PlayStory(story.selected);
         }
         void ChapterMenu()
@@ -97,7 +99,7 @@ namespace Northline
             s.score.clip=s.clips["Chime"];s.score.volume=.32f;
             s.pulse.volume=0;s.pulse.pitch=1;
             if(!s.silent){s.score.Play();s.pulse.Play();}
-            StoryBackdrop(true);SelectChapter(s.second);Lock(false);
+            StoryBackdrop(true);SelectChapter(s.second,s.third);Lock(false);
         }
         void Cue(Sound sound,float volume=.74f)
         {
@@ -108,15 +110,16 @@ namespace Northline
         {
             var s=story;
             CloseGallery();
-            if(s.second && !s.clips.ContainsKey("Wind"))
+            if((s.second || s.third) && !s.clips.ContainsKey("Wind"))
                 foreach(Sound cue in System.Enum.GetValues(typeof(Sound)))
                     if(cue>Sound.Chime)s.clips[cue.ToString()]=Resources.Load<AudioClip>("Story"+cue);
-            s.run=new StoryRun(part,s.second){Assist=s.accessible};
+            s.run=new StoryRun(part,s.second,s.third){Assist=s.accessible};
             s.cover=s.paused=false;s.log=0;
             s.fx.Stop();s.motor.Stop();SetPausedAudio(false);Lock(true);
             if(!s.silent){if(!s.score.isPlaying)s.score.Play();if(!s.pulse.isPlaying)s.pulse.Play();}
-            StartBeat(true);StoryCamera(0);
-            if(MobilePad.Active) Debug.Log("NLMOBILE chapter "+(s.second?2:1));
+            if(s.third)BeginShield(true);
+            else {StartBeat(true);StoryCamera(0);}
+            if(MobilePad.Active) Debug.Log("NLMOBILE chapter "+(s.third?3:s.second?2:1));
         }
         // Opaque illustrated pages cover every pixel. Do not submit a hidden campus or
         // render its cascaded shadows underneath. Restore the original camera on exit.
@@ -169,9 +172,14 @@ namespace Northline
                 if(!s.silent){PlayerPrefs.SetInt(s.Key+".finished",1);PlayerPrefs.Save();}
             }
             if(s.hands)s.hands.SetActive(b.action==Act.Cover);
-            if(b.action==Act.Cover && !s.hands)
+            if(b.action==Act.Cover)MountCarbine(s);
+            if(!r.Brief)Cue(b.sound);
+        }
+        void MountCarbine(Playback s)
+        {
+            if(!s.hands)
             {
-                // A scripted covering burst, no player targets, score, hit queries or combat simulation.
+                // Existing animated first person rig, shared by story chapters.
                 var carbine=Resources.Load<GameObject>("HK416");
                 var clips=Resources.LoadAll<AnimationClip>("HK416");
                 if(carbine && clips.Length>0)
@@ -184,7 +192,6 @@ namespace Northline
                     foreach(var skin in s.hands.GetComponentsInChildren<SkinnedMeshRenderer>())skin.updateWhenOffscreen=true;
                 }
             }
-            if(!r.Brief)Cue(b.sound);
         }
         static Vector2 Destination(StoryRun r) => new Vector2(r.GuideX,r.GuideZ);
         void SetPausedAudio(bool pausedAudio)
@@ -250,11 +257,11 @@ namespace Northline
             }
             if(s.cover && roster){OpenGallery();return;}
             if(helpKey)ToggleAssist();
-            if(autoKey)s.automatic=!s.automatic;
+            if(autoKey)s.Flip();
             if(s.cover)
             {
                 if(escape)CloseStory();
-                else if(chapterKey==1 || chapterKey==2)SelectChapter(chapterKey==2);
+                else if(chapterKey>=1 && chapterKey<=3)SelectChapter(chapterKey==2,chapterKey==3);
                 else if(enter || space)PlayStory(s.selected);
                 else if(prev||next)s.selected=Mathf.Clamp(s.selected+(prev?-1:1),0,s.latest);
                 return;
@@ -269,11 +276,16 @@ namespace Northline
             if(s.run.Now.action==Act.End)
             {
                 if(escape)CloseStory();
-                else if(enter){if(!s.second)NextChapter();else ChapterMenu();}
+                else if(enter){if(!s.third)NextChapter();else ChapterMenu();}
                 else if(retry)PlayStory(0);
                 return;
             }
             if(escape){PauseStory();return;}
+            if(s.third)
+            {
+                StepShield(Mathf.Min(.083f,Time.unscaledDeltaTime),move,look,sprint,low,use,fire,enter||space||click);
+                return;
+            }
             StepStory(Mathf.Min(.083f,Time.unscaledDeltaTime),move,look,sprint,low,use,fire,enter||space||click);
         }
         void StepStory(float dt,Vector2 move,Vector2 look,bool sprint,bool low,bool use,bool fire,bool advance)

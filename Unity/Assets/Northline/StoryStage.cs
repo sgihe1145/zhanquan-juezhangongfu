@@ -292,6 +292,7 @@ namespace Northline
             shader=Resources.Load<Shader>("StorySurface");
             root.transform.position=new Vector3(0,1200,0);
             drum=Shape(PrimitiveType.Cylinder);ball=Shape(PrimitiveType.Sphere);
+            if(s>=Set.Meeting){BuildShield();return;}
             switch(s)
             {
                 case Set.Classroom:Classroom();break;
@@ -444,6 +445,7 @@ namespace Northline
         {
             root.SetActive(false);Object.Destroy(root);
             ReleaseDefence();
+            knifeArt?.Dispose();if(firstPerson)Object.Destroy(firstPerson);
             wardrobe.Dispose();
             foreach(var batch in staticMeshes)Object.Destroy(batch);
             foreach(var m in palette.Values) Object.Destroy(m);

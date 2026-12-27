@@ -72,7 +72,7 @@ namespace Northline
             if(vertices.Count==0)return;
             var signage=new Mesh{name="Campus lettering"};
             signage.SetVertices(vertices);signage.SetUVs(0,lettering);signage.SetTriangles(indices,0);
-            signage.RecalculateNormals();Install(signage,Signs);
+            signage.RecalculateNormals();Install(signage,Signs);vertices.Clear();indices.Clear();lettering.Clear();
         }
         void Book(float x,float y,float z,float yaw)
         {
@@ -317,6 +317,10 @@ namespace Northline
                 case Set.Yard:Motor();break;
             }
             Finish();
+            ShadeSet(s,StoryRun.Length(room));
+        }
+        void ShadeSet(Set s,float length)
+        {
             var panorama=Resources.Load<Texture2D>("WinterSky1");
             var tile=Resources.Load<Texture2D>("tile_diff");
             var grime=Resources.Load<Texture2D>("dirty_concrete_diff");
@@ -326,12 +330,12 @@ namespace Northline
                 int key=pair.Key&0xffffff;
                 float kind=key==Glass?1:key==Tile && pair.Key==Tile?2:key==Maple||key==Wood?3:key==Signs?4:0;
                 var mat=pair.Value;
-                mat.SetVector("_Room",new Vector4(halfWidth,kind,StoryRun.Length(room),s==Set.Yard?1:0));
+                mat.SetVector("_Room",new Vector4(halfWidth,kind,length,(s==Set.Yard || s==Set.Track || s==Set.Vault)?1:0));
                 mat.SetTexture("_Vista",panorama);
                 mat.SetTexture("_SurfaceTex",kind==2?tile:grime);
                 if(kind==4)mat.SetTexture("_ClothMap",signs);
             }
-            if(s!=Set.Yard)
+            if(s!=Set.Yard && s!=Set.Track)
             {
                 var g=new GameObject("Window bounce");g.transform.SetParent(root.transform,false);
                 fill=g.AddComponent<UnityEngine.Light>();fill.type=LightType.Point;fill.range=7;fill.intensity=2.3f;

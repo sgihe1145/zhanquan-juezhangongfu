@@ -49,11 +49,11 @@ adb shell wm size 720x1280
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 adb shell input keyevent 82
-pkg=com.northline.wardog.v11
+pkg=com.northline.wardog.v12
 adb install -r apk/Northline-Android-arm64.apk
 adb shell pm path "$pkg" | grep -F "package:"
 adb shell dumpsys package "$pkg" > evidence/package.txt
-grep -F "versionName=1.1" evidence/package.txt
+grep -F "versionName=1.2" evidence/package.txt
 adb reverse tcp:29739 tcp:29739
 component=$(adb shell cmd package resolve-activity --brief "$pkg" | tail -1 | tr -d '\r')
 adb logcat -c
@@ -155,3 +155,20 @@ adb exec-out screencap -p > evidence/rebound.png
 adb logcat -d -s Unity > evidence/rebound.log
 if grep -E 'Exception:|ERROR: Shader|Shader error' evidence/rebound.log; then exit 1; fi
 echo 'NLHUD saved layout reloaded and triggered after app restart'
+
+# Check the normal (non-test) startup and the third chapter's own tab on a touch screen.
+adb shell am force-stop "$pkg"
+adb logcat -c
+adb shell am start -n "$component"
+wait_log 'NLMOBILE touch OK' 65
+sleep 5
+adb shell input tap 230 515
+sleep 4
+adb shell input tap 590 125
+sleep 2
+adb shell input tap 210 440
+wait_log 'NLMOBILE chapter 3' 35
+sleep 3
+adb exec-out screencap -p > evidence/shield.png
+adb logcat -d -s Unity > evidence/shield.log
+if grep -E 'Exception:|ERROR: Shader|Shader error' evidence/shield.log; then exit 1; fi

@@ -9,7 +9,7 @@ namespace Northline
         Performer qu,cai,li,fan;
         sealed class Extra
         {
-            public Transform root,upper,elbow,hand,head;
+            public Transform root,upper,elbow,hand,head,left,fore,palm,weapon;
             public GameObject model;
             public float phase;
             public GroundedPose legs;
@@ -37,21 +37,27 @@ namespace Northline
                 if(clip.name=="Run")run=clip;
             }
             qu=Cast(7);cai=Cast(4);li=Cast(5);fan=Cast(6);
+            BuildExtras(false);
+            var reference=setParts["Fallen"];
+            for(int i=0;i<props.Length;i++)
+                props[i]=Object.Instantiate(reference,root.transform,false);
+        }
+        void BuildExtras(bool shield)
+        {
             foreach(var clip in Resources.LoadAll<AnimationClip>("Soldier"))
             {
                 if(clip.name=="Idle")soldierIdle=clip;
                 if(clip.name=="Walk")soldierWalk=clip;
                 if(clip.name=="Run")soldierRun=clip;
             }
-            var reference=setParts["Fallen"];
-            for(int i=0;i<props.Length;i++)
-                props[i]=Object.Instantiate(reference,root.transform,false);
             for(int i=0;i<background.Length;i++)
             {
                 var a=background[i]=new Extra();
                 a.root=new GameObject("Ensemble "+i).transform;
                 a.root.SetParent(root.transform,false);
-                a.model=Model("Soldier",0,0,180);
+                bool civilian=shield && (i<4 || i==8);
+                a.model=Model(civilian?"Student":"Soldier",0,0,180);
+                if(civilian && !a.model.TryGetComponent<Animator>(out _))a.model.AddComponent<Animator>().enabled=false;
                 a.model.transform.SetParent(a.root,false);
                 a.root.localScale=Vector3.one*(i==3?.98f:i==4?1.03f:.93f+i%3*.031f);
                 a.legs=new GroundedPose(a.model,soldierIdle);
@@ -61,7 +67,11 @@ namespace Northline
                     if(bone.name=="mixamorig:RightForeArm")a.elbow=bone;
                     if(bone.name=="mixamorig:RightHand")a.hand=bone;
                     if(bone.name=="mixamorig:Head")a.head=bone;
+                    if(bone.name=="mixamorig:LeftArm")a.left=bone;
+                    if(bone.name=="mixamorig:LeftForeArm")a.fore=bone;
+                    if(bone.name=="mixamorig:LeftHand")a.palm=bone;
                 }
+                if(shield){DressGuard(a,i);Show(a.root,false);continue;}
                 var block=new MaterialPropertyBlock();
                 var tint=i>=5?new Color(.49f,.52f,.57f):new Color(.71f,.72f,.47f);
                 block.SetColor("baseColorFactor",tint);block.SetColor("_BaseColor",tint);

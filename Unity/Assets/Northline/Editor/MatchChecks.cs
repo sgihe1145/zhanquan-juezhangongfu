@@ -466,6 +466,7 @@ namespace Northline.Import
             TestCrouch("Student","Soldier","Idle","mixamorig:","LeftFoot","RightFoot");
             TestCrouch("StoryLiu","StoryLiu","Rest","","FootL","FootR");
             StoryChecks.Verify();
+            ShieldChecks.Verify();
             Debug.Log("Northline story OK: 2 chapters, 11 sections, manual and automatic reading, retries and assist");
             foreach (GameMode mode in new[]{GameMode.Flags,GameMode.Conquest,GameMode.Breakthrough})
             {

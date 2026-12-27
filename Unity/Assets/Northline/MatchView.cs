@@ -400,7 +400,14 @@ namespace Northline
         }
         void BuildView(int w)
         {
-            var rig=view[w]=Model(ViewModels[w],camera.transform);
+            view[w]=LoadViewRig(w,camera.transform,out viewClips[w],out viewClips[w+5]);
+            kickDur[w]=Mathf.Max(.08f,viewClips[w]?viewClips[w].length:0);
+        }
+        internal static Vector3 Hip(int w)=>HipPos[w];
+        internal static GameObject LoadViewRig(int w,Transform parent,out AnimationClip shot,out AnimationClip reload)
+        {
+            shot=reload=null;
+            var rig=Model(ViewModels[w],parent);
             rig.name="View "+ViewModels[w];
             rig.transform.localScale=Vector3.one*(w==4?.41f:1f);
             foreach(var r in rig.GetComponentsInChildren<Renderer>()) r.shadowCastingMode=ShadowCastingMode.Off;
@@ -412,11 +419,10 @@ namespace Northline
             foreach(var c in found)
             {
                 string n=c.name.ToLowerInvariant();
-                if(n.EndsWith("reload")) viewClips[w+5]=c;
-                else if(n.EndsWith("shoot") && c.length>kd) { viewClips[w]=c; kd=c.length; }
+                if(n.EndsWith("reload")) reload=c;
+                else if(n.EndsWith("shoot") && c.length>kd) { shot=c; kd=c.length; }
             }
-            kickDur[w]=Mathf.Max(.08f,kd);
-            rig.SetActive(false);
+            rig.SetActive(false);return rig;
         }
         void EjectShell(int w)
         {

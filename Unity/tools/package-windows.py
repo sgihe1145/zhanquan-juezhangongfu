@@ -7,20 +7,21 @@ commit=sys.argv[3]
 def gitblob(path):
  return subprocess.check_output(['git','show',commit+':'+path])
 notes='''战犬：决战工附
-双章剧情与跨端联机  |  Windows x64
+三章剧情与跨端联机  |  Windows x64
 
 使用资源管理器的「全部解压缩」，再运行「战犬：决战工附.exe」。
 保留同目录的 Data 文件夹、UnityPlayer.dll 和其他配套文件。无需安装 Unity。
 
-在主菜单按 C 打开剧情，按 2 选择《血肉防线》，按 Enter 开始。
-按 1 可回到第一章。左右方向键可以选择已解锁的小节。
-每章分别记录进度，进入新小节时自动存档。第二章限时动作失败会回到当前动作开头。
+在主菜单按 C 打开剧情，按 3 选择《折翼之盾》，按 Enter 开始。
+按 1 或 2 回到前两章。左右方向键可以选择已解锁的小节。
+每章分别记录进度，进入新小节时自动存档。第二、三章限时动作失败会回到当前动作开头。
 
 操作
 WASD 移动，鼠标转向，Shift 跑步。
 对话时按空格、Enter 或单击继续。T 切换自动翻页，行动仍需自己完成。
 C 切换蹲姿。靠近目标后按住 E 帮助队友或拾取物品。
-出现掩护提示时按住鼠标左键。按提示切换蹲下和起身，再继续掩护。
+出现掩护提示时按住鼠标左键。第三章用鼠标瞄准，打空自动换弹。
+最后两百米按住 W 往前跑，呼气时按住 E，吸气时松开。跟上节奏可以提速。
 H 开关辅助。开启后限时动作不会导致失败。
 Esc 暂停，按左右键回看对白，在暂停菜单按 R 可重玩本节。
 F3 切换画质。卡顿时可选流畅。
@@ -54,7 +55,7 @@ A 区在二号院露天操场，B 区在地下安全屋前厅，找雷达上标�
 按 J 丢下当前枪械。靠近地面枪械后，J 优先拾取或换枪，余弹与备弹随枪保留。
 主菜单右上角「自定义键位」可更改对战键盘和鼠标操作。以下说明使用默认键位，剧情按键独立。
 """
- notes=notes.replace('双章剧情与跨端联机  |  Windows x64',guide.replace('\n','\r\n').rstrip())
+ notes=notes.replace('三章剧情与跨端联机  |  Windows x64',guide.replace('\n','\r\n').rstrip())
 extras={'START-HERE.txt':notes.encode('utf-8-sig')}
 for name in ['DejaVu','Library','Noto','PolyHaven','Runner']:
  extras['Credits/'+name+'.txt']=gitblob('Client/legal/'+name+'.txt')
