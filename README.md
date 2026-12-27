@@ -1,16 +1,16 @@
 # 战犬：决战工附
 
-Unity 6 第一人称游戏。支持两章单人剧情、3 对 3 爆破行动、6 对 6 对战、局域网及异地直连和校园漫游。
+Unity 6 第一人称游戏。支持三章单人剧情、3 对 3 爆破行动、6 对 6 对战、局域网及异地直连和校园漫游。
 
 ## 开始游戏
 
-[下载 Windows x64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/loadout-7f6ecf1/Northline-Windows-x64.zip) · [下载 Android ARM64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/loadout-7f6ecf1/Northline-Android-arm64.apk) · [查看实机画面](Unity/docs/Defusal.md#windows-游戏截图)
+[下载 Windows x64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/shield-1498b10/Northline-Windows-x64.zip) · [下载 Android ARM64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/shield-1498b10/Northline-Android-arm64.apk) · [第三章实机画面](Unity/docs/Chapter3.md#实机画面) · [爆破实机画面](Unity/docs/Defusal.md#windows-游戏截图)
 
 解压完整的 Windows 构建包，运行 `战犬：决战工附.exe`。GitHub 的「Download ZIP」下载的是开发源码。
 
 | 主菜单 | 玩法 |
 | --- | --- |
-| **C** 剧情模式 | 按 1 选《破碎的午后》，按 2 选《血肉防线》，Enter 进入。两章都可以直接玩。 |
+| **C** 剧情模式 | 按 1 选《破碎的午后》，按 2 选《血肉防线》，按 3 选[《折翼之盾》](Unity/docs/Chapter3.md)。三章都可直接按 Enter 开始。 |
 | **B** 人机对战 | 电脑和手机默认选中[爆破行动](Unity/docs/Defusal.md)。按 M 切换模式，按 N 换队。 |
 | **L** 联机大厅 | 一名玩家开房，同一发行版的 Windows 和安卓可以同局，最多五名真人，其余位置由人机补齐。 |
 | **Enter** 自由漫游 | WASD 移动，鼠标转向，1 至 7 切换机位，0 返回步行。 |
@@ -28,7 +28,7 @@ Unity 6 第一人称游戏。支持两章单人剧情、3 对 3 爆破行动、6
 
 ### 和朋友一起玩
 
-电脑和 Android 请下载同一个 [Release](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases) 中的两个对应安装包。安卓需要 64 位 ARM 系统、Android 8 或更新版本以及 OpenGL ES 3.0 及以上。联机协议已更新，房主和客机请同时更新。安卓新版名为「战犬 1.1」，可与 1.0 并存。两个应用的本地进度独立，需要旧存档时请保留旧版。
+电脑和 Android 请下载同一个 [Release](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases) 中的两个对应安装包。安卓需要 64 位 ARM 系统、Android 8 或更新版本以及 OpenGL ES 3.0 及以上。联机协议已更新，房主和客机请同时更新。安卓新版名为「战犬 1.2」，可与 1.0 和 1.1 并存。不同版本的本地进度独立，需要旧存档时请保留旧版。
 
 1. 建议电脑当房主，房主也能玩。各方打开「联机大厅」，房主选模式。开局后请保持游戏在前台，房主退出会结束本局，客机掉线由人机接手。
 2. **异地**点「异地建房」→「复制邀请码」。私发给朋友，朋友复制整段后点「粘贴邀请码加入」。如一直等待，朋友复制「回连码」发给房主，房主在同一间房点「粘贴回连码」。回连码每人单独操作。
@@ -65,7 +65,18 @@ Unity 6 第一人称游戏。支持两章单人剧情、3 对 3 爆破行动、6
 
 - WASD 移动，鼠标转向，Shift 奔跑。跟随菱形路标，接近目标后按住 E。
 - 防守时按住鼠标左键掩护。看到「蹲下」按一次 C，等到「继续掩护」再按一次 C 站起。H 可关闭超时失败。
-- 空格、Enter 或单击翻页。Esc 暂停，可回看对白、重玩本节或回到章节选择。两个章节的进度互相独立。
+- 空格、Enter 或单击翻页。Esc 暂停，可回看对白、重玩本节或回到章节选择。三个章节的进度互相独立。
+
+### 第三章《折翼之盾》
+
+**C → 3 → Enter**。安卓打开「剧情模式」，选择第三章。你是二号楼会议室中的一名贴身警卫。下午两点十五分，一场讲解化学平衡的会议被打断。护送迟主席穿过大堂、走廊和二号院，到达四号楼。
+
+![第三章实机回放](Unity/docs/shield/race.png)
+
+- 三段交火由你瞄准和开火，打空自动换弹。接待台后可以按 C 蹲下。第三节限时撤离，失败从走廊入口重来。
+- 最后两百米，保持前进。看见呼气提示时按住 E，吸气时松开。安卓用「互动」配合摇杆。跟上节奏会更快，错过节拍仍能继续。
+- 五节独立存档，默认自动播放对白。按 T 切换手动，Esc 暂停回看，H 开启辅助。人物使用通用模型和程序控制的骨骼动作，过场有中文字幕与环境音，无对白配音。
+- [双端操作和实机画面](Unity/docs/Chapter3.md) · [Windows 检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/52038455523) · [Android 检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/52040127327)
 
 ## 打开工程
 

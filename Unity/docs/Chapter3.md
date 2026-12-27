@@ -18,6 +18,28 @@
 
 呼吸节奏影响速度。跟不上节奏时继续往前走，队友仍会等你。按小节自动存档，战斗失败只回到当前交火段。第三节撤离倒计时耗尽会重回走廊入口。辅助模式下不会因压力和倒计时失败，仍需完成行动。
 
+## 实机画面
+
+下列画面来自 [Windows 版自动回放](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/52038455523)。回放使用 Direct3D 11 软件渲染，自动输入并静音，不代表真机帧率。
+
+| 选择第三章 | 会议室救援 |
+| --- | --- |
+| ![章节入口](shield/menu.png) | ![伸手](shield/hand.png) |
+| 大堂掩护 | 装甲车出现 |
+| ![大堂](shield/lobby.png) | ![装甲车](shield/tracks.png) |
+| 东侧走廊 | 二号院 |
+| ![限时撤离](shield/escape.png) | ![身后的枪声停了](shield/oval.png) |
+| 回头掩护 | 四号楼接应 |
+| ![掩护](shield/rear.png) | ![四号楼](shield/gate.png) |
+| 初三体育模拟考 | 回到现实 |
+| ![两步一呼](shield/race.png) | ![搀扶](shield/shadows.png) |
+
+### 安卓开场
+
+[Android 16 模拟器测试](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/52040127327)通过触屏进入会议室。本次安卓测试覆盖开场和对战联机，整章自动回放在 Windows 上完成。
+
+![安卓开场](shield/android.png)
+
 ## 演出说明
 
 本章用现有角色骨架、动画片段和手臂目标定位制作，缺少角色专属模型的地方使用通用角色。对白配有中文字幕和环境声，无对白配音。室内场景独立搭建，操场沿用校区外景。跑道按剧情压缩距离，屏幕显示原稿里的剩余距离。对战模式的地图、数值和存档独立。
