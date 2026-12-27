@@ -38,8 +38,8 @@ namespace Northline
                 if(skin.name!="StudentHead"){TintCoat(skin,coats[i]);jackets[i]=skin;}
                 skin.shadowCastingMode=ShadowCastingMode.Off;
             }
-            float face=i==0?1.155f:i==1?.915f:i==2?.982f:i==3?1.069f:1;
-            a.head.localScale=Pos(h/w*face,i==1?1.034f:i==0?.965f:1,h/w);
+            float face=i==0?1.155f:i==1?.99f:i==2?.971f:i==3?1.069f:1;
+            a.head.localScale=Pos(h/w*face,i==1?.985f:i==0?.965f:1,h/w);
             if(i<=3 || i==8)Hair(a,i);
             else Gear(a,i);
             if(i==0)
@@ -271,6 +271,12 @@ namespace Northline
             halfWidth=14;
             int first=root.transform.childCount;
             SteelGate(42.8f,3.8f);
+            Part(0,1.83f,43.34f,4.43f,3.66f,.058f,Ink);
+            for(int d=-1;d<=1;d+=2)
+            {
+                Part(1.87f*d,1.78f,43.22f,.074f,3.57f,.07f,Steel);
+                Box(1.78f*d,2.58f,43.17f,.08f,.88f,.072f,Light,true);
+            }
             for(int i=0;i<63;i++)
             {
                 float z=Random(0,40),x=(i%2==0?1:-1)*Random(2.88f,7.28f);

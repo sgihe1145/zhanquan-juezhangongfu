@@ -31,20 +31,25 @@ namespace Northline
             {
                 float angle=j*(Mathf.PI*2/around);
                 float front=Mathf.Cos(angle),side=Mathf.Sin(angle);
-                float fringe=style==1?.173f:style==2?.079f:style==0?-.073f:-.021f;
-                float edge=1.78f-.52f*front+fringe*Mathf.Max(0,front)+.044f*Mathf.Sin(angle*7+style);
-                float rough=.002f*Mathf.Sin(27*angle)+.0015f*Mathf.Cos(16*angle);
-                float volume=style==1?.046f:style==2?.022f:style==3?.012f:.006f;
+                float fringe=style==1?.075f:style==2?.13f:style==0?-.051f:0;
+                float swept=style==2?.09f*side:style==1?-.092f*side:0;
+                float edge=1.59f-.43f*front+.34f*Mathf.Max(0,-front)+
+                    (fringe+swept)*Mathf.Max(0,front)+.028f*Mathf.Sin(7*angle+style)+.025f*Mathf.Sin(31*angle);
+                float rough=.0014f*Mathf.Sin(27*angle)+.0015f*Mathf.Cos(16*angle);
+                float volume=style==1?.008f:style==2?.011f:style==3?.003f:0;
                 for(int k=0;k<=rings;k++)
                 {
                     float f=(float)k/rings;
-                    float u=edge*f,b=Mathf.Sin(u),top=Mathf.Max(0,Mathf.Cos(u));
-                    float width=.095f+rough+volume*.4f*top;
+                    float u=edge*f,b=Mathf.Pow(Mathf.Sin(u),.78f),top=Mathf.Max(0,Mathf.Cos(u));
+                    float width=.098f+rough+volume*.31f*top;
                     int n=k*(around+1)+j;
-                    points[n]=Pos(side*b*width+top*volume*(style==1?-.49f:.29f),
-                        .168f+(.165f+rough)*Mathf.Cos(u)+volume*top,
-                        .032f+front*b*(.128f+rough+volume*.28f)+volume*top);
-                    uv[n]=new Vector2(5f*j/around+.19f*top,1-f);mask[n]=Vector2.right;
+                    // Calibrated against StudentHead: the crown is 309 mm above
+                    // the joint, the ear line 170 mm. Close the pole at one point.
+                    points[n]=Pos(side*b*width+top*volume*(style==1?-.33f:.26f),
+                        .172f+(.141f+rough*b)*Mathf.Cos(u)+volume*top,
+                        .032f+front*b*(.125f+rough+volume*.21f)+volume*top);
+                    uv[n]=new Vector2(7f*j/around+.24f*top,1-f);
+                    mask[n]=k==rings?Vector2.zero:Vector2.right;
                     if(k==0 || j==0)continue;
                     faces[index++]=n-around-2;faces[index++]=n-1;faces[index++]=n;
                     faces[index++]=n-around-2;faces[index++]=n;faces[index++]=n-around-1;

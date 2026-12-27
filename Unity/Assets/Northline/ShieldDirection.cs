@@ -164,7 +164,7 @@ namespace Northline
             float turn=m==M.Turn?Ease(t,.05f,1.3f):0;
             float rise=m<M.Offer?0:m==M.Offer?Ease(t,0,.97f):1;
             var ren=Actor(3,-.52f-turn*2.61f,7.37f+turn*2.41f,Mathf.Lerp(156,334,turn),1-rise,0,0,m>=M.Yes?25*(1-turn):-1);
-            if(m==M.Refuse || m==M.Promise)chi.Reach(ren.upper.position,m==M.Refuse?Ease(t,0,.41f):1-Ease(t,.12f,1));
+            if(m==M.Refuse || m==M.Promise)chi.Reach(ren.elbow.position,m==M.Refuse?Ease(t,0,.41f):1-Ease(t,.12f,1));
             if(m==M.Call || m==M.Answer)li.Reach(li.head.position+li.root.right*.1f,1);
             if(m==M.Offer)
             {
@@ -174,7 +174,9 @@ namespace Northline
             }
             var target=m==M.Refuse?chi:m<=M.Short || m==M.Yes?li:ren;
             var p=EyePoint(target)-Pos(0,m==M.Turn?.54f:.22f,0);
-            Point(cam,Pos(-.14f,1.04f,4.87f),p,m==M.Turn?54:m==M.Four?64:42,1);
+            if(m==M.Refuse)p=Vector3.Lerp(EyePoint(chi),EyePoint(ren),.44f);
+            if(m==M.Yes)li.head.rotation=Quaternion.AngleAxis(12*Mathf.Sin(Mathf.PI*Ease(t,.37f,.89f)),li.root.right)*li.head.rotation;
+            Point(cam,Pos(-.14f,1.04f,4.87f),p,m==M.Turn || m==M.Refuse?54:m==M.Four?64:42,1);
         }
         void Passage(Camera cam,StoryRun r,float yaw,float pitch,float gait)
         {
@@ -214,7 +216,7 @@ namespace Northline
                 for(int k=-1;k<=1;k+=2)
                 {
                     float side=Mathf.Lerp(1.23f,.62f,back);
-                    float runZ=Mathf.Lerp(z+9,z+1.17f-.62f*lift,back);
+                    float runZ=Mathf.Lerp(z+9,z+1.17f-.57f*lift,back);
                     var a=Actor(k<0?1:2,x+k*side,runZ,k*(169+18*back-182*lift),back*(1-lift));
                     var point=root.transform.TransformPoint(eye+Pos(.13f*k,-.155f,.123f));
                     if(m==M.Back || m==M.Lift)a.head.rotation=Quaternion.AngleAxis(24*(1-lift)*back,a.root.right)*a.head.rotation;
@@ -233,8 +235,8 @@ namespace Northline
             }
             if(m==M.Welcome)
             {
-                Actor(4,0,43.56f-opening*2.06f,175,0,0,0,37);
-                for(int k=-1;k<=1;k+=2)Actor(k==1?5:6,k*opening*1.43f,44-opening*2.5f,180+21*k,0,0,5);
+                Actor(4,0,43.12f-opening*1.62f,175,aim:37);
+                for(int k=-1;k<=1;k+=2)Actor(k==1?5:6,k*(.72f+opening*.71f),43.14f-opening*1.64f,180+21*k,aim:5);
             }
             float look=m==M.Back?-1:m==M.Lift?1:m==M.Warm?-1:m==M.Pace?.41f:0;
             var aim=Pos(x+look*.66f,m==M.Welcome?1.65f:m==M.Warm?1.33f:m<=M.Lift?.83f+lift*.51f:1.17f,
@@ -326,6 +328,7 @@ namespace Northline
                 if(ruins)Burn(-2.76f,.54f,7.98f,.61f,m==M.White && cut);
                 if(m>=M.Barrage && m<=M.Turn)Burn(3.45f,.12f,11,1.2f,cut && m==M.Barrage);
                 if(m==M.Turn)Burn(-3,.1f,10.26f,1.23f,cut);
+                if(m==M.Slab || m==M.Hand)Burn(-3.09f,.14f,8.14f,.58f,false);
                 if(outside && !r.Memory)
                 {
                     Burn(-7,.2f,33,2.86f,cut);Burn(7.64f,.18f,20.19f,2.24f,cut);
