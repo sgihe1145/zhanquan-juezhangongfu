@@ -242,7 +242,7 @@ namespace Northline
 #if ENABLE_INPUT_SYSTEM
             var k=Keyboard.current;
             bool low=MobilePad.Active?MobilePad.Down(MobilePad.Key.Crouch):k!=null && (k.cKey.wasPressedThisFrame||k.leftCtrlKey.wasPressedThisFrame);
-            bool use=MobilePad.Active?MobilePad.Held(MobilePad.Key.Aid):k!=null && k.eKey.isPressed;
+            bool use=MobilePad.Active?MobilePad.Held(MobilePad.Key.Aid)||MobilePad.Down(MobilePad.Key.Aid):k!=null && k.eKey.isPressed;
             bool fire=MobilePad.Active?MobilePad.Held(MobilePad.Key.Fire)||s.gallery!=null:Mouse.current!=null && Mouse.current.leftButton.isPressed;
             bool click=!MobilePad.Active && Mouse.current!=null && Mouse.current.leftButton.wasPressedThisFrame;
             bool roster=k!=null && k.tabKey.wasPressedThisFrame, motion=k!=null && k.rKey.wasPressedThisFrame;

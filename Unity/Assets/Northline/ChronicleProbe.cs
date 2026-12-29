@@ -13,6 +13,7 @@ namespace Northline
             {
                 case K.Listen:
                 case K.Manifest:
+                    if(r.Time<.12f)break; // release the previous interaction before a fresh tap
                     if(r.Found==7 && r.Channel==1)use=((int)(r.Time*5)%2)==0;
                     else if(r.Found==7 || (r.Found&(1<<r.Channel))!=0)
                         x=((int)(r.Time*5)%2)==0?0:reverse?-1:1;
@@ -31,8 +32,45 @@ namespace Northline
                 case K.Steer:x=r.Aligned?0:Math.Sign(r.Signal-r.Dial);use=r.Aligned;break;
             }
         }
+        // Continuous runs catch carry-over between two actions (e.g. Search
+        // followed by Listen) that a test with an intervening retry cannot.
+        static void ResumeEverySection()
+        {
+            int walks=0;
+            var seed=new Random(55);
+            foreach(int id in StoryRun.Order)
+            {
+                if(id<=3)continue;
+                for(int part=0;part<StoryRun.Chapters(id).Length;part++)
+                for(int trial=0;trial<6;trial++)
+                {
+                    var r=new StoryRun(part,episode:id){Assist=(trial%3==2)};
+                    int entry=r.Index;
+                    while(r.Kind!=K.Finish)
+                    {
+                        int n=r.Index; K kind=r.Kind;
+                        while(r.Index==n)
+                        {
+                            var dt=.011f+(float)seed.NextDouble()*.071f;
+                            ChronicleProbe.Input(r,(trial&1)!=0,out var x,out var y,out var use);
+                            if(r.Kind==K.Tow && r.Load>.69f)use=false;
+                            r.Step(dt,x,y,false,false,use,false,trial<3 && r.Time>.63f,trial>=3);
+                            if(r.Time>=40)throw new Exception("Stuck "+id+"/"+part+"/"+n+" trial "+trial+" dial "+r.Channel+" found "+r.Found+" "+r.Kind);
+                        }
+                        if(r.Index!=n+1)throw new Exception("skipped");
+                        if(kind==K.Reply){
+                           if(string.IsNullOrEmpty(r.Echo) || r.EchoTime<=0)throw new Exception("missing reply");
+                        }
+                    }
+                    if(entry==r.Index)throw new Exception("empty");
+                    walks++;
+                }
+            }
+            if(walks!=234)throw new Exception("Recount extended checkpoints");
+        }
         public static void Verify()
         {
+            ResumeEverySection();
             foreach(int id in StoryRun.Order)
             {
                 if(id<=3)continue;
