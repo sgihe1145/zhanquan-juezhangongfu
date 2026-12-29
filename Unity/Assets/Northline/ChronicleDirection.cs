@@ -11,7 +11,7 @@ namespace Northline
         {
             if(wing)
             {
-                bool active=r.Now.part<4 || r.Now.part==4 && r.Index<r.Script.Length-10;
+                bool active=r.Now.part<4 || r.Now.part==4 && r.Index<=System.Array.FindIndex(r.Script,b=>b.part==4)+1;
                 Show(wing,active);Show(beacon,active);
                 var p=Pos(6*r.Signal,23+Mathf.Cos(t*.82f),21+3*Mathf.Sin(t*.4f));
                 wing.localPosition=p;wing.localRotation=Quaternion.Euler(1,4,-14*r.Signal);
@@ -47,6 +47,39 @@ namespace Northline
         {
             if(a!=null && a!=lead && a.model.activeSelf)a.model.SetActive(false);
         }
+        void Resting(Performer a,float x,float y,float z,float yaw,float time,float dt)
+        {
+            Perform(a,Pos(x,y,z),yaw,0,time,dt);
+            a.body.localRotation=Quaternion.Euler(-90,yaw,0);
+            a.chest.Rotate(7+Mathf.Sin(time*2.9f),0,0);
+            a.head.Rotate(10,16,0);
+        }
+        void RestWard(StoryRun r,float t,float dt)
+        {
+            Resting(fan,-1.97f,.834f,4.56f,90,t,dt);
+            Resting(li,1.97f,.834f,7.26f,-90,t,dt);
+            Resting(qu,-1.97f,.834f,7.26f,90,t,dt);
+            Perform(cai,Pos(.66f,0,9.43f),199,0,t,dt);
+            li.chest.Rotate(15,0,0);
+            li.ReachLeft(World(2.84f,1.34f,7.38f),.91f);
+            if(r.Now.speaker=="曲以达")qu.head.Rotate(23,7,0);
+        }
+        void Rescue(StoryRun r,float t,float dt)
+        {
+            float z=r.Z,sway=Mathf.Sin(z*3.53f)*.06f;
+            var carrier=Actor(1,0,z,0,0,0,13+r.Load*12);
+            Perform(qu,Pos(-.16f,.59f+sway,z-1.16f),0,0,t,dt);
+            qu.body.localRotation=Quaternion.Euler(52,-16,5);
+            qu.chest.Rotate(29,0,0);
+            qu.Reach(World(.27f,.98f,z+.21f),1);
+            qu.ReachLeft(World(-.41f,.96f,z+.16f),1);
+            Resting(fan,.17f,.28f,z-1.9f,0,t,dt);
+            carrier.Reach(World(.34f,.81f,z-.37f),1);
+            sled.localPosition=Pos(.16f,.092f,z-2.66f);
+            sled.localRotation=Quaternion.Euler(0,3*Mathf.Sin(z*1.76f),1.2f);
+            strap.localPosition=Pos(.339f,.546f,z-.918f);
+            strap.localRotation=Quaternion.Euler(55,0,0);
+        }
         void CastFrame(StoryRun r,float t,float dt,float walkZ)
         {
             ensembleTime=t;ensembleDt=dt;castMask=0;
@@ -60,6 +93,19 @@ namespace Northline
             float z=searching?9.65f:moving?walkZ+1.85f:5.7f;
             float yaw=moving?0:154+9*talk;
             float low=r.Kind==K.Tow?.18f+r.Load*.28f:r.Low?.81f:r.Now.sound==StoryRun.Sound.Blast?.83f*Ease(r.Time,0,.4f):0;
+            if(sled){Show(sled,DoubleCarry(r));Show(strap,DoubleCarry(r));}
+            if(DoubleCarry(r))Rescue(r,t,dt);
+            else if(room==Set.Clinic)RestWard(r,t,dt);
+            else if(r.Episode==6 && r.Now.part==7)
+            {
+                Perform(cai,Pos(.29f,0,5.9f),84,1,t,dt);
+                Perform(li,Pos(-.28f,0,5.9f),-85,1,t+.2f,dt);
+                li.head.Rotate(19,0,0);
+                li.ReachLeft(World(-.62f,.82f,5.74f),.9f);
+                cai.head.Rotate(0,32*talk,0);
+            }
+            else
+            {
             bool empty=r.Episode==8 && r.Now.part==5 || r.Episode==5 && r.Now.part==7 && r.Kind!=K.Pulse;
             if(lead!=null)
             {
@@ -97,6 +143,7 @@ namespace Northline
                 int id=r.Episode==5 && r.Now.part==0?0:1;
                 if((castMask&(1<<id))==0)Actor(id,.92f,6.4f,235,r.Now.sound==StoryRun.Sound.Blast?.88f:0);
             }
+            }
             for(int j=0;j<background.Length;j++)
                 if((castMask&(1<<j))==0){Show(background[j].root,false);Show(shade[j],false);}
         }
@@ -119,6 +166,13 @@ namespace Northline
                 {
                     var eye=Pos(r.X*.68f,3.05f,r.Z-1.82f);
                     Point(cam,eye,Pos(r.X*.65f,0,r.Z+2.37f),68);
+                }
+                else if(DoubleCarry(r))
+                    Point(cam,Pos(2.35f,2.22f,r.Z-5.18f),Pos(.04f,.66f,r.Z-1.4f),55,tilt+1.9f*r.Load);
+                else if(room==Set.Clinic)
+                {
+                    int bed=r.Now.speaker=="曲以达"?-1:1;
+                    Point(cam,Pos(-.43f*bed,1.69f,6.64f),Pos(2.89f*bed,.93f,7.26f),35);
                 }
                 else if(move)
                 {
@@ -151,6 +205,7 @@ namespace Northline
                     smoke.Update(dt);
                 }
             }
+            if(finish)finish.SetVector("_Atmosphere",new Vector4(t,room==Set.Field?1:0,room==Set.Spire?.14f:.7f,shock));
             lastLine=r.Index;
             foreach(var pair in palette)
                 pair.Value.SetVector("_Mist",new Vector4(-8,.05f+.35f*shock,openAir?.64f:0,t));

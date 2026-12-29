@@ -11,7 +11,7 @@ namespace Northline
     // All geometry is in the same 1280 x 720 reference space as the existing HUD.
     internal static partial class MobilePad
     {
-        internal enum Page { Menu, Tour, Album, Reading, Story, Match, Sport, Down }
+        internal enum Page { Menu, Tour, Album, Reading, Story, Match, Sport, Down, Narrative }
         internal enum Key { None, Move, Look, Menu, Continue, Pause, Next, Jump, Crouch, Fire, Aim, Reload, Swap, Grenade, Aid, Kit, Mark, Request, Inspect, Role, More, Table, Knife, Drop }
         const int N=12;
         static readonly Key[] owners=new Key[N];
@@ -91,6 +91,7 @@ namespace Northline
                 Add(Key.Jump,"跳跃",w-104,h-161,94);
                 return;
             }
+            if(mode==Page.Narrative){Add(Key.Aid,"互动",w-151,h-143,118);return;}
             if(mode==Page.Story)
             {
                 Add(Key.Crouch,"蹲起",w-285,h-140,88);

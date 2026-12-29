@@ -11,6 +11,14 @@ namespace Northline
             x=0;z=0;use=false;
             switch(r.Kind)
             {
+                case K.Listen:
+                case K.Manifest:
+                    if(r.Found==7 && r.Channel==1)use=((int)(r.Time*5)%2)==0;
+                    else if(r.Found==7 || (r.Found&(1<<r.Channel))!=0)
+                        x=((int)(r.Time*5)%2)==0?0:reverse?-1:1;
+                    else use=true;
+                    break;
+                case K.Bell:use=r.Progress<2.4f;break;
                 case K.Search:
                     int i=r.Found==0?(reverse?1:0):r.Found==1?1:0;
                     x=Math.Sign(StoryRun.ClueX(i)-r.X);z=Math.Sign(StoryRun.ClueZ(i)-r.Z);

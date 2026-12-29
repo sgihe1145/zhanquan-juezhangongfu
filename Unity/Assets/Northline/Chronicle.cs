@@ -21,10 +21,11 @@ namespace Northline
             "时间倒回十一分钟。飞机还在云上，西郊的人抬起了头。"};
         public static readonly string[] Viewpoints={"","普通学生   /   和刘浩翔离开教室","2307 队员   /   和曲以达、才盛杰返回驻地","贴身警卫   /   护送迟洪渤进入安全屋","林立与 2307   /   寻找迟主席的下落","迟主席与第一章的学生   /   追上西去的车队","霍然与 2307   /   把同伴带回来","林立与 230732   /   找回领机的声音","99-07 炮手   /   和车长、驾驶员一起等回音"};
         public static string Label(int n)=>n==7?"前传 2.5":n==8?"前传 2.75":"第 "+n+" 章";
+        public static readonly string[] Motifs={"","半块橡皮    ·    一副眼镜","一张平板    ·    八块手表","两百米    ·    一卷绷带","信标    ·    锁住的门","防雨布    ·    一道白线","格尺    ·    一张纸条","拉链    ·    一盏航灯","红薯    ·    一部旧手机"};
         public static int Following(int n)=>Order[(Array.IndexOf(Order,n)+1)%Order.Length];
         public readonly int Episode;
         public bool Extended=>Episode>3;
-        public enum PlayKind { Read, Tune, Steer, Search, Passage, Tow, Reply, Pulse, Finish }
+        public enum PlayKind { Read, Tune, Steer, Search, Passage, Tow, Reply, Pulse, Listen, Manifest, Bell, Finish }
         public sealed class Direction
         {
             public string location,role;
@@ -54,7 +55,11 @@ namespace Northline
                     var kind=task?(PlayKind)Enum.Parse(typeof(PlayKind),p[0].Substring(1)):PlayKind.Read;
                     var tags=task && p.Length>2?p[2].Split('·'):Array.Empty<string>();
                     Sound cue=(!task && p.Length>2)?(Sound)Enum.Parse(typeof(Sound),p[2]):Sound.None;
-                    float length=task?kind==PlayKind.Reply?.46f:kind==PlayKind.Search?2:kind==PlayKind.Pulse?4:kind==PlayKind.Tune?1.35f:kind==PlayKind.Steer?5:9:Math.Max(3,1.7f+.202f*p[1].Length);
+                    if((kind==PlayKind.Search || kind==PlayKind.Reply) && tags.Length!=4)
+                        throw new FormatException("Missing character reaction at "+location+" "+p[1]);
+                    if((kind==PlayKind.Listen || kind==PlayKind.Manifest) && tags.Length!=6)
+                        throw new FormatException("Missing channel at "+location);
+                    float length=kind==PlayKind.Listen?3:kind==PlayKind.Manifest?4:kind==PlayKind.Bell?2.5f:task?kind==PlayKind.Reply?.46f:kind==PlayKind.Search?2:kind==PlayKind.Pulse?4:kind==PlayKind.Tune?1.35f:kind==PlayKind.Steer?5:9:Math.Max(3,1.7f+.202f*p[1].Length);
                     d.Add(new Direction{kind=kind,tags=tags,role=role,location=location,first=first});first=false;
                     b.Add(new Beat(t.Count-1,room,task?Action.Interact:Action.Hear,task?"":p[0],task?"":p[1],task?p[1]:"",0,0,length,-1,cue));
                 }
@@ -80,6 +85,7 @@ namespace Northline
         public float Wave=>.5f+.5f*(float)Math.Cos(Time*3.6);
         public float Signal=>Kind==PlayKind.Tune?(Index%2==0?.54f:-.54f):.64f*(float)Math.Sin(Time*1.18+Index);
         public float Tolerance=>Assist?.47f:Kind==PlayKind.Tune?.17f:.3f;
+        public float Strain=>Kind==PlayKind.Tow && Episode==6 && Now.part==6?.43f:.34f;
         public bool Aligned=>Math.Abs(Dial-Signal)<Tolerance;
         public bool Gust=>Time%4.8f>3.43f;
         public bool Warn=>Time%4.8f>2.64f;
@@ -89,11 +95,12 @@ namespace Northline
             Math.Abs(X-ClueX(1))<1.12 && Math.Abs(Z-ClueZ(1))<1.15?1:-1;
         public string Echo {get;private set;}
         public float EchoTime {get;private set;}
-        bool held;
+        bool held,centred;
+        public int Channel {get;private set;}
         float press,tracking;
         void ResetShot(bool reset)
         {
-            Brief=false;X=0;Z=1;Low=false;Load=Dial=press=tracking=0;Found=0;Answer=-1;
+            Brief=false;Channel=0;centred=true;X=0;Z=1;Low=false;Load=Dial=press=tracking=0;Found=0;Answer=-1;
             if(reset){EchoTime=0;held=false;}
         }
         void Respond(string text){Echo=text;EchoTime=3.6f;}
@@ -110,6 +117,29 @@ namespace Northline
             var tags=ShotPlan.tags;
             switch(Kind)
             {
+                case PlayKind.Listen:
+                case PlayKind.Manifest:
+                    if(Math.Abs(right)<.24f)centred=true;
+                    if(Math.Abs(right)>.45f && centred)
+                    {
+                        Channel=(Channel+3+Math.Sign(right))%3;
+                        centred=false;
+                    }
+                    if(down && (Found&(1<<Channel))==0)
+                    {
+                        Found|=1<<Channel;
+                        Progress++;Respond(tags[Channel+3]);
+                    }
+                    else if(down && Found==7 && Kind==PlayKind.Manifest)
+                    {
+                        if(Channel==1){Progress++;Respond("二号。我就在这架飞机上。");}
+                        else Respond("我没跟迟老师上同一架。再听一遍点名。");
+                    }
+                    break;
+                case PlayKind.Bell:
+                    if(use)Progress=Math.Min(2.46f,Progress+dt);
+                    else if(Progress>=2.4f){Progress=2.5f;}
+                    break;
                 case PlayKind.Reply:
                     if(Math.Abs(right)>.3f && !use)Answer=right>0?1:0;
                     Progress=use && Answer>=0?Progress+dt:0;
@@ -149,9 +179,14 @@ namespace Northline
                     Z=1+Progress;
                     break;
                 case PlayKind.Tow:
-                    Load=Clamp(Load+dt*(use?.34f:-.67f),0,1);
+                    Load=Clamp(Load+dt*(use?Strain:-.67f),0,1);
                     if(Load>=1)press=1.1f;
-                    if(use && press<=0)Progress+=dt*Clamp(forward,0,1)*1.85f;
+                    if(use && press<=0)
+                    {
+                        Progress+=dt*Clamp(forward,0,1)*(Episode==6 && Now.part==6?1.11f:1.85f);
+                        if(Episode==6 && Now.part==6 && Progress>3 && Progress<6 && Found==0)
+                        {Respond("绳子勒得发疼。曲以达的手从我肩头滑了下来。");Found=1;}
+                    }
                     Z=1+Progress;Low=use;
                     break;
             }

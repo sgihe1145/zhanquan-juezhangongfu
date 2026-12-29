@@ -50,7 +50,7 @@ namespace Northline
             RectAt(x+301,y+290,8,8,MatchView.Team(side));
             if(MenuAction(x,y+331,396,65,"开始对战","B",true)){StartMatch(chosen,false,20,false,side);return;}
             for(int j=0;j<3;j++) Chevron(x+275+j*12,y+364,7,new Color(.06f,.1f,.14f,.25f+j*.29f));
-            if(MenuAction(x,y+406,396,50,"剧情模式   /   三章故事","C")){OpenStory();return;}
+            if(MenuAction(x,y+406,396,50,"剧情模式   /   八篇故事","C")){OpenStory();return;}
             if(MenuAction(x,y+466,188,50,"联机大厅","L")){screen=1;status="";return;}
             if(MenuAction(x+198,y+466,198,50,"自由漫游","Enter")){SelectView(0);return;}
             TextAt(x,y+537,13,Pale,MobilePad.Active?"左侧移动    /    右侧转向    /    推满摇杆疾跑":"1 – 7   切换机位       0   步行       F11   全屏");

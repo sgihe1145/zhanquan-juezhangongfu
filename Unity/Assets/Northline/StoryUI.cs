@@ -63,11 +63,12 @@ namespace Northline
             var s=story;
             if(s.third)ShieldPoster(w,h);
             else if(s.second && s.defenceArt)GUI.DrawTexture(new Rect(0,0,w,h),s.defenceArt,ScaleMode.ScaleAndCrop);
-            else StoryStill(s.selected<1?0:s.selected<5?1:s.selected==5?2:3,w,h);
+            else StoryStill(s.episode==5?3:s.episode==6?2:s.episode==4?1:s.episode>6?0:s.selected<1?0:s.selected<5?1:s.selected==5?2:3,w,h);
             Gradient(new Rect(0,0,w*.92f,h),Night);
             Gradient(new Rect(0,0,790,h),new Color(.01f,.022f,.04f,.96f));
             float x=Mathf.Max(56,w*.055f),y=h*.5f-314;
             RectAt(x,y,53,4,Amber);
+            TextAt(x+282,y+11,15,Pale,StoryRun.Motifs[s.episode]);
             TextAt(x,y+11,15,Amber,"战 犬     /     单 人 剧 情");
             float col=w-486;
             RectAt(col-16,y+24,444,571,new Color(.018f,.031f,.043f,.9f));
@@ -90,7 +91,7 @@ namespace Northline
             TextAt(x,y+217,16,Pale,StoryRun.Context[s.episode],700);
             TextAt(x,y+266,16,Ice,"第 "+(s.selected+1)+" 节    /    "+s.Sections[s.selected]);
             TextAt(x+280,y+266,14,s.finished?Amber:Pale,s.finished?"本章已完成":"<   选节   >",148,TextAnchor.MiddleRight);
-            float cell=(428+6f)/s.Sections.Length;
+            float cell=(466+6f)/s.Sections.Length;
             for(int i=0;i<s.Sections.Length;i++)
             {
                 float a=x+i*cell;
@@ -237,6 +238,7 @@ namespace Northline
                 return;
             }
             if(s.paused){PausedStory(w,h);return;}
+            if(s.memory!=null){RecollectionHud(w,h);return;}
             if(r.Extended){ChronicleHud(w,h);return;}
             if(r.Third){ShieldHud(w,h);return;}
             if(r.Second)DefenceOverlay(r,w,h);
@@ -256,7 +258,10 @@ namespace Northline
                 return;
             }
             bool reading=r.Brief||b.Scene;
-            if(reading){RectAt(0,0,w,50,Night);RectAt(0,h-52,w,52,Night);}
+            if(reading){
+                RectAt(0,0,w,50,Night);RectAt(0,h-52,w,52,Night);
+                TextAt(54,8,16,Pale,StoryRun.Dates[s.episode]+"    /    "+StoryRun.Viewpoints[s.episode],w-180);
+            }
             float y=reading?69:34;
             Gradient(new Rect(0,y-12,625,reading?57:100),Navy);
             RectAt(37,y,3,reading?29:65,Amber);

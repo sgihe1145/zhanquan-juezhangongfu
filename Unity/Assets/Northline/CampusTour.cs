@@ -325,9 +325,9 @@ namespace Northline
             if(MobilePad.Active)
             {
                 if(!home && !paused || story!=null && story.Locked)NorthlineQuality.Budget();
-                bool reading=story?.run!=null && (story.run.Brief||story.run.Now.Scene);
+                bool reading=story?.run!=null && story.memory==null && (story.run.Brief||story.run.Now.Scene);
                 var page=story!=null?(story.gallery!=null?MobilePad.Page.Album:
-                    !story.Locked?MobilePad.Page.Menu:reading?MobilePad.Page.Reading:MobilePad.Page.Story):
+                    !story.Locked?MobilePad.Page.Menu:reading?MobilePad.Page.Reading:story.run.Extended || story.memory!=null?MobilePad.Page.Narrative:MobilePad.Page.Story):
                     home || paused || screen==1?MobilePad.Page.Menu:MobilePad.Page.Tour;
                 MobilePad.Sample(page);
                 bool back=MobilePad.Down(MobilePad.Key.Pause);

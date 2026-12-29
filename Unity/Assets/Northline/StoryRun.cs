@@ -41,7 +41,7 @@ namespace Northline
             Scene(1,Set.Classroom,"我","窗外一片白。气浪把我掀到了教室后面。现在，我只能听见自己的心跳。",5.6f,-1,Sound.Blast),
             Scene(1,Set.Classroom,"我","一只手伸向我，随即一声闷响。那个男生倒了下来。烟里走进一队士兵。",5.8f,-1,Sound.Shots),
             Scene(1,Set.Classroom,"王越    /    特遣队首领","Oh, what a mess… 真是可惜了，多好的教学环境啊。",5,-1,Sound.Boots),
-            Scene(1,Set.Classroom,"王越","分头搜，不留活口。Clear the building，动作漂亮点。",4.8f,-1,Sound.Radio),
+            Scene(1,Set.Classroom,"王越","别留下目击者。做这行，最要紧的就是 professionalism，专业精神。",4.8f,-1,Sound.Radio),
             Scene(1,Set.Classroom,"我","有人捂住了我的嘴。白头发，眼镜歪了一边。是刘浩翔。",5.4f,1),
             Scene(1,Set.Classroom,"刘浩翔","嘘……别出声。",3,1),
             Scene(1,Set.Classroom,"刘浩翔","想活命就跟我走。去二号院，那边有撤离点。",4.8f,1),
@@ -126,7 +126,7 @@ namespace Northline
         public static int StartOf(int part) => Array.FindIndex(Book,b=>b.part==part);
         public StoryRun(int part=0,bool second=false,bool third=false,int episode=0)
         {
-            Episode=episode>3?episode:third?3:second?2:1;Third=Episode==3;Second=Episode==2;
+            Episode=episode>=1 && episode<=8?episode:third?3:second?2:1;Third=Episode==3;Second=Episode==2;
             int n=Math.Max(0,Math.Min(part,Sections.Length-1));
             Enter(Array.FindIndex(Script,b=>b.part==n),true);
         }
@@ -187,6 +187,7 @@ namespace Northline
         }
         public void Step(float dt,float right,float forward,bool sprint,bool toggleLow,bool interact,bool fire,bool advance,bool auto)
         {
+            if(Extended){AdvanceFrame(dt,right,forward,interact,advance,auto);return;}
             if(Third){ShieldTick(dt,right,forward,0,0,sprint,toggleLow,interact,fire,advance,auto,false);return;}
             if(Failed || Now.action==Action.End) return;
             Time+=dt;

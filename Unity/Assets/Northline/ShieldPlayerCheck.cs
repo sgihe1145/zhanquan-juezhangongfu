@@ -23,6 +23,7 @@ namespace Northline
             bool captured=false;
             for(int tick=0;tick<5200 && r.M!=M.End;tick++)
             {
+                if(story.memory!=null)yield return VerifyMemory(prefix);
                 if(r.Failed || !r.Third || story.stage==null || story.clips.ContainsValue(null))
                     throw new System.InvalidOperationException("Missing assets or failed at "+r.M);
                 if(previous!=r.Index)

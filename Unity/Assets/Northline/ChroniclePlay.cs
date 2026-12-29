@@ -39,7 +39,7 @@ namespace Northline
             if(!s.silent && (s.score.clip!=s.clips[bed] || !s.score.isPlaying))
             {s.score.clip=s.clips[bed];s.score.Play();}
             s.motor.Stop();s.fx.Stop();
-            if(!s.silent && r.Kind==K.Tune){s.motor.clip=s.clips["Radio"];s.motor.volume=.17f;s.motor.Play();}
+            if(!s.silent && (r.Kind==K.Tune || r.Kind==K.Listen || r.Kind==K.Bell)){s.motor.clip=s.clips["Radio"];s.motor.volume=.17f;s.motor.Play();}
             Cue(b.sound,.57f);
             s.stage.DirectChronicle(view,r,s.clock,0,0);
         }
@@ -51,7 +51,7 @@ namespace Northline
             r.AdvanceFrame(dt,move.x,move.y,use,advance,s.Auto);
             if(r.Index!=index){BeginChronicle(false);return;}
             s.clock+=dt;s.fade=Mathf.Max(0,s.fade-dt);
-            s.horizontal=Mathf.Clamp(s.horizontal+look.x*.003f,-.57f,.57f);
+            s.horizontal=Mathf.Clamp(s.horizontal+look.x*.028f,-.57f,.57f);
             if(found!=r.Found || r.Kind==K.Pulse && progress<r.Progress)Cue(Sound.Knock,.28f);
             if((s.step+=Mathf.Abs(r.X-x)+Mathf.Abs(r.Z-z))>.76f)
             {
@@ -61,6 +61,8 @@ namespace Northline
                 r.Episode==5 && r.Now.line=="Copy." || r.Now.line=="替你什么？";
             s.score.volume=quiet?0:r.Kind==K.Tow?.19f:.11f;
             s.pulse.volume=quiet?0:r.Kind==K.Pulse?.31f:r.Kind==K.Passage && r.Warn?.29f:.0f;
+            if(r.Kind==K.Bell)s.motor.volume=.22f*(1-r.Crossing);
+            if(r.Kind==K.Listen)s.motor.volume=r.EchoTime>2.5f?.2f:.04f;
             if(r.Kind==K.Tune)s.motor.volume=r.Aligned?.046f:.2f;
             s.stage.DirectChronicle(view,r,s.clock,dt,s.horizontal);
         }
@@ -79,13 +81,20 @@ namespace Northline
             TextAt(c,20,20,Ice,d.role,c-117,TextAnchor.MiddleRight);
             if(b.Scene)
             {
-                if(r.ShotPlan.first && r.Time<2.8f)
+                if(r.Index==0 && r.Time<3.5f)
                 {
                     RectAt(0,72,w,44,glass);
                     TextAt(56,77,16,Pale,StoryRun.Context[s.episode],w-100);
                 }
                 if(r.Now.speaker=="一分钟后" || r.Now.speaker=="西郊")RectAt(0,72,w,h-72,new Color(.011f,.016f,.023f,.96f));
                 float y=h-154;
+                int id=StoryRoster.Speaker(b.speaker);
+                if(id>=0 && s.cast)
+                {
+                    RectAt(c-562,y-1,88,91,Night);
+                    GUI.DrawTextureWithTexCoords(new Rect(c-560,y,84,84),s.cast,StoryRoster.Portrait(id));
+                    RectAt(c-560,y+84,84,3,Amber);
+                }
                 RectAt(0,y,w,154,glass);
                 RectAt(c-470,y,70,3,Amber);
                 TextAt(c-470,y+12,18,Amber,b.speaker);
@@ -108,6 +117,34 @@ namespace Northline
                     RectAt(c+250*(r.Signal-r.Tolerance),y+56,500*r.Tolerance,20,new Color(.27f,.78f,.99f,.62f));
                     RectAt(c+250*r.Dial-3,y+49,6,34,r.Aligned?Color.white:Amber);
                 }
+                if(k==K.Listen || k==K.Manifest)
+                {
+                    bool seats=k==K.Manifest;
+                    hint=side+"  切换，点按 "+use+(r.Found==7?"  确认自己坐哪架":seats?"  听点名":"  呼叫");
+                    RectAt(c-295,134,590,200,glass);
+                    for(int j=0;j<3;j++)
+                    {
+                        bool active=j==r.Channel,seen=(r.Found&(1<<j))!=0;
+                        float a=151+j*59;
+                        if(active)RectAt(c-282,a,564,49,Navy);
+                        TextAt(c-268,a+8,18,active?Amber:Pale,d.tags[j],165);
+                        if(seats && seen)TextAt(c-129,a+9,16,Ice,d.tags[3+j],375);
+                        else for(int m=0;m<55;m++)
+                        {
+                            float amp=seen?1.5f:2+Mathf.Abs(Mathf.Sin(m*7.61f+j*2+r.Time*2.3f)*Mathf.Sin(m*1.77f+r.Time))*29;
+                            RectAt(c-120+m*6.6f,a+25-amp*.5f,3,amp,seen?Rule:active?Amber:Ice);
+                        }
+                        if(active)RectAt(c-284,a,3,49,Amber);
+                    }
+                    TextAt(c-286,y+49,17,Ice,r.Found==7?"刚才听见自己了吗？":d.tags[r.Channel],572,TextAnchor.MiddleCenter);
+                }
+                if(k==K.Bell)
+                {
+                    hint=r.Progress<2.4f?"按住 "+use+" ，直到人声消失":"松开 "+use+" 让格尺落下";
+                    float y0=y+48+r.Crossing*23;
+                    RectAt(c-218,y0,436,12,Pale);
+                    for(int j=0;j<100;j++)RectAt(c-215+j*4.3f,y0,1,j%5==0?7:3,Navy);
+                }
                 if(k==K.Reply)
                 {
                     hint=side+"  选一句，松开方向后按住 "+use;
@@ -120,6 +157,11 @@ namespace Northline
                 }
                 if(k==K.Search)
                 {
+                    // Position feedback remains visible when a target is behind the camera.
+                    var v=view.WorldToViewportPoint(s.stage.World(r.X,.1f,r.Z));
+                    float headY=Mathf.Clamp((1-v.y)*h,175,y-25);
+                    RectAt(v.x*w-9,headY-9,18,18,Ice);
+                    RectAt(v.x*w-5,headY-5,10,10,Night);
                     hint=(MobilePad.Active?"左摇杆":"WASD")+"  靠近，按 "+use+" 查看     "+(int)r.Progress+" / 2";
                     for(int j=0;j<2;j++)
                     {

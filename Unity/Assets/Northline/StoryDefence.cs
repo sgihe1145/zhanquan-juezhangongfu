@@ -105,7 +105,7 @@ namespace Northline
             Task(3,Shot.Entrance,Action.Escort,"扶着李佳铮，五个人一起进楼",1.48f,-11.8f,0),
             Cut(3,Shot.Hall,"四号楼    /    门内","我们跌进门里，摔在冰冷的水泥地上。刚一进来，迫击炮声就在身后响了。",5.1f,Sound.Door),
             Cut(3,Shot.Five,"我","曲以达，才盛杰，李佳铮，樊宗希。算上我，五个。我们靠着墙，谁也没说话。",7.3f),
-            Cut(3,Shot.Watch,"楼道里","嘀。嘀。嘀。李佳铮手腕上的几块表还在报心率过高。",7.2f),
+            Cut(3,Shot.Watch,"楼道里","嘀。嘀。嘀。李佳铮手腕上，八块表挨得紧紧的。心率警告还在响。",7.2f),
             Task(3,Shot.End,Action.End,"",0,0,0)
         };
 

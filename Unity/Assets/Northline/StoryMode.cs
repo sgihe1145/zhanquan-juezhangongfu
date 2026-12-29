@@ -18,6 +18,7 @@ namespace Northline
         sealed class Playback
         {
             public StoryRun run;
+            public Recollection memory;
             public StoryStage stage;
             public StoryGallery gallery;
             public bool cover=true, paused, automatic, accessible, silent, finished;
@@ -54,7 +55,7 @@ namespace Northline
             s.audio.transform.SetParent(view.transform,false);
             s.score=s.audio.AddComponent<AudioSource>();s.pulse=s.audio.AddComponent<AudioSource>();s.fx=s.audio.AddComponent<AudioSource>();
             s.motor=s.audio.AddComponent<AudioSource>();
-            s.theme=s.audio.AddComponent<AudioSource>();s.theme.clip=Resources.Load<AudioClip>("Whistle");s.theme.volume=.29f;
+            s.theme=s.audio.AddComponent<AudioSource>();s.theme.clip=Resources.Load<AudioClip>("Whistle");s.theme.volume=.45f;
             s.score.loop=s.pulse.loop=s.motor.loop=true;
             foreach(Sound cue in System.Enum.GetValues(typeof(Sound)))
                 if(cue!=Sound.None && cue<=Sound.Chime) s.clips[cue.ToString()]=Resources.Load<AudioClip>("Story"+cue);
@@ -120,7 +121,7 @@ namespace Northline
                     if(cue>Sound.Chime)s.clips[cue.ToString()]=Resources.Load<AudioClip>("Story"+cue);
             s.run=new StoryRun(part,s.second,s.third,s.episode){Assist=s.accessible};
             s.cover=s.paused=false;s.log=0;
-            s.theme.Stop();s.fx.Stop();s.motor.Stop();SetPausedAudio(false);Lock(true);
+            s.memory=null;s.theme.Stop();s.fx.Stop();s.motor.Stop();SetPausedAudio(false);Lock(true);
             if(!s.silent){if(!s.score.isPlaying)s.score.Play();if(!s.pulse.isPlaying)s.pulse.Play();}
             if(s.run.Extended)BeginChronicle(true);
             else if(s.third)BeginShield(true);
@@ -179,6 +180,7 @@ namespace Northline
             }
             if(s.hands)s.hands.SetActive(b.action==Act.Cover);
             if(b.action==Act.Cover)MountCarbine(s);
+            PrepareMemory();
             if(!r.Brief)Cue(b.sound);
             if(!s.silent && (b.action==Act.Farewell || b.shot==Shot.Quiet))s.theme.Play();
             if(b.action==Act.End)s.theme.Stop();
@@ -289,6 +291,11 @@ namespace Northline
                 return;
             }
             if(escape){PauseStory();return;}
+            if(s.memory!=null)
+            {
+                Attend(Mathf.Min(.083f,Time.unscaledDeltaTime),move.x,use||fire,enter||space||click||MobilePad.Down(MobilePad.Key.Aid));
+                return;
+            }
             if(s.run.Extended)
             {
                 TickChronicle(Mathf.Min(.083f,Time.unscaledDeltaTime),move,look,use||fire,enter||space||click);

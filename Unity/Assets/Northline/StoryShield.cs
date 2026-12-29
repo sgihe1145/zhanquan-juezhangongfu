@@ -28,7 +28,7 @@ namespace Northline
             }
             public Beat[] Script()
             {
-                Cue(Moment.Chalk,"迟洪渤","各位，看一眼黑板上的这个分子式。",4,Sound.Bell);
+                Cue(Moment.Chalk,"迟洪渤","各位，看一眼这个苯环。还记得我上课怎么画的吗？",4,Sound.Bell);
                 Cue(Moment.Balance,"迟洪渤","王帮想打破我们维持了十几年的化学平衡。可咱们守着这片圣土，讲究的是稳态。",7);
                 Cue(Moment.Blind,"李鹏宇","不对……外围高频雷达全盲了。电子压制！",3.3f,Sound.Radio);
                 Cue(Moment.Dive,"李鹏宇","防空警报没响！迟主席！趴下！！",2.1f,Sound.Rotor);

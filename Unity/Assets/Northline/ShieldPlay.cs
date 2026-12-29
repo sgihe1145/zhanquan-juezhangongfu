@@ -11,6 +11,8 @@ namespace Northline
         {
             var s=story;var r=s.run;var m=r.M;
             if(m==M.End){StartBeat(false);return;}
+            PrepareMemory();
+            if(m==M.Cold || m==M.Welcome)s.theme.Stop();
             if(reset)
             {
                 s.stage?.Dispose();

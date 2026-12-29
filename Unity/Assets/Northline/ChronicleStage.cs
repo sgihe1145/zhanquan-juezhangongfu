@@ -9,6 +9,24 @@ namespace Northline
         Transform wing,beacon,skyRotor,skyTail,skyBody,convoy;
         Transform[] flurry;
         bool openAir;
+        Transform sled,strap;
+        static bool DoubleCarry(StoryRun r)=>r.Episode==6 && r.Now.part==6 && r.Kind==K.Tow;
+        void Wrist(int count)
+        {
+            // Close to the wrist, one strap per watch. Do not infer the identity in the photo.
+            for(int i=0;i<count;i++)
+            {
+                var watch=Anchor("Band "+i);
+                int start=root.transform.childCount;
+                Part(0,0,0,.032f,.07f,.072f,i%2==0?Ink:Metal);
+                Part(0,.036f,0,.034f,.009f,.049f,Steel);
+                Part(0,.042f,0,.03f,.003f,.044f,i==1?Light:Ink);
+                Bundle(start,watch);
+                watch.position=Vector3.Lerp(li.palm.position,li.fore.position,(i+.65f)/8.5f);
+                watch.rotation=Quaternion.FromToRotation(Vector3.right,li.fore.position-li.palm.position);
+                watch.SetParent(li.fore,true);
+            }
+        }
 
         void Landscape(int episode)
         {
@@ -201,7 +219,16 @@ namespace Northline
                         if(clip.name=="Walk")walk=clip;
                     }
                     if(episode==5){ming=Cast(2);huang=Cast(1);}
-                    else {qu=Cast(7);cai=Cast(4);li=Cast(5);fan=Cast(6);}
+                    else
+                    {
+                        qu=Cast(7);cai=Cast(4);li=Cast(5);fan=Cast(6);
+                        Finish();Wrist(8);
+                        if(room==Set.Field && episode==6)
+                        {
+                            sled=Box(0,0,0,.84f,.051f,1.98f,Steel);
+                            strap=Box(0,0,0,.027f,1.35f,.027f,Paper);
+                        }
+                    }
                 }
                 BuildExtras(true);
                 for(int i=0;i<154;i++)

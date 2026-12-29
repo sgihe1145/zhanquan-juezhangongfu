@@ -32,6 +32,7 @@ namespace Northline
             bool duck=false;
             for(int i=0;i<14000 && r.Now.action!=Act.End;i++)
             {
+                if(story.memory!=null)yield return VerifyMemory(prefix);
                 var b=r.Now;
                 if(r.Failed)throw new InvalidOperationException("Defence failed at "+b.shot);
                 if(b.shot==Shot.Qu && r.Time==0)

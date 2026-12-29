@@ -95,6 +95,7 @@ namespace Northline
             var r=story.run;
             for(int i=0;i<8000 && r.Now.action!=Act.End;i++)
             {
+                if(story.memory!=null)yield return VerifyMemory(prefix);
                 var b=r.Now;
                 if(r.Failed)throw new System.InvalidOperationException("Story route failed at "+r.Index);
                 if(!r.Brief && r.Time>.65f && !Application.isBatchMode)
