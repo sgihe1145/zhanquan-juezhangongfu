@@ -11,7 +11,7 @@ namespace Northline
         {
             if(wing)
             {
-                bool active=r.Now.part<4 || r.Now.part==4 && r.Index<=System.Array.FindIndex(r.Script,b=>b.part==4)+1;
+                bool active=r.Now.part<4 || r.Now.part==4 && (r.ShotPlan.first || r.Now.speaker.StartsWith("任禹狗"));
                 Show(wing,active);Show(beacon,active);
                 var p=Pos(6*r.Signal,23+Mathf.Cos(t*.82f),21+3*Mathf.Sin(t*.4f));
                 wing.localPosition=p;wing.localRotation=Quaternion.Euler(1,4,-14*r.Signal);
@@ -89,7 +89,7 @@ namespace Northline
             var lead=Principal(r);
             HideOther(qu,lead);HideOther(cai,lead);HideOther(fan,lead);HideOther(li,lead);
             HideOther(ming,lead);HideOther(huang,lead);
-            float x=searching?1.54f:moving?-.42f:-.56f;
+            float x=searching?1.35f:moving?-.42f:-.56f;
             float z=searching?9.65f:moving?walkZ+1.85f:5.7f;
             float yaw=moving?0:154+9*talk;
             float low=r.Kind==K.Tow?.18f+r.Load*.28f:r.Low?.81f:r.Now.sound==StoryRun.Sound.Blast?.83f*Ease(r.Time,0,.4f):0;
@@ -106,43 +106,43 @@ namespace Northline
             }
             else
             {
-            bool empty=r.Episode==8 && r.Now.part==5 || r.Episode==5 && r.Now.part==7 && r.Kind!=K.Pulse;
-            if(lead!=null)
-            {
-                Perform(lead,Pos(x,0,z),yaw,low,t,dt);
-                if(r.Kind==K.Tow)
+                bool empty=r.Episode==8 && (r.Now.part==5 || r.Now.part==2) || r.Episode==7 && r.Now.speaker.StartsWith("高空") || r.Episode==5 && r.Now.part==7 && r.Kind!=K.Pulse;
+                if(lead!=null)
                 {
-                    lead.chest.Rotate(24,0,0);
-                    LinkArm(lead,World(.04f,1.29f-low,z-.42f));
+                    Perform(lead,Pos(x,0,z),yaw,low,t,dt);
+                    if(r.Kind==K.Tow)
+                    {
+                        lead.chest.Rotate(24,0,0);
+                        LinkArm(lead,World(.04f,1.29f-low,z-.42f));
+                    }
+                    else if(lead==li && r.Kind!=K.Passage)
+                    {
+                        lead.head.Rotate(17+talk*10,0,0);
+                        lead.ReachLeft(lead.body.TransformPoint(.06f,1.15f,.27f),.91f);
+                        lead.Reach(lead.body.TransformPoint(.02f,1.22f,.3f),.91f);
+                    }
+                    else if(!moving)LinkArm(lead,World(x+.26f,1.23f,z-.31f),talk);
                 }
-                else if(lead==li && r.Kind!=K.Passage)
+                else if(!empty)
                 {
-                    lead.head.Rotate(17+talk*10,0,0);
-                    lead.ReachLeft(lead.body.TransformPoint(.06f,1.15f,.27f),.91f);
-                    lead.Reach(lead.body.TransformPoint(.02f,1.22f,.3f),.91f);
+                    string who=r.Now.speaker;
+                    int id=who.StartsWith("迟洪渤") || r.Episode==5 && r.Kind==K.Tow?0:
+                        who.StartsWith("林立") || r.ShotPlan.role.StartsWith("林立")?8:
+                        who.StartsWith("霍然") || room==Set.Spire?2:who.StartsWith("任")?3:
+                        r.Episode==7 && room==Set.Deck?3:who.StartsWith("张")?4:5;
+                    var a=Actor(id,x,z,yaw,low);
+                    if(!moving)
+                    {
+                        a.head.Rotate(7*talk,9*Mathf.Sin(t*.84f),-4*talk);
+                        if(r.Kind==K.Tune || r.Now.sound==StoryRun.Sound.Radio)a.Reach(a.head.position+a.root.right*.13f,.94f);
+                        else a.Reach(a.root.TransformPoint(.11f,1.04f,.37f),talk);
+                    }
                 }
-                else if(!moving)LinkArm(lead,World(x+.26f,1.23f,z-.31f),talk);
-            }
-            else if(!empty)
-            {
-                string who=r.Now.speaker;
-                int id=who.StartsWith("迟洪渤") || r.Episode==5 && r.Kind==K.Tow?0:
-                    who.StartsWith("林立") || r.ShotPlan.role.StartsWith("林立")?8:
-                    who.StartsWith("霍然") || room==Set.Spire?2:who.StartsWith("任")?3:
-                    r.Episode==7 && room==Set.Deck?3:who.StartsWith("张")?4:5;
-                var a=Actor(id,x,z,yaw,low);
-                if(!moving)
+                if(!empty && !moving && !searching && room!=Set.Spire && room!=Set.Yellow && room!=Set.Bank)
                 {
-                    a.head.Rotate(7*talk,9*Mathf.Sin(t*.84f),-4*talk);
-                    if(r.Kind==K.Tune || r.Now.sound==StoryRun.Sound.Radio)a.Reach(a.head.position+a.root.right*.13f,.94f);
-                    else a.Reach(a.root.TransformPoint(.11f,1.04f,.37f),talk);
+                    int id=r.Episode==5 && r.Now.part==0?0:1;
+                    if((castMask&(1<<id))==0)Actor(id,.92f,6.4f,235,r.Now.sound==StoryRun.Sound.Blast?.88f:0);
                 }
-            }
-            if(!empty && !moving && !searching && room!=Set.Spire && room!=Set.Yellow && room!=Set.Bank)
-            {
-                int id=r.Episode==5 && r.Now.part==0?0:1;
-                if((castMask&(1<<id))==0)Actor(id,.92f,6.4f,235,r.Now.sound==StoryRun.Sound.Blast?.88f:0);
-            }
             }
             for(int j=0;j<background.Length;j++)
                 if((castMask&(1<<j))==0){Show(background[j].root,false);Show(shade[j],false);}
@@ -200,12 +200,24 @@ namespace Northline
                     bool init=smoke==null;
                     if(init)smoke=new ImpactCloud(root.transform,cam,1200);
                     if(lastLine!=r.Index && shock>0)smoke.Detonate(World(-2.7f,.4f,r.Z+6));
-                    if((smokeGap-=dt)<=0 && room!=Set.Spire)
-                    {Burn(-3,.31f,12,1.41f,init);Burn(4,.3f,18,1.59f,init);smokeGap=.21f;}
+                    if((smokeGap-=dt)<=0 && room!=Set.Spire && !(room==Set.Deck && r.Episode==7))
+                    {
+                        if(room==Set.Yellow)Burn(3.26f,.09f,9.3f,.55f,init);
+                        else
+                        {
+                            Burn(-8,.12f,19,.82f,init);
+                            if(room==Set.Field)Burn(11,.11f,17,1.29f,init);
+                        }
+                        smokeGap=.25f;
+                    }
                     smoke.Update(dt);
                 }
             }
-            if(finish)finish.SetVector("_Atmosphere",new Vector4(t,room==Set.Field?1:0,room==Set.Spire?.14f:.7f,shock));
+            if(finish)
+            {
+                finish.SetVector("_Atmosphere",new Vector4(t,room==Set.Field?.54f:0,room==Set.Spire?.14f:.45f,shock));
+                if(room==Set.Field)finish.SetVector("_Column",new Vector4(5,0,14,0));
+            }
             lastLine=r.Index;
             foreach(var pair in palette)
                 pair.Value.SetVector("_Mist",new Vector4(-8,.05f+.35f*shock,openAir?.64f:0,t));

@@ -23,6 +23,7 @@ namespace Northline
             {
                 s.stage?.Dispose();
                 s.stage=new StoryStage(b.room,r.Episode);
+                if(s.silent && !s.stage.SetsAttached())throw new System.Exception("Lost scenery "+b.room);
                 s.clock=s.step=0;s.fade=.48f;
                 view.farClipPlane=147;
                 StoryBackdrop(false);

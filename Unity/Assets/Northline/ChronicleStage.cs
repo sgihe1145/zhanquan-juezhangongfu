@@ -9,6 +9,16 @@ namespace Northline
         Transform wing,beacon,skyRotor,skyTail,skyBody,convoy;
         Transform[] flurry;
         bool openAir;
+        int fixedBatches;
+        internal bool SetsAttached()
+        {
+            if(room==Set.Cloud)return true;
+            if(fixedBatches<3)return false;
+            for(int j=0;j<fixedBatches;j++)
+                if(!root.transform.Find("Set dressing "+fixedBatchNames[j]))return false;
+            return true;
+        }
+        readonly System.Collections.Generic.List<string> fixedBatchNames=new System.Collections.Generic.List<string>();
         Transform sled,strap;
         static bool DoubleCarry(StoryRun r)=>r.Episode==6 && r.Now.part==6 && r.Kind==K.Tow;
         void Wrist(int count)
@@ -127,6 +137,34 @@ namespace Northline
                     Part(3.84f*j,1.42f,2+i*2.54f,.15f,3,2.51f,Metal);
             }
             if(room==Set.Gallery){Plant(-3,12,1);Cabinet(3.41f,10,1.76f);}
+            if(room==Set.Cabin || room==Set.RadioRoom)
+            {
+                for(int j=0;j<8;j++)
+                {
+                    float z=1+j*1.84f;
+                    Part(0,3.28f,z,8,.61f,.16f,Ink);
+                    Part(0,3.54f,z,8,.22f,1.83f,Metal);
+                    Part(0,.012f,z,8,.024f,1.81f,0x343a3c);
+                    if(j%2==0)Box(0,2.952f,z,1.26f,.034f,.15f,Light,true);
+                    for(int k=-1;k<=1;k+=2)
+                    {
+                        for(int q=0;q<5;q++)Pipe(Pos(k*(1.1f+q*.115f),3.06f,z-1),Pos(k*(1.1f+q*.115f),3.06f,z+1),.079f,q==1?0x8d4823:Steel);
+                        Part(.96f*k,.032f,z,.065f,.007f,1.76f,0xc69546);
+                    }
+                }
+                if(room==Set.RadioRoom)
+                    for(int i=0;i<3;i++)ConsoleBay((i-1)*1.68f,8.84f,true);
+            }
+            if(room==Set.Yellow)
+            {
+                for(int i=0;i<235;i++)
+                {
+                    int side=i%2==0?1:-1;
+                    Part(side*Random(1.47f,3.91f),Random(0,.47f),Random(2,15),Random(.2f,1.1f),
+                        Random(.1f,.56f),Random(.22f,.83f),i%3==0?0x9f6636:Wall,Random(-90,90),Random(-34,34));
+                }
+                for(int i=0;i<61;i++)Pipe(Pos(Random(-2.6f,2.6f),3.6f,Random(10.8f,14)),Pos(Random(-2.6f,2.6f),Random(1.6f,3.13f),12),.026f,Metal);
+            }
             if(room!=Set.Yellow && room!=Set.Clinic)
             {
                 ConsoleBay(-2.53f,4.52f,room==Set.RadioRoom);
@@ -192,6 +230,16 @@ namespace Northline
                 }
             }
             if(room==Set.Field)
+            {
+                for(int k=-1;k<=1;k+=2)
+                {
+                    for(int j=0;j<8;j++)
+                    {
+                        float z=1+j*1.8f;
+                        Part(k*3.34f,.54f,z,.17f,1.15f,1.73f,Wood,0,Random(-6,6));
+                        for(int a=0;a<4;a++)Part(k*3.22f,1.22f+a*.193f,z,.65f,.19f,1.55f,0x706248,Random(-12,12),Random(-6,6));
+                    }
+                }
                 for(int i=0;i<450;i++)
                 {
                     float x=Random(-11,11),z=Random(0,18);
@@ -200,17 +248,29 @@ namespace Northline
                         i%3==0?0x854437:i%3==1?Metal:0x666564,Random(-90,90),Random(-35,35));
                 }
         }
+        }
         void BuildChronicle(int episode)
         {
             openAir=room==Set.Cloud || room==Set.Field || room==Set.Spire || room==Set.Deck || room==Set.Bank;
             if(openAir)
             {
                 Landscape(episode);
+                if(room!=Set.Cloud)
+                {
+                    for(int i=0;i<94;i++)
+                        Part(Random(-9,9),.031f,Random(0,19),Random(.06f,.51f),.025f,Random(.04f,.18f),
+                            i%3==0?0x87523b:Metal,Random(-90,90));
+                }
                 if(room==Set.Cloud)AboveClouds(episode);else Outside();
             }
             else Interior();
             if(room!=Set.Cloud)
             {
+                // Bundle() drains all pending parts into a wearable's bone.
+                // Flush scenery before any wardrobe or hair assembly.
+                foreach(int color in pieces.Keys)fixedBatchNames.Add(color.ToString("x6"));
+                fixedBatches=fixedBatchNames.Count;
+                Finish();
                 if(episode==4 || episode==6 || episode==5)
                 {
                     foreach(var clip in Resources.LoadAll<AnimationClip>("StoryQu"))
@@ -222,7 +282,7 @@ namespace Northline
                     else
                     {
                         qu=Cast(7);cai=Cast(4);li=Cast(5);fan=Cast(6);
-                        Finish();Wrist(8);
+                        Wrist(8);
                         if(room==Set.Field && episode==6)
                         {
                             sled=Box(0,0,0,.84f,.051f,1.98f,Steel);
