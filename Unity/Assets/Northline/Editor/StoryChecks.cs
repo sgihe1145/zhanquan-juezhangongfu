@@ -93,6 +93,7 @@ namespace Northline.Import
 
         public static void Verify()
         {
+            ChronicleProbe.Verify();
             int count=0;
             for(int part=0;part<StoryRun.Titles.Length;part++)
             {

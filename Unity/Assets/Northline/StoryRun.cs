@@ -5,7 +5,7 @@ namespace Northline
     // A self-contained single player timeline. No network slots, scoring or match damage.
     public sealed partial class StoryRun
     {
-        public enum Set { Lesson, Classroom, Stairs, Bridge, Lab, Office, Yard, Van, Perimeter, Meeting, Lobby, Passage, Track, Vault }
+        public enum Set { Lesson, Classroom, Stairs, Bridge, Lab, Office, Yard, Van, Perimeter, Meeting, Lobby, Passage, Track, Vault, RadioRoom, Deck, Cloud, Cabin, Gallery, Yellow, Bank, Spire, Clinic, Field }
         public enum Action { Film, Hear, Walk, Interact, Hide, Cross, Struggle, Distract, Escape, Cover, Brace, Aid, Carry, Farewell, Defend, Free, Resist, Escort, End }
         public enum Sound { None, Bell, Blast, Boots, Radio, Glass, Knock, Clang, Shots, Crack, Door, Chime, Ring, Alarm, Rotor, Tracks, Fire, Wind, Rumble }
         public sealed class Beat
@@ -34,9 +34,9 @@ namespace Northline
 
         public static readonly Beat[] Book={
             Scene(0,Set.Lesson,"哈尔滨    /    秋末","讲台上，半截粉笔敲了敲黑板。二次函数还没讲完。",5,0,Sound.Bell),
-            Scene(0,Set.Lesson,"我","暖气片烘得人直犯困。窗外有人抢到了篮板，全场都在起哄。",5.4f,0),
-            Scene(0,Set.Lesson,"同桌","放学后，去校门口买烤冷面不？",4.5f,0),
-            Scene(0,Set.Lesson,"我","窗外响起一声尖啸。我还没来得及回答。",3.8f,0),
+            Scene(0,Set.Lesson,"我","我把题往错题本上抄。斜对面那个高个子，扔了半块橡皮过来。",5.4f,0),
+            Scene(0,Set.Lesson,"过道那头","下节体育课抢三号半场，别迟到。",4.5f,0),
+            Scene(0,Set.Lesson,"我","我刚想问他，放学去不去买烤冷面。窗外响起一声尖啸。",3.8f,0),
 
             Scene(1,Set.Classroom,"我","窗外一片白。气浪把我掀到了教室后面。现在，我只能听见自己的心跳。",5.6f,-1,Sound.Blast),
             Scene(1,Set.Classroom,"我","一只手伸向我，随即一声闷响。那个男生倒了下来。烟里走进一队士兵。",5.8f,-1,Sound.Shots),
@@ -124,9 +124,9 @@ namespace Northline
         public bool Near => Fixed || Distance<=(Second?(Now.action==Action.Aid || Now.action==Action.Interact?.99f:1.11f):(Now.room==Set.Stairs && Now.x>3 ? .46f : 1.55f));
         public float Scan => Now.z-6+5.3f*(float)Math.Sin(Time*1.33f);
         public static int StartOf(int part) => Array.FindIndex(Book,b=>b.part==part);
-        public StoryRun(int part=0,bool second=false,bool third=false)
+        public StoryRun(int part=0,bool second=false,bool third=false,int episode=0)
         {
-            Third=third;Second=second && !third;
+            Episode=episode>3?episode:third?3:second?2:1;Third=Episode==3;Second=Episode==2;
             int n=Math.Max(0,Math.Min(part,Sections.Length-1));
             Enter(Array.FindIndex(Script,b=>b.part==n),true);
         }
@@ -136,7 +136,7 @@ namespace Northline
             Index=index;
             Brief=!Now.Scene && Now.action!=Action.End && Now.action!=Action.Farewell && (!Second || Now.line.Length>0);
             Time=Progress=Alert=0;
-            if(Third)PlaceShield(reset);
+            if(Extended)ResetShot(reset);else if(Third)PlaceShield(reset);
             else if(Second)PlaceDefence();
             else if(transition){X=0;Z=1;Low=false;}
         }
@@ -144,7 +144,7 @@ namespace Northline
         {
             // Chapter two has a local retry before each timed action, including the
             // fixed-point struggle. Reconstruct the set at that shot without losing a section.
-            if(Third){Enter(M==Moment.Door?(int)Moment.Escape:Index,true);return;}
+            if(Extended){Enter(Index,true);return;}if(Third){Enter(M==Moment.Door?(int)Moment.Escape:Index,true);return;}
             var room=Now.room;
             Enter(Second?Index:Array.FindIndex(Book,b=>b.room==room),true);
         }
