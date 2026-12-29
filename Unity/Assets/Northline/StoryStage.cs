@@ -276,7 +276,7 @@ namespace Northline
             }
             wardrobe.Fit(companion);
         }
-        public StoryStage(Set s)
+        public StoryStage(Set s,int episode=0)
         {
             room=s;
             root=new GameObject("Story | "+s);
@@ -292,6 +292,7 @@ namespace Northline
             shader=Resources.Load<Shader>("StorySurface");
             root.transform.position=new Vector3(0,1200,0);
             drum=Shape(PrimitiveType.Cylinder);ball=Shape(PrimitiveType.Sphere);
+            if(s>=Set.RadioRoom){BuildChronicle(episode);return;}
             if(s>=Set.Meeting){BuildShield();return;}
             switch(s)
             {

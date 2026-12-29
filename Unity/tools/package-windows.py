@@ -7,13 +7,13 @@ commit=sys.argv[3]
 def gitblob(path):
  return subprocess.check_output(['git','show',commit+':'+path])
 notes='''战犬：决战工附
-三章剧情与跨端联机  |  Windows x64
+八篇剧情与跨端联机  |  Windows x64
 
 使用资源管理器的「全部解压缩」，再运行「战犬：决战工附.exe」。
 保留同目录的 Data 文件夹、UnityPlayer.dll 和其他配套文件。无需安装 Unity。
 
-在主菜单按 C 打开剧情，按 3 选择《折翼之盾》，按 Enter 开始。
-按 1 或 2 回到前两章。左右方向键可以选择已解锁的小节。
+在主菜单按 C 打开剧情，按 7 选择空战前传，按 Enter 开始。
+按 7、8、1 到 6 依次选择两篇前传与六章正文。左右方向键可以选择已解锁的小节。
 每章分别记录进度，进入新小节时自动存档。第二、三章限时动作失败会回到当前动作开头。
 
 操作
@@ -38,7 +38,8 @@ F3 切换画质。卡顿时可选流畅。
 https://github.com/sgihe1145/zhanquan-juezhangongfu
 '''.replace('\n','\r\n')
 if subprocess.run(['git','cat-file','-e',commit+':Unity/Assets/Northline/DefusalRound.cs'],stderr=subprocess.DEVNULL).returncode==0:
- guide="""3 对 3 爆破行动  |  Windows x64
+ guide="""八篇剧情与跨端联机  |  Windows x64
+3 对 3 爆破行动  |  Windows x64
 
 主菜单默认选中「爆破行动」。B 开始人机局，N 换队，M 切模式。L 联机，请让朋友使用同版 Windows 包。
 每人每回合一条命，第 7 局换边，先胜 7 局获胜，6 比 6 平局。
@@ -55,7 +56,7 @@ A 区在二号院露天操场，B 区在地下安全屋前厅，找雷达上标�
 按 J 丢下当前枪械。靠近地面枪械后，J 优先拾取或换枪，余弹与备弹随枪保留。
 主菜单右上角「自定义键位」可更改对战键盘和鼠标操作。以下说明使用默认键位，剧情按键独立。
 """
- notes=notes.replace('三章剧情与跨端联机  |  Windows x64',guide.replace('\n','\r\n').rstrip())
+ notes=notes.replace('八篇剧情与跨端联机  |  Windows x64',guide.replace('\n','\r\n').rstrip())
 extras={'START-HERE.txt':notes.encode('utf-8-sig')}
 for name in ['DejaVu','Library','Noto','PolyHaven','Runner']:
  extras['Credits/'+name+'.txt']=gitblob('Client/legal/'+name+'.txt')

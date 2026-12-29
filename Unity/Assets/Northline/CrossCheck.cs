@@ -19,6 +19,7 @@ namespace Northline
             using(var intent=activity.Call<AndroidJavaObject>("getIntent"))
             {
                 string check=intent.Call<string>("getStringExtra","northlineTest");
+                if(check=="chronicle"){StartCoroutine(StoryPlayerCheck("nlbench_"));return true;}
                 if(check=="roundhud")
                 {
                     StartMatch(GameMode.Defusal);

@@ -1,0 +1,159 @@
+using UnityEngine;
+using K=Northline.StoryRun.PlayKind;
+using Set=Northline.StoryRun.Set;
+
+namespace Northline
+{
+    internal sealed partial class StoryStage
+    {
+        int lastLine=-1;
+        void AirFrame(StoryRun r,float t)
+        {
+            if(wing)
+            {
+                bool active=r.Now.part<4 || r.Now.part==4 && r.Index<r.Script.Length-10;
+                Show(wing,active);Show(beacon,active);
+                var p=Pos(6*r.Signal,23+Mathf.Cos(t*.82f),21+3*Mathf.Sin(t*.4f));
+                wing.localPosition=p;wing.localRotation=Quaternion.Euler(1,4,-14*r.Signal);
+                beacon.localPosition=p+Vector3.back*5;
+            }
+            if(!skyBody || r.Episode!=5)return;
+            bool down=room==Set.Bank && r.Now.part>=6;
+            Vector3 air=room==Set.Cloud?Pos(6*r.Signal,24,23):down?Pos(4,.54f,10):Pos(0,3,19);
+            var axis=Quaternion.Euler(2,down?-63:113,down?38:4);
+            skyBody.localPosition=air;skyBody.localRotation=axis;
+            float turn=down?0:t;
+            skyRotor.localPosition=air+axis*Pos(0,1.77f,-.946f);
+            skyRotor.localRotation=axis*Quaternion.Euler(0,turn*1361,0);
+            skyTail.localPosition=air+axis*Pos(.18f,2.13f,-9.48f);
+            skyTail.localRotation=axis*Quaternion.Euler(turn*2537,0,0);
+        }
+        Performer Principal(StoryRun r)
+        {
+            string who=r.Now.speaker;
+            if(who=="王鸣谦")return ming;
+            if(who=="黄梓轩")return huang;
+            if(who=="樊宗希")return fan;
+            if(who=="才盛杰")return cai;
+            if(who=="李佳铮")return li;
+            if(who=="曲以达")return qu;
+            if(r.Episode==4 && r.Now.part>0)return r.Now.part==1?li:r.Now.part==2?cai:qu;
+            if(r.Episode==6 && room==Set.Field)
+                return r.Now.part==7 || r.Now.part==8?li:r.Now.part==3?fan:r.Now.part==6?null:cai;
+            if(r.Episode==5 && r.Now.part==2)return ming;
+            return null;
+        }
+        void HideOther(Performer a,Performer lead)
+        {
+            if(a!=null && a!=lead && a.model.activeSelf)a.model.SetActive(false);
+        }
+        void CastFrame(StoryRun r,float t,float dt,float walkZ)
+        {
+            ensembleTime=t;ensembleDt=dt;castMask=0;
+            bool moving=r.Kind==K.Passage || r.Kind==K.Tow;
+            bool searching=r.Kind==K.Search;
+            float talk=Ease(r.Time,.2f,.76f)*(1-Ease(r.Time,1.85f,1.1f));
+            var lead=Principal(r);
+            HideOther(qu,lead);HideOther(cai,lead);HideOther(fan,lead);HideOther(li,lead);
+            HideOther(ming,lead);HideOther(huang,lead);
+            float x=searching?1.54f:moving?-.42f:-.56f;
+            float z=searching?9.65f:moving?walkZ+1.85f:5.7f;
+            float yaw=moving?0:154+9*talk;
+            float low=r.Kind==K.Tow?.18f+r.Load*.28f:r.Low?.81f:r.Now.sound==StoryRun.Sound.Blast?.83f*Ease(r.Time,0,.4f):0;
+            bool empty=r.Episode==8 && r.Now.part==5 || r.Episode==5 && r.Now.part==7 && r.Kind!=K.Pulse;
+            if(lead!=null)
+            {
+                Perform(lead,Pos(x,0,z),yaw,low,t,dt);
+                if(r.Kind==K.Tow)
+                {
+                    lead.chest.Rotate(24,0,0);
+                    LinkArm(lead,World(.04f,1.29f-low,z-.42f));
+                }
+                else if(lead==li && r.Kind!=K.Passage)
+                {
+                    lead.head.Rotate(17+talk*10,0,0);
+                    lead.ReachLeft(lead.body.TransformPoint(.06f,1.15f,.27f),.91f);
+                    lead.Reach(lead.body.TransformPoint(.02f,1.22f,.3f),.91f);
+                }
+                else if(!moving)LinkArm(lead,World(x+.26f,1.23f,z-.31f),talk);
+            }
+            else if(!empty)
+            {
+                string who=r.Now.speaker;
+                int id=who.StartsWith("迟洪渤") || r.Episode==5 && r.Kind==K.Tow?0:
+                    who.StartsWith("林立") || r.ShotPlan.role.StartsWith("林立")?8:
+                    who.StartsWith("霍然") || room==Set.Spire?2:who.StartsWith("任")?3:
+                    r.Episode==7 && room==Set.Deck?3:who.StartsWith("张")?4:5;
+                var a=Actor(id,x,z,yaw,low);
+                if(!moving)
+                {
+                    a.head.Rotate(7*talk,9*Mathf.Sin(t*.84f),-4*talk);
+                    if(r.Kind==K.Tune || r.Now.sound==StoryRun.Sound.Radio)a.Reach(a.head.position+a.root.right*.13f,.94f);
+                    else a.Reach(a.root.TransformPoint(.11f,1.04f,.37f),talk);
+                }
+            }
+            if(!empty && !moving && !searching && room!=Set.Spire && room!=Set.Yellow && room!=Set.Bank)
+            {
+                int id=r.Episode==5 && r.Now.part==0?0:1;
+                if((castMask&(1<<id))==0)Actor(id,.92f,6.4f,235,r.Now.sound==StoryRun.Sound.Blast?.88f:0);
+            }
+            for(int j=0;j<background.Length;j++)
+                if((castMask&(1<<j))==0){Show(background[j].root,false);Show(shade[j],false);}
+        }
+        public void DirectChronicle(Camera cam,StoryRun r,float t,float dt,float pan)
+        {
+            bool search=r.Kind==K.Search,move=r.Kind==K.Passage || r.Kind==K.Tow;
+            float u=Mathf.Clamp01(r.Time/r.Now.duration);
+            float shock=r.Now.sound==StoryRun.Sound.Blast?1-Ease(r.Time,0,.95f):r.Kind==K.Passage && r.Gust?.38f:0;
+            float tilt=shock*Mathf.Sin(41*t)*2.1f;
+            if(openAir)AirFrame(r,t);
+            if(room==Set.Cloud)
+            {
+                Point(cam,Pos(0,22,1),Pos(r.Dial*5,22.5f,22),65,tilt+5*r.Dial+Mathf.Sin(t));
+            }
+            else
+            {
+                CastFrame(r,t,dt,r.Z);
+                float sway=.027f*Mathf.Sin(t*1.6f);
+                if(search)
+                {
+                    var eye=Pos(r.X*.68f,3.05f,r.Z-1.82f);
+                    Point(cam,eye,Pos(r.X*.65f,0,r.Z+2.37f),68);
+                }
+                else if(move)
+                {
+                    float height=(r.Low && r.Kind==K.Passage?.93f:1.64f)+.05f*Mathf.Sin(r.Z*6);
+                    Point(cam,Pos(.32f,height,r.Z-.62f),Pos(pan,1.16f,r.Z+4),62,tilt+r.Load*3);
+                }
+                else if(room==Set.Spire && r.Now.speaker!="霍然")
+                    Point(cam,Pos(1,1.14f,.45f+u*.36f),Pos(-1.64f,4.85f,10),66);
+                else
+                {
+                    bool close=r.Now.Scene && StoryRoster.Speaker(r.Now.speaker)>=0;
+                    bool wide=r.ShotPlan.first || r.Now.speaker=="我" || r.Kind==K.Tune;
+                    float side=r.Index%2==0?-.13f:.64f;
+                    Point(cam,Pos(side+sway,1.49f+sway+shock*.081f,wide?1.24f+u*.48f:3.36f+u*.19f),
+                        Pos((wide?0:-.44f)+pan,1.33f,5.8f),wide?54:close?32:41,tilt);
+                }
+                if(fill){fill.transform.position=cam.transform.position+Vector3.up-cam.transform.right;fill.color=room==Set.Clinic?new Color(.68f,.83f,1):new Color(1,.84f,.74f);}
+                for(int j=0;j<flurry.Length;j++)
+                {
+                    var f=flurry[j];var p=f.localPosition;
+                    p.y=Mathf.Repeat(p.y-dt*(openAir?.29f:.085f),3.41f);p.x+=Mathf.Sin(t+j)*.16f*dt;f.localPosition=p;
+                }
+                if(openAir || room==Set.Yellow)
+                {
+                    bool init=smoke==null;
+                    if(init)smoke=new ImpactCloud(root.transform,cam,1200);
+                    if(lastLine!=r.Index && shock>0)smoke.Detonate(World(-2.7f,.4f,r.Z+6));
+                    if((smokeGap-=dt)<=0 && room!=Set.Spire)
+                    {Burn(-3,.31f,12,1.41f,init);Burn(4,.3f,18,1.59f,init);smokeGap=.21f;}
+                    smoke.Update(dt);
+                }
+            }
+            lastLine=r.Index;
+            foreach(var pair in palette)
+                pair.Value.SetVector("_Mist",new Vector4(-8,.05f+.35f*shock,openAir?.64f:0,t));
+        }
+    }
+}

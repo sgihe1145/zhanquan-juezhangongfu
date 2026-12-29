@@ -4,7 +4,7 @@ using K=Northline.StoryRun.PlayKind;
 namespace Northline
 {
     // Both the headless checks and graphical player feed ordinary controls.
-    internal static class ChronicleProbe
+    public static class ChronicleProbe
     {
         internal static void Input(StoryRun r,bool reverse,out float x,out float z,out bool use)
         {

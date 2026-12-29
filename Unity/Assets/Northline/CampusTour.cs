@@ -371,7 +371,7 @@ namespace Northline
             sprint = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
             move = new Vector2(kb.dKey.ReadValue()-kb.aKey.ReadValue(),kb.wKey.ReadValue()-kb.sKey.ReadValue());
             look = Mouse.current == null ? Vector2.zero : Mouse.current.delta.ReadValue() * .135f;
-            for (int i=0; i<=7; i++)
+            for (int i=0; i<=(story!=null?8:7); i++)
                 if (kb[i==0 ? Key.Digit0 : (Key)((int)Key.Digit1+i-1)].wasPressedThisFrame) requested = i;
 #else
             escape = Input.GetKeyDown(KeyCode.Escape);
@@ -395,7 +395,7 @@ namespace Northline
             move = new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                                (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
             look = new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 1.35f;
-            for (int i=0; i<=7; i++) if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha0+i))) requested=i;
+            for (int i=0; i<=(story!=null?8:7); i++) if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha0+i))) requested=i;
 #endif
             if (fullscreen) Screen.fullScreen = !Screen.fullScreen;
             if(story!=null)

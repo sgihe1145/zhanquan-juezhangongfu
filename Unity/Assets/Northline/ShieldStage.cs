@@ -62,7 +62,7 @@ namespace Northline
                 Bundle(first,glasses);
                 Pin(glasses,a.head,Pos(0,.164f,.151f));
             }
-            if(i>=3 && i<=7 && room!=Set.Meeting)
+            if(i>=3 && i<=7 && room!=Set.Meeting && room<Set.RadioRoom)
             {
                 var gun=Model("HK416",0,0,0);
                 a.weapon=gun.transform;a.weapon.SetParent(a.root,false);a.weapon.localScale=Vector3.one*.411f;

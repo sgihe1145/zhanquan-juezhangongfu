@@ -49,11 +49,11 @@ adb shell wm size 720x1280
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 adb shell input keyevent 82
-pkg=com.northline.wardog.v12
+pkg=com.northline.wardog.v13
 adb install -r apk/Northline-Android-arm64.apk
 adb shell pm path "$pkg" | grep -F "package:"
 adb shell dumpsys package "$pkg" > evidence/package.txt
-grep -F "versionName=1.2" evidence/package.txt
+grep -F "versionName=1.3" evidence/package.txt
 adb reverse tcp:29739 tcp:29739
 component=$(adb shell cmd package resolve-activity --brief "$pkg" | tail -1 | tr -d '\r')
 adb logcat -c
@@ -128,7 +128,7 @@ adb shell input tap 1197 45
 sleep 2
 adb shell input tap 230 515
 sleep 4
-adb shell input tap 360 125
+adb shell input tap 933 339
 sleep 3
 adb exec-out screencap -p > evidence/story.png
 adb shell input tap 210 440
@@ -164,7 +164,7 @@ wait_log 'NLMOBILE touch OK' 65
 sleep 5
 adb shell input tap 230 515
 sleep 4
-adb shell input tap 590 125
+adb shell input tap 933 400
 sleep 2
 adb shell input tap 210 440
 wait_log 'NLMOBILE chapter 3' 35
@@ -172,3 +172,31 @@ sleep 3
 adb exec-out screencap -p > evidence/shield.png
 adb logcat -d -s Unity > evidence/shield.log
 if grep -E 'Exception:|ERROR: Shader|Shader error' evidence/shield.log; then exit 1; fi
+
+# Touch-select the first prequel and continue into a 3D search.
+adb shell am force-stop "$pkg"
+adb logcat -c
+adb shell am start -n "$component"
+wait_log 'NLMOBILE touch OK' 65
+sleep 5
+adb shell input tap 230 515
+sleep 4
+adb shell input tap 933 151
+sleep 2
+adb shell input tap 210 440
+wait_log 'NLMOBILE chapter 7' 35
+sleep 4
+adb shell input tap 670 340
+sleep 2
+adb shell input tap 670 340
+sleep 2
+adb exec-out screencap -p > evidence/search.png
+adb logcat -d -s Unity > evidence/search.log
+if grep -E 'Exception:|ERROR: Shader|Shader error' evidence/search.log; then exit 1; fi
+adb shell am force-stop "$pkg"
+adb logcat -c
+adb shell am start -n "$component" --es northlineTest chronicle
+wait_log 'Northline full timeline complete' 200
+adb logcat -d -s Unity > evidence/chronicle.log
+if grep -E 'Exception:|ERROR: Shader|Shader error' evidence/chronicle.log; then exit 1; fi
+grep -F 'Northline timeline player OK' evidence/chronicle.log

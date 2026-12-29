@@ -26,14 +26,14 @@ namespace Northline.Import
             if (!File.Exists(CampusBuilder.ScenePath)) CampusBuilder.Generate();
             var folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Front/Android"));
             Directory.CreateDirectory(folder);
-            // CI generates a temporary signing identity. The 1.2 package has
+            // CI generates a temporary signing identity. The 1.3 package has
             // its own launcher name and app ID so 1.0 and its saves can stay installed.
             string product=PlayerSettings.productName,version=PlayerSettings.bundleVersion;
             BuildReport report;
             try
             {
-                PlayerSettings.productName="战犬 1.2";
-                PlayerSettings.bundleVersion="1.2";
+                PlayerSettings.productName="战犬 1.3";
+                PlayerSettings.bundleVersion="1.3";
                 report=BuildPipeline.BuildPlayer(new[] {CampusBuilder.ScenePath},
                     Path.Combine(folder, "Northline-Android-arm64.apk"), BuildTarget.Android, BuildOptions.None);
             }

@@ -107,7 +107,7 @@ jobs:
       actions: read
       contents: read
     runs-on: windows-2025
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - name: Select a Windows package from this workflow on main
         id: source
@@ -160,7 +160,7 @@ jobs:
             $arguments = "-force-d3d11 -force-driver-type-warp -screen-fullscreen 0 -screen-width 960 -screen-height 540 -runInBackground -silent-crashes -logFile `"$log`" $flags"
             if ($label -eq 'defusal') { $arguments = $arguments.Replace('960','1280').Replace('540','720') }
             $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList $arguments -PassThru
-            if (-not $p.WaitForExit(240000)) {
+            if (-not $p.WaitForExit(480000)) {
               $p.Kill()
               throw "$label timed out"
             }
@@ -174,6 +174,7 @@ jobs:
           }
           Invoke-PlayerCheck 'startup' '-northline-verify' 'Northline player check: True'
           if (!(Select-String -Quiet -Path startup.log -Pattern 'Northline shield player OK') -or @(Get-ChildItem player/nlbench_shield*.png).Count -lt 18) { throw 'Chapter three replay incomplete' }
+          if (@(Select-String -Path startup.log -Pattern 'Northline timeline player OK').Count -ne 5 -or @(Get-ChildItem player/nlbench_timeline*.png).Count -lt 39) { throw 'Missing chronological replay' }
           Invoke-PlayerCheck 'defusal' '-northline-defusal' 'NLDEF PLAYER OK'
           if (Select-String -Quiet -Path defusal.log -Pattern 'ERROR: Shader|Shader error') { throw 'Unsupported player shader' }
           if (@(Get-ChildItem player/defuse*.png).Count -lt 17) { throw 'Missing arena shots' }

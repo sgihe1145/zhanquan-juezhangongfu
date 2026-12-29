@@ -134,7 +134,7 @@ namespace Northline
                     if((down || Assist && use) && press<=0)
                     {
                         if(Wave>.64f || Assist){Progress++;press=.68f;}
-                        else Respond("慢一点。等两圈合在一起。");
+                        else Respond("慢一点。等两条线合在一起。");
                     }
                     break;
                 case PlayKind.Passage:

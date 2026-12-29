@@ -69,20 +69,25 @@ namespace Northline
             float x=Mathf.Max(56,w*.055f),y=h*.5f-314;
             RectAt(x,y,53,4,Amber);
             TextAt(x,y+11,15,Amber,"战 犬     /     单 人 剧 情");
-            for(int j=0;j<3;j++)
+            float col=w-486;
+            RectAt(col-16,y+24,444,571,new Color(.018f,.031f,.043f,.9f));
+            TextAt(col+8,y+38,15,Amber,"按故事时间排列     /     各篇可独立进入");
+            for(int j=0;j<8;j++)
             {
-                bool current=j==(s.third?2:s.second?1:0);
-                float a=x+219*j;
-                var rect=new Rect(a,y+55,209,44);
-                bool hover=rect.Contains(Event.current.mousePosition);
-                Panel(rect,current?new Color(.19f,.26f,.30f,.91f):hover?Navy:Night);
-                if(current)RectAt(a,y+96,209,3,Amber);
-                TextAt(a+14,y+62,16,current?Amber:Pale,j==0?"1    破碎的午后":j==1?"2    血肉防线":"3    折翼之盾");
-                if(MobilePad.ButtonAt(rect,GUIContent.none,GUIStyle.none) && !current){SelectChapter(j==1,j==2);return;}
+                int id=StoryRun.Order[j];
+                bool current=id==s.episode;
+                var rect=new Rect(col,y+80+j*62,412,56);
+                if(current||rect.Contains(Event.current.mousePosition))Panel(rect,current?new Color(.15f,.23f,.26f):Navy);
+                if(current)RectAt(col,rect.y+4,3,48,Amber);
+                TextAt(col+13,rect.y+10,17,current?Amber:Pale,id.ToString());
+                TextAt(col+49,rect.y+1,18,current?Color.white:Pale,StoryRun.Names[id]);
+                TextAt(col+49,rect.y+26,14,current?Ice:Pale,StoryRun.Label(id)+"     /     "+StoryRun.Dates[id]);
+                if(MobilePad.ButtonAt(rect,GUIContent.none,GUIStyle.none) && !current){SelectEpisode(id);return;}
             }
-            TextAt(x-2,y+111,49,Color.white,s.Title);
-            TextAt(x,y+190,18,Color.white,s.third?"14 时 15 分   /   二号楼顶层   ·   与第一章同时":s.second?"同一个下午，另一支六人巡逻队。":"哈尔滨，秋末。数学课还没上完。");
-            TextAt(x,y+221,17,Pale,s.third?"你是迟主席的贴身警卫。把他送到四号楼，别落下同伴。":s.second?"跟着曲以达和才盛杰走到后门，回四号院接应同伴。":"和刘浩翔一起活下来，去二号院找撤离点。");
+            TextAt(x,y+68,18,Ice,StoryRun.Label(s.episode)+"     /     "+StoryRun.Dates[s.episode]);
+            TextAt(x-2,y+110,42,Color.white,s.Title,675);
+            TextAt(x,y+181,18,Color.white,StoryRun.Viewpoints[s.episode],700);
+            TextAt(x,y+217,16,Pale,StoryRun.Context[s.episode],700);
             TextAt(x,y+266,16,Ice,"第 "+(s.selected+1)+" 节    /    "+s.Sections[s.selected]);
             TextAt(x+280,y+266,14,s.finished?Amber:Pale,s.finished?"本章已完成":"<   选节   >",148,TextAnchor.MiddleRight);
             float cell=(428+6f)/s.Sections.Length;
@@ -91,7 +96,7 @@ namespace Northline
                 float a=x+i*cell;
                 bool open=i<=s.latest;
                 RectAt(a,y+307,cell-6,38,i==s.selected?Amber:Night);
-                TextAt(a,y+311,15,i==s.selected?Navy:open?Color.white:Rule,"0"+(i+1),cell-6,TextAnchor.MiddleCenter);
+                TextAt(a,y+311,15,i==s.selected?Navy:open?Color.white:Rule,(i+1).ToString("00"),cell-6,TextAnchor.MiddleCenter);
                 if(open && MobilePad.ButtonAt(new Rect(a,y+307,cell-6,38),GUIContent.none,GUIStyle.none))s.selected=i;
             }
             if(MenuAction(x,y+365,428,54,s.selected==0?"从头开始":s.selected==s.saved && !s.finished?"继续剧情":"重玩本节","Enter",true))
@@ -222,16 +227,17 @@ namespace Northline
             {
                 RectAt(0,0,w,h,Night);
                 float cx=w/2,cy=h/2;
-                TextAt(cx-300,cy-150,16,Amber,s.third?"第 三 章    /    完":s.second?"第 二 章    /    完":"第 一 章    /    完",600,TextAnchor.MiddleCenter);
+                TextAt(cx-300,cy-150,16,Amber,StoryRun.Label(s.episode)+"    /    完",600,TextAnchor.MiddleCenter);
                 TextAt(cx-300,cy-110,40,Color.white,s.Title,600,TextAnchor.MiddleCenter);
-                if(!s.second && !s.third)TextAt(cx-360,cy-39,17,Pale,"同一个下午，在四号院的另一边……",720,TextAnchor.MiddleCenter);
-                if(MenuAction(cx-216,cy+26,432,53,s.third?"回到章节选择":s.second?"下一章    /    折翼之盾":"下一章    /    血肉防线","Enter",true))
-                {if(s.third)ChapterMenu();else NextChapter();return;}
+                TextAt(cx-360,cy-39,17,Pale,s.episode==6?"哨声仍在继续。原著至此，未完待续。":StoryRun.Context[StoryRun.Following(s.episode)],720,TextAnchor.MiddleCenter);
+                if(MenuAction(cx-216,cy+26,432,53,s.episode==6?"回到时间线":"下一篇    /    "+StoryRun.Names[StoryRun.Following(s.episode)],"Enter",true))
+                {if(s.episode==6)ChapterMenu();else NextChapter();return;}
                 if(MenuAction(cx-216,cy+91,210,46,"重玩本章","R"))PlayStory(0);
                 else if(MenuAction(cx+6,cy+91,210,46,"返回首页","Esc"))CloseStory();
                 return;
             }
             if(s.paused){PausedStory(w,h);return;}
+            if(r.Extended){ChronicleHud(w,h);return;}
             if(r.Third){ShieldHud(w,h);return;}
             if(r.Second)DefenceOverlay(r,w,h);
             if(b.sound==Sound.Blast && r.Time<1.7f)

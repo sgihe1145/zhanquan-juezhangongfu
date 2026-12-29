@@ -21,14 +21,16 @@ namespace Northline
             public StoryStage stage;
             public StoryGallery gallery;
             public bool cover=true, paused, automatic, accessible, silent, finished;
+            public int episode=1;
             public int selected, latest, log, saved;
             public bool second, third, shieldAuto=true;
             public bool Auto=>third?shieldAuto:automatic;
             public void Flip(){if(third)shieldAuto=!shieldAuto;else automatic=!automatic;}
-            public string Key=>third?"Northline.Shield.v1":second?DefenceKey:StoryKey;
-            public string[] Sections=>third?StoryRun.ShieldTitles:second?StoryRun.DefenceTitles:StoryRun.Titles;
-            public string Title=>third?"折翼之盾":second?"血肉防线":"破碎的午后";
-            public string Number=>third?"03":second?"02":"01";
+            public string Key=>episode>3?"Northline.Chronicle."+episode:third?"Northline.Shield.v1":second?DefenceKey:StoryKey;
+            public string[] Sections=>StoryRun.Chapters(episode);
+            public string Title=>StoryRun.Names[episode];
+            public string Number=>StoryRun.Label(episode);
+            public AudioSource theme;
             public float horizontal,vertical,clock,step,exertion,flash,soundGap,fade,failClock;
             public float far;
             public Texture2D art,cast,defenceArt;
@@ -52,6 +54,7 @@ namespace Northline
             s.audio.transform.SetParent(view.transform,false);
             s.score=s.audio.AddComponent<AudioSource>();s.pulse=s.audio.AddComponent<AudioSource>();s.fx=s.audio.AddComponent<AudioSource>();
             s.motor=s.audio.AddComponent<AudioSource>();
+            s.theme=s.audio.AddComponent<AudioSource>();s.theme.clip=Resources.Load<AudioClip>("Whistle");s.theme.volume=.29f;
             s.score.loop=s.pulse.loop=s.motor.loop=true;
             foreach(Sound cue in System.Enum.GetValues(typeof(Sound)))
                 if(cue!=Sound.None && cue<=Sound.Chime) s.clips[cue.ToString()]=Resources.Load<AudioClip>("Story"+cue);
@@ -60,12 +63,14 @@ namespace Northline
             s.score.clip=s.clips["Chime"];s.score.volume=.32f;
             s.pulse.clip=Resources.Load<AudioClip>("StoryPulse");s.pulse.volume=0;
             if(!s.silent){s.score.Play();s.pulse.Play();}
-            int last=testing?1:PlayerPrefs.GetInt(LastChapter,1);SelectChapter(last==2,last==3);
+            int last=testing?1:PlayerPrefs.GetInt(LastChapter,7);SelectEpisode(Mathf.Clamp(last,1,8));
             Lock(false);
         }
-        void SelectChapter(bool second,bool third=false)
+        void SelectEpisode(int id)=>SelectChapter(id==2,id==3,id);
+        void SelectChapter(bool second,bool third=false,int episode=0)
         {
             var s=story;
+            s.episode=episode>3?episode:third?3:second?2:1;
             s.second=second && !third;s.third=third;
             int last=s.Sections.Length-1;
             s.saved=s.silent?0:Mathf.Clamp(PlayerPrefs.GetInt(s.Key,0),0,last);
@@ -79,14 +84,14 @@ namespace Northline
             var s=story;
             if(s.silent)return;
             s.saved=s.run.Now.part;s.latest=Mathf.Max(s.latest,s.saved);
-            PlayerPrefs.SetInt(LastChapter,s.third?3:s.second?2:1);
+            PlayerPrefs.SetInt(LastChapter,s.episode);
             PlayerPrefs.SetInt(s.Key,s.saved);
             PlayerPrefs.SetInt(s.Key+".unlocked",s.latest);
             PlayerPrefs.Save();
         }
         void NextChapter()
         {
-            SelectChapter(!story.second,story.second);
+            SelectEpisode(StoryRun.Following(story.episode));
             PlayStory(story.selected);
         }
         void ChapterMenu()
@@ -99,7 +104,7 @@ namespace Northline
             s.score.clip=s.clips["Chime"];s.score.volume=.32f;
             s.pulse.volume=0;s.pulse.pitch=1;
             if(!s.silent){s.score.Play();s.pulse.Play();}
-            StoryBackdrop(true);SelectChapter(s.second,s.third);Lock(false);
+            StoryBackdrop(true);s.theme.Stop();SelectEpisode(s.episode);Lock(false);
         }
         void Cue(Sound sound,float volume=.74f)
         {
@@ -110,16 +115,17 @@ namespace Northline
         {
             var s=story;
             CloseGallery();
-            if((s.second || s.third) && !s.clips.ContainsKey("Wind"))
+            if(s.episode>1 && !s.clips.ContainsKey("Wind"))
                 foreach(Sound cue in System.Enum.GetValues(typeof(Sound)))
                     if(cue>Sound.Chime)s.clips[cue.ToString()]=Resources.Load<AudioClip>("Story"+cue);
-            s.run=new StoryRun(part,s.second,s.third){Assist=s.accessible};
+            s.run=new StoryRun(part,s.second,s.third,s.episode){Assist=s.accessible};
             s.cover=s.paused=false;s.log=0;
-            s.fx.Stop();s.motor.Stop();SetPausedAudio(false);Lock(true);
+            s.theme.Stop();s.fx.Stop();s.motor.Stop();SetPausedAudio(false);Lock(true);
             if(!s.silent){if(!s.score.isPlaying)s.score.Play();if(!s.pulse.isPlaying)s.pulse.Play();}
-            if(s.third)BeginShield(true);
+            if(s.run.Extended)BeginChronicle(true);
+            else if(s.third)BeginShield(true);
             else {StartBeat(true);StoryCamera(0);}
-            if(MobilePad.Active) Debug.Log("NLMOBILE chapter "+(s.third?3:s.second?2:1));
+            if(MobilePad.Active) Debug.Log("NLMOBILE chapter "+(s.episode));
         }
         // Opaque illustrated pages cover every pixel. Do not submit a hidden campus or
         // render its cascaded shadows underneath. Restore the original camera on exit.
@@ -174,6 +180,8 @@ namespace Northline
             if(s.hands)s.hands.SetActive(b.action==Act.Cover);
             if(b.action==Act.Cover)MountCarbine(s);
             if(!r.Brief)Cue(b.sound);
+            if(!s.silent && (b.action==Act.Farewell || b.shot==Shot.Quiet))s.theme.Play();
+            if(b.action==Act.End)s.theme.Stop();
         }
         void MountCarbine(Playback s)
         {
@@ -197,14 +205,14 @@ namespace Northline
         void SetPausedAudio(bool pausedAudio)
         {
             var s=story;if(s.silent)return;
-            if(pausedAudio){s.pulse.Pause();s.score.Pause();s.fx.Pause();s.motor.Pause();}
-            else {s.pulse.UnPause();s.score.UnPause();s.fx.UnPause();s.motor.UnPause();}
+            if(pausedAudio){s.pulse.Pause();s.score.Pause();s.fx.Pause();s.motor.Pause();s.theme.Pause();}
+            else {s.pulse.UnPause();s.score.UnPause();s.fx.UnPause();s.motor.UnPause();s.theme.UnPause();}
         }
         void PauseStory()
         {
             var s=story;
             if(!s.Locked)return;
-            s.log=s.run.Index;s.paused=true;SetPausedAudio(true);Lock(false);
+            s.log=s.run.Index;while(s.log>0 && s.run.Script[s.log].line.Length==0)s.log--;s.paused=true;SetPausedAudio(true);Lock(false);
         }
         void ResumeStory()
         {
@@ -261,7 +269,7 @@ namespace Northline
             if(s.cover)
             {
                 if(escape)CloseStory();
-                else if(chapterKey>=1 && chapterKey<=3)SelectChapter(chapterKey==2,chapterKey==3);
+                else if(chapterKey>=1 && chapterKey<=8)SelectEpisode(chapterKey);
                 else if(enter || space)PlayStory(s.selected);
                 else if(prev||next)s.selected=Mathf.Clamp(s.selected+(prev?-1:1),0,s.latest);
                 return;
@@ -276,11 +284,16 @@ namespace Northline
             if(s.run.Now.action==Act.End)
             {
                 if(escape)CloseStory();
-                else if(enter){if(!s.third)NextChapter();else ChapterMenu();}
+                else if(enter){if(s.episode!=6)NextChapter();else ChapterMenu();}
                 else if(retry)PlayStory(0);
                 return;
             }
             if(escape){PauseStory();return;}
+            if(s.run.Extended)
+            {
+                TickChronicle(Mathf.Min(.083f,Time.unscaledDeltaTime),move,look,use||fire,enter||space||click);
+                return;
+            }
             if(s.third)
             {
                 StepShield(Mathf.Min(.083f,Time.unscaledDeltaTime),move,look,sprint,low,use,fire,enter||space||click);

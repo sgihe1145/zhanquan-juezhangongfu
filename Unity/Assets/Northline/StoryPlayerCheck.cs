@@ -166,6 +166,8 @@ namespace Northline
             Debug.Log("Northline story player OK: "+StoryRun.Book.Length+" beats, frames "+images);
             yield return DefencePlayerCheck(prefix,recording);
             yield return ShieldPlayerCheck(prefix);
+            yield return ChroniclePlayerCheck(prefix);
+            Debug.Log("Northline full timeline complete");
             yield return null;
         }
     }
