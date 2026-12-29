@@ -67,18 +67,25 @@ namespace Northline
         void Rescue(StoryRun r,float t,float dt)
         {
             float z=r.Z,sway=Mathf.Sin(z*3.53f)*.06f;
-            var carrier=Actor(1,0,z,0,0,0,13+r.Load*12);
-            Perform(qu,Pos(-.16f,.59f+sway,z-1.16f),0,0,t,dt);
-            qu.body.localRotation=Quaternion.Euler(52,-16,5);
-            qu.chest.Rotate(29,0,0);
-            qu.Reach(World(.27f,.98f,z+.21f),1);
-            qu.ReachLeft(World(-.41f,.96f,z+.16f),1);
+            var carrier=Actor(1,0,z,0,0,0,16+r.Load*10);
+            Perform(qu,Pos(0,.4f,z-.6f),0,0,t,dt);
+            qu.body.localRotation=Quaternion.Euler(24,0,0);
+            qu.chest.Rotate(12,0,0);
+            var support=carrier.chest.position-Vector3.forward*.255f+Vector3.up*(.075f+sway*.29f);
+            qu.body.position+=support-qu.chest.position;
+            qu.legs.Carried(World(0,.5f+sway,z-.51f),Vector3.right,Vector3.forward);
+            qu.Reach(carrier.chest.position+Pos(.27f,.01f,.27f),1);
+            qu.ReachLeft(carrier.chest.position+Pos(-.27f,.01f,.27f),1);
             Resting(fan,.17f,.28f,z-1.9f,0,t,dt);
-            carrier.Reach(World(.34f,.81f,z-.37f),1);
+            carrier.Reach(World(.39f,.81f,z-.37f),1);
+            GroundedPose.Solve(carrier.left,carrier.fore,carrier.palm,World(-.29f,.82f,z-.31f),Vector3.down-Vector3.right);
             sled.localPosition=Pos(.16f,.092f,z-2.66f);
             sled.localRotation=Quaternion.Euler(0,3*Mathf.Sin(z*1.76f),1.2f);
-            strap.localPosition=Pos(.339f,.546f,z-.918f);
-            strap.localRotation=Quaternion.Euler(55,0,0);
+            var hook=sled.TransformPoint(.36f,.5f,.5f);
+            var delta=carrier.hand.position-hook;
+            strap.position=hook+delta*.5f;
+            strap.rotation=Quaternion.FromToRotation(Vector3.up,delta);
+            strap.localScale=Pos(.027f,delta.magnitude,.027f);
         }
         void CastFrame(StoryRun r,float t,float dt,float walkZ)
         {
@@ -164,11 +171,11 @@ namespace Northline
                 float sway=.027f*Mathf.Sin(t*1.6f);
                 if(search)
                 {
-                    var eye=Pos(r.X*.68f,3.05f,r.Z-1.82f);
-                    Point(cam,eye,Pos(r.X*.65f,0,r.Z+2.37f),68);
+                    var eye=Pos(r.X*.43f,2.18f,r.Z-2.15f);
+                    Point(cam,eye,Pos(r.X*.52f,.12f,r.Z+1.2f),67);
                 }
                 else if(DoubleCarry(r))
-                    Point(cam,Pos(2.35f,2.22f,r.Z-5.18f),Pos(.04f,.66f,r.Z-1.4f),55,tilt+1.9f*r.Load);
+                    Point(cam,Pos(2.62f,2.42f,r.Z-5.66f),Pos(.04f,.36f,r.Z-1.44f),55,tilt+1.9f*r.Load);
                 else if(room==Set.Clinic)
                 {
                     int bed=r.Now.speaker=="曲以达"?-1:1;

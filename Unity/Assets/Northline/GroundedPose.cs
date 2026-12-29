@@ -50,6 +50,18 @@ namespace Northline
             l.flat=Quaternion.Inverse(rig.transform.rotation)*l.ankle.rotation;
             return l;
         }
+        // While being carried neither foot is planted. Use the same cached rig as for walking.
+        public void Carried(Vector3 center,Vector3 right,Vector3 forward)
+        {
+            if(!Ready)return;
+            BendRiderLeg(left,center,right,forward);
+            BendRiderLeg(this.right,center,right,forward);
+        }
+        void BendRiderLeg(Leg leg,Vector3 center,Vector3 axis,Vector3 forward)
+        {
+            float sign=Vector3.Dot(leg.thigh.position-center,axis)<0?-1:1;
+            Solve(leg.thigh,leg.knee,leg.ankle,center+axis*(sign*.265f),forward+axis*(sign*.56f));
+        }
         public static void Solve(Transform a,Transform b,Transform c,Vector3 target,Vector3 pole,float weight=1)
         {
             Vector3 start=a.position, to=target-start;

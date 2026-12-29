@@ -235,6 +235,13 @@ namespace Northline
                     }
                     var prior=r.Now.room;
                     float x,z;bool use;ChronicleProbe.Input(r,false,out x,out z,out use);
+                    if(!Application.isBatchMode && r.Kind==K.Search && use && r.Inspect>=0 &&
+                        (r.Found&(1<<r.Inspect))==0 && (id==7 || id==5 && r.Now.part==0 || id==6 && r.Now.part==9))
+                    {
+                        yield return null;
+                        ScreenCapture.CaptureScreenshot(prefix+"inspect_"+id+"_"+r.Now.part+"_"+r.Inspect+".png");
+                        yield return null;
+                    }
                     TickChronicle(.08f,new Vector2(x,z),Vector2.zero,use,r.Time>.66f);
                     if(prior!=r.Now.room)yield return null;
                 }
