@@ -1,0 +1,100 @@
+name: Deliver the verified 0055 campaign
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/chronicle-delivery.yml']
+permissions: {}
+jobs:
+  verify-players:
+    if: github.repository == 'sgihe1145/zhanquan-juezhangongfu' && github.event.before == 'fcfbf6cbbdfd24853a2182b2b62b68b4bee335a5'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 87
+    permissions:
+      actions: write
+      contents: read
+    outputs:
+      apk_run: ${{ steps.android.outputs.run }}
+    steps:
+      - name: Wait for the Windows replay, then dispatch the existing Android checks
+        id: android
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PC: '52517570524'
+        run: |
+          set -euo pipefail
+          base="repos/$GITHUB_REPOSITORY"
+          # Only CI metadata can differ between the two builds.
+          gh api "$base/compare/${{ github.event.before }}...$GITHUB_SHA" | jq -e '.files | length==1 and .[0].filename==".github/workflows/chronicle-delivery.yml"'
+          while true; do
+            result=$(gh api "$base/actions/runs/$PC" --jq '.conclusion // "waiting"')
+            case "$result" in
+              success) break ;;
+              waiting) sleep 35 ;;
+              *) echo "Run $PC ended with $result"; exit 1 ;;
+            esac
+          done
+          gh api "$base/actions/runs/$PC" | jq -e '.conclusion=="success" and .head_sha=="fcfbf6cbbdfd24853a2182b2b62b68b4bee335a5" and .path==".github/workflows/unity-checks.yml"'
+          test "$(gh api "$base/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh workflow run android.yml --ref main --repo "$GITHUB_REPOSITORY" -f windows_run="$PC"
+          for tick in {1..20}; do
+            sleep 6
+            id=$(gh api "$base/actions/workflows/android.yml/runs?head_sha=$GITHUB_SHA&event=workflow_dispatch" --jq '.workflow_runs[0].id // empty')
+            if [[ "$id" =~ ^[0-9]+$ ]]; then break; fi
+          done
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "run=$id" >> "$GITHUB_OUTPUT"
+          while true; do
+            result=$(gh api "$base/actions/runs/$id" --jq '.conclusion // "waiting"')
+            case "$result" in
+              success) break ;;
+              waiting) sleep 40 ;;
+              *) echo "Run $id ended with $result"; exit 1 ;;
+            esac
+          done
+  package:
+    needs: verify-players
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: write
+      contents: write
+    env:
+      PC: '52517570524'
+      MOBILE: ${{ needs.verify-players.outputs.apk_run }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: 'chronicle-fcfbf6c'
+    steps:
+      - name: Package only the two checked artifacts and confirm both hashes
+        run: |
+          set -euo pipefail
+          export GH_REPO="$GITHUB_REPOSITORY"
+          base="repos/$GH_REPO"
+          test "$(gh api "$base/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh api "$base/actions/runs/$MOBILE" | jq -e --arg sha "$GITHUB_SHA" '.conclusion=="success" and .head_sha==$sha and .path==".github/workflows/android.yml"'
+          cat > notes.md <<'NOTES'
+          两篇前传与六章正文，按时间线排列。保留对战、跨端联机、人物档案和漫游。
+          电脑解压后按 C → 7 → Enter 从空战前传开始。手机选择「剧情模式 → 折翼长空」。Android ARM64 1.3 独立安装，旧版存档不迁移。
+          这是可玩测试版。演出以实时动画、字幕、静帧与环境音为主。包含闪光、突发声响及同伴离世情节。
+          [操作说明](https://github.com/sgihe1145/zhanquan-juezhangongfu/blob/main/Unity/docs/Campaign.md) · [原著对应，含剧透](https://github.com/sgihe1145/zhanquan-juezhangongfu/blob/main/Unity/docs/Chronology.md)
+          NOTES
+          gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" --title "战犬 · 0055 防线 | 八篇剧情 · Windows 与 Android 1.3" --notes-file notes.md
+          gh workflow run windows-release.yml --ref main -f run="$PC" -f apk_run="$MOBILE" -f tag="$TAG"
+          for tick in {1..20}; do
+            sleep 6
+            id=$(gh api "$base/actions/workflows/windows-release.yml/runs?head_sha=$GITHUB_SHA&event=workflow_dispatch" --jq '.workflow_runs[0].id // empty')
+            if [[ "$id" =~ ^[0-9]+$ ]]; then break; fi
+          done
+          [[ "$id" =~ ^[0-9]+$ ]]
+          while true; do
+            result=$(gh api "$base/actions/runs/$id" --jq '.conclusion // "waiting"')
+            case "$result" in
+              success) break ;;
+              waiting) sleep 12 ;;
+              *) echo "Run $id ended with $result"; exit 1 ;;
+            esac
+          done
+          gh release download "$TAG"
+          sha256sum -c sha256.txt
+          unzip -tq Northline-Windows-x64.zip
+          unzip -tq Northline-Android-arm64.apk
+          gh release edit "$TAG" --draft=false --prerelease
