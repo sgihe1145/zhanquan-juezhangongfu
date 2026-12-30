@@ -32,3 +32,21 @@
 本版用实时场景、字幕、环境声、短配乐和少量静帧呈现。人物沿用现有角色与通用替身，动作结合骨骼动画与程序控制。危险段落有省略与合并。包含突然的声响、闪光和同伴离世情节。
 
 [打开原著对应表，含结局剧透](Chronology.md)
+
+## Windows 游戏截图
+
+下列画面来自 [Windows 构建与自动回放](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/52712962237)。点击图片可放大。第三章的体育课回忆要等两个人都伸手搀住你才出现。
+
+| 折翼长空 · 跟住航灯 | 钢铁洪流与最后的冲锋 · 另一辆车 |
+| --- | --- |
+| ![云上](chronicle/cloud.jpg) | ![车内](chronicle/cabin.jpg) |
+| **破碎的午后 · 一本英语书** | **血肉防线 · 出发时的同伴** |
+| ![书页](chronicle/book.jpg) | ![巡逻队](chronicle/roster.jpg) |
+| **折翼之盾 · 操场记忆** | **0055 号防线的黄昏 · 失联的信标** |
+| ![两百米](chronicle/race.jpg) | ![指挥室](chronicle/beacon.jpg) |
+| **红旗折戟，蜕变与囚徒 · 点名** | **哨声计划与血肉孤岛 · 水塔** |
+| ![确认乘员](chronicle/manifest.jpg) | ![水塔下](chronicle/spire.jpg) |
+| **一个也不松开** | **表盘又亮了** |
+| ![背负与拖行](chronicle/carry.jpg) | ![背靠背](chronicle/watches.jpg) |
+
+[制作过程与测试范围](ChronicleChecks.md)
