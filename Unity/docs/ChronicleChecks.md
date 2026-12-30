@@ -23,3 +23,22 @@
 ## 验收范围
 
 本次为压缩改编。部分冲突和伤亡转为画外音效、字幕与静默，多个场景复用同类布景，部分人物是通用替身。交互回应改变当下的对白或节奏，主线固定。自动检查验证可推进性，无法判断读者是否理解了所有动机、玩家情绪或艺术水准。新玩家盲测、实体手机性能、运营商之间的连接以及全流程人工听感仍待验证。
+
+## 本版结果
+
+[源码 f8e6a67](https://github.com/sgihe1145/zhanquan-juezhangongfu/tree/f8e6a67) · [Windows](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/52712962237) · [安卓与跨端](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/52713011892) · [打包](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/52718716965) · [下载](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/tag/chronicle-f8e6a67)
+
+两份运行日志都记录了以下章节步数及最终完成标记。步数包含对白、操作和结束节点。检查点每节一个。
+
+| 篇目 | 检查点 | Windows 步数 | Android 步数 |
+| --- | ---: | ---: | ---: |
+| 2.5 | 6 | 44 | 44 |
+| 2.75 | 6 | 41 | 41 |
+| 一 | 7 | 62 | 62 |
+| 二 | 4 | 59 | 59 |
+| 三 | 5 | 58 | 58 |
+| 四 | 8 | 45 | 45 |
+| 五 | 8 | 51 | 51 |
+| 六 | 11 | 64 | 64 |
+
+Windows 的 11 张搜寻入场图逐一检查过。安卓通过菜单进入前传，确认静止时两台设备都在视野内。另核对车厢、空中和拖行画面。触屏检查覆盖部分场景。联机测试覆盖购置、退款、装备继承、切刀、丢弃、拾取、弹药同步与断线补位。已重新下载两个包，SHA-256 与压缩包测试通过。

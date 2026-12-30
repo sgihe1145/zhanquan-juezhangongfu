@@ -1,16 +1,16 @@
 # 战犬：决战工附
 
-Unity 6 第一人称游戏。支持三章单人剧情、3 对 3 爆破行动、6 对 6 对战、局域网及异地直连和校园漫游。
+Unity 6 第一人称游戏。支持八篇单人剧情、3 对 3 爆破行动、6 对 6 对战、局域网及异地直连和校园漫游。
 
 ## 开始游戏
 
-[下载 Windows x64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/shield-1498b10/Northline-Windows-x64.zip) · [下载 Android ARM64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/shield-1498b10/Northline-Android-arm64.apk) · [第三章实机画面](Unity/docs/Chapter3.md#实机画面) · [爆破实机画面](Unity/docs/Defusal.md#windows-游戏截图)
+[下载 Windows x64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/chronicle-f8e6a67/Northline-Windows-x64.zip) · [下载 Android ARM64](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases/download/chronicle-f8e6a67/Northline-Android-arm64.apk) · [剧情指南与游戏截图](Unity/docs/Campaign.md) · [人物与时间线，含剧透](Unity/docs/Chronology.md) · [爆破实机画面](Unity/docs/Defusal.md#windows-游戏截图)
 
 解压完整的 Windows 构建包，运行 `战犬：决战工附.exe`。GitHub 的「Download ZIP」下载的是开发源码。
 
 | 主菜单 | 玩法 |
 | --- | --- |
-| **C** 剧情模式 | 按 1 选《破碎的午后》，按 2 选《血肉防线》，按 3 选[《折翼之盾》](Unity/docs/Chapter3.md)。三章都可直接按 Enter 开始。 |
+| **C** 剧情模式 | 按 **7 → Enter** 从《折翼长空》开始。目录顺序为 7、8、1 至 6。7 和 8 对应第 2.5、2.75 章。也可任选一篇。 |
 | **B** 人机对战 | 电脑和手机默认选中[爆破行动](Unity/docs/Defusal.md)。按 M 切换模式，按 N 换队。 |
 | **L** 联机大厅 | 一名玩家开房，同一发行版的 Windows 和安卓可以同局，最多五名真人，其余位置由人机补齐。 |
 | **Enter** 自由漫游 | WASD 移动，鼠标转向，1 至 7 切换机位，0 返回步行。 |
@@ -28,7 +28,7 @@ Unity 6 第一人称游戏。支持三章单人剧情、3 对 3 爆破行动、6
 
 ### 和朋友一起玩
 
-电脑和 Android 请下载同一个 [Release](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases) 中的两个对应安装包。安卓需要 64 位 ARM 系统、Android 8 或更新版本以及 OpenGL ES 3.0 及以上。联机协议已更新，房主和客机请同时更新。安卓新版名为「战犬 1.2」，可与 1.0 和 1.1 并存。不同版本的本地进度独立，需要旧存档时请保留旧版。
+电脑和 Android 请下载同一个 [Release](https://github.com/sgihe1145/zhanquan-juezhangongfu/releases) 中的两个对应安装包。安卓需要 64 位 ARM 系统、Android 8 或更新版本以及 OpenGL ES 3.0 及以上。联机协议已更新，房主和客机请同时更新。安卓新版名为「战犬 1.3」，可与 1.0、1.1 和 1.2 并存。不同版本的本地进度独立，需要旧存档时请保留旧版。
 
 1. 建议电脑当房主，房主也能玩。各方打开「联机大厅」，房主选模式。开局后请保持游戏在前台，房主退出会结束本局，客机掉线由人机接手。
 2. **异地**点「异地建房」→「复制邀请码」。私发给朋友，朋友复制整段后点「粘贴邀请码加入」。如一直等待，朋友复制「回连码」发给房主，房主在同一间房点「粘贴回连码」。回连码每人单独操作。
@@ -53,6 +53,14 @@ Unity 6 第一人称游戏。支持三章单人剧情、3 对 3 爆破行动、6
 
 [Windows 检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51971192402)使用两个独立游戏进程。[安卓与跨端检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/51975090444)在安卓 16 模拟器里点选护甲、切刀、丢枪、捡回、长按安装，重启后复测自定义按键。另启客户端连入 Wine 运行的 Windows 房间。通过本机 TCP 转发检查换购时的退款和补差、切刀、丢枪、拾取、弹药同步、结算、装备继承和断线补位。安卓 14 模拟器的 ARM64 转译环境曾在加载时崩溃，尚未确认实体机是否受影响。异地 UDP 直连只做过本地模拟，未实测不同运营商。性能目标尚待真机验证。
 
+## 0055 防线 · 时间线版
+
+![空战前传中的领机灯](Unity/docs/chronicle/cloud.jpg)
+
+先看见天上那盏灯，再回到西郊抬头看。下午两点十五分，课堂、巡逻队和会议室听见同一声巨响。后面三章从失联的信标、两辆车和一条求救消息接回这三条线。两篇前传与六章正文共有 55 个小节存档点。
+
+[八篇操作与截图](Unity/docs/Campaign.md) · [原著对应与人物关系，含结局](Unity/docs/Chronology.md) · [本版 Windows 检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/52712962237) · [本版安卓与跨端检查](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/52713011892)
+
 ### 第一章《破碎的午后》
 
 哈尔滨，秋末。数学课突然中断。你是一名普通学生，跟着刘浩翔寻找去二号院的路。七节剧情通过第一人称行动、插画、字幕和声音展开，含突发声响、闪光及失去同伴的情节。
@@ -65,7 +73,7 @@ Unity 6 第一人称游戏。支持三章单人剧情、3 对 3 爆破行动、6
 
 - WASD 移动，鼠标转向，Shift 奔跑。跟随菱形路标，接近目标后按住 E。
 - 防守时按住鼠标左键掩护。看到「蹲下」按一次 C，等到「继续掩护」再按一次 C 站起。H 可关闭超时失败。
-- 空格、Enter 或单击翻页。Esc 暂停，可回看对白、重玩本节或回到章节选择。三个章节的进度互相独立。
+- 空格、Enter 或单击翻页。Esc 暂停，可回看对白、重玩本节或回到章节选择。八篇剧情的进度互相独立。
 
 ### 第三章《折翼之盾》
 

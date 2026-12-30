@@ -50,3 +50,13 @@
 | ![背负与拖行](chronicle/carry.jpg) | ![背靠背](chronicle/watches.jpg) |
 
 [制作过程与测试范围](ChronicleChecks.md)
+
+## Android 1.3 游戏截图
+
+[Android 16 模拟器回放和 Windows 主机联机测试](https://github.com/sgihe1145/zhanquan-juezhangongfu/actions/runs/52713011892)。上排来自实际菜单点击，下排来自程序内自动回放。两端均已跑至八篇各自的结尾。
+
+| 选择章节 | 空战前传 · 进入房间后尚未移动 |
+| --- | --- |
+| ![触屏选章](chronicle/mobile-story.jpg) | ![触屏搜寻](chronicle/mobile-search.jpg) |
+| **第五章 · 西行车辆** | **第六章 · 带回两个人** |
+| ![西行](chronicle/mobile-entry_5_0.jpg) | ![拖行](chronicle/mobile-timeline_6_6_Tow.jpg) |
