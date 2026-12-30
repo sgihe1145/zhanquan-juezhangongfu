@@ -200,3 +200,9 @@ wait_log 'Northline full timeline complete' 200
 adb logcat -d -s Unity > evidence/chronicle.log
 if grep -E 'Exception:|ERROR: Shader|Shader error' evidence/chronicle.log; then exit 1; fi
 grep -F 'Northline timeline player OK' evidence/chronicle.log
+
+# Keep the stationary entrance view as well as the in-motion camera on Android.
+for frame in entry_7_0 entry_5_0 timeline_6_6_Tow timeline_7_2_Steer; do
+    adb pull "/sdcard/Android/data/$pkg/files/nlbench_$frame.png" "evidence/$frame.png" || echo "No external capture for $frame"
+done
+if grep -F "Can't add component because class" evidence/chronicle.log; then exit 1; fi

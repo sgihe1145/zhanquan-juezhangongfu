@@ -233,6 +233,15 @@ namespace Northline
                             yield return null;frames++;
                         }
                     }
+                    if(!Application.isBatchMode && r.Kind==K.Search && r.Time==0)
+                    {
+                        // Wait for the fade without moving. A moving replay can walk
+                        // the camera through a wall before the first capture.
+                        for(int j=0;j<8;j++)TickChronicle(.08f,Vector2.zero,Vector2.zero,false,false);
+                        yield return null;
+                        ScreenCapture.CaptureScreenshot(prefix+"entry_"+id+"_"+r.Now.part+".png");
+                        yield return null;
+                    }
                     var prior=r.Now.room;
                     float x,z;bool use;ChronicleProbe.Input(r,false,out x,out z,out use);
                     if(!Application.isBatchMode && r.Kind==K.Search && use && r.Inspect>=0 &&

@@ -94,7 +94,9 @@ namespace Northline
         }
         void Interior()
         {
-            Shell(4,15);
+            // Search starts at z=1 and the tracking eye is 2.15 m behind.
+            // Leave space before the very first input, including after a retry.
+            Shell(4,15,-1.8f);
             Part(0,1.8f,14.78f,8,3.6f,.2f,0x627071);
             for(int k=-1;k<=1;k+=2)
             {

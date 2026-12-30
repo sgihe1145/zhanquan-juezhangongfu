@@ -7,4 +7,10 @@
     <type fullname="Northline.Member" preserve="all"/>
     <type fullname="Northline.Controls" preserve="all"/>
   </assembly>
+  <!-- CreatePrimitive constructs these by native code in IL2CPP builds. -->
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+  </assembly>
 </linker>

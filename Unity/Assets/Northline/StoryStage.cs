@@ -55,7 +55,7 @@ namespace Northline
             foreach(var r in obj.GetComponentsInChildren<SkinnedMeshRenderer>()) r.updateWhenOffscreen=true;
             return obj;
         }
-        void Shell(float w,float len)
+        void Shell(float w,float len,float rearZ=-.68f)
         {
             Trim(w,len);
             Box(0,-.1f,len*.5f,w*2,.2f,len+2,Tile);
@@ -103,7 +103,7 @@ namespace Northline
                     }
                 }
             }
-            Box(0,1.8f,-.68f,2*w,3.6f,.15f,Wall);
+            Box(0,1.8f,rearZ,2*w,3.6f,.15f,Wall);
             Box(0,1.8f,len,2*w,3.6f,.19f,Wall);
             Box(0,1.23f,len-.11f,2,2.5f,.16f,Ink);
             Box(0,2.87f,len-.14f,.82f,.27f,.12f,0x38d996,true);
